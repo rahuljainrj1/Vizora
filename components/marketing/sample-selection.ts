@@ -30,10 +30,5 @@ export const sampleOverview = {
   products,
   status: "active" as const,
   shortlisted_product_ids: sampleSelection.shortlistedProductIds,
-  discussed_product_ids: sampleSelection.discussedProductIds,
-  note_count: 1,
-  open_count: 4,
-  revisit_count: 2,
-  created_at: "2026-10-12T12:00:00Z",
-  last_opened_at: "2026-10-14T12:00:00Z",
+  note_count: Object.values(sampleSelection.notesByProduct).flat().length,
 };

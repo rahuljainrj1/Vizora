@@ -11,6 +11,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
+const selectionRobots: Metadata["robots"] = { index: false, follow: false };
+
 type SessionPageProps = {
   params: Promise<{ id: string }>;
 };
@@ -21,6 +23,7 @@ export async function generateMetadata({
   if (!isSupabaseConfigured()) {
     return {
       title: "Catalog unavailable | Vizora",
+      robots: selectionRobots,
     };
   }
 
@@ -37,6 +40,7 @@ export async function generateMetadata({
 
       return {
         title,
+        robots: selectionRobots,
         description:
           "A mobile showroom decision session for reviewing, shortlisting, comparing, and noting products.",
         openGraph: {
@@ -65,6 +69,7 @@ export async function generateMetadata({
 
     return {
       title,
+      robots: selectionRobots,
       description,
       openGraph: {
         title,
@@ -82,6 +87,7 @@ export async function generateMetadata({
   } catch {
     return {
       title: "Catalog unavailable | Vizora",
+      robots: selectionRobots,
     };
   }
 }

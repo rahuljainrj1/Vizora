@@ -9,9 +9,8 @@ import {
   MessageCircle,
   Scale,
   Send,
-  Share2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +20,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ShareSelectionButton } from "@/components/session/share-selection-button";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import type {
   Category,
   CollaborativeSessionBundle,
@@ -29,6 +30,7 @@ import type {
 } from "@/lib/types";
 
 const VISITOR_KEY = "vizora_visitor_key";
+const productToggle = "gap-1 rounded-[4px] border-hairline-strong px-1 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-on-primary sm:gap-2 sm:px-2";
 
 function getVisitorKey() {
   const existing = window.localStorage.getItem(VISITOR_KEY);
@@ -45,11 +47,18 @@ function getVisitorKey() {
 export function CollaborativeSessionView({
   bundle,
   demoPath,
+  embedded = false,
+  onShortlistChange,
 }: {
   bundle: CollaborativeSessionBundle;
   demoPath?: string;
+  embedded?: boolean;
+  onShortlistChange?: (ids: string[]) => void;
 }) {
   const { session, vendor, categories, products } = bundle;
+  const Container = embedded ? "div" : "main";
+  const SelectionTitle = embedded ? "h2" : "h1";
+  const CategoryTitle = embedded ? "h3" : "h2";
   const [favoriteIds, setFavoriteIds] = useState(
     () => new Set(bundle.shortlistedProductIds),
   );
@@ -60,9 +69,8 @@ export function CollaborativeSessionView({
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [compareMode, setCompareMode] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
-  const [shareUrl, setShareUrl] = useState("");
-  const [copyStatus, setCopyStatus] = useState("");
   const [zoomProduct, setZoomProduct] = useState<SharedProduct | null>(null);
+  const dialogTrigger = useRef<HTMLButtonElement | null>(null);
   const grouped = groupProducts(categories, products);
   const phoneDigits = vendor.phone?.replace(/\D/g, "");
   const compareProducts = compareIds
@@ -129,6 +137,7 @@ export function CollaborativeSessionView({
     const selected = !next.delete(productId);
     if (selected) next.add(productId);
     setFavoriteIds(next);
+    onShortlistChange?.([...next]);
     void recordEvent("product_shortlisted", productId, { selected });
   }
 
@@ -158,100 +167,101 @@ export function CollaborativeSessionView({
     void recordEvent("note_added", productId, { note });
   }
 
-  function shareSession() {
-    setShareUrl(demoPath ? new URL(demoPath, window.location.origin).href : window.location.href);
-  }
-
-  async function copySelectionLink() {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopyStatus("Link copied.");
-    } catch {
-      setCopyStatus("Select the link above and copy it manually.");
+  function restoreDialogFocus(event: Event) {
+    if (dialogTrigger.current?.isConnected) {
+      event.preventDefault();
+      dialogTrigger.current.focus({ preventScroll: true });
     }
   }
 
   return (
-    <main className="min-h-screen bg-[#fefefe] pb-28 text-ink">
-      <section className="px-4 pb-8 pt-5">
-        <div className="mx-auto max-w-3xl">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="uppercase-label text-muted">{vendor.business_name}</p>
-              <h1 className="editorial-title mt-3 text-4xl leading-[1.04]">
+    <Container className={cn("bg-surface-card text-ink", !embedded && "customer-selection min-h-screen pb-24")}>
+      <section className={cn("border-b border-hairline bg-surface-soft", embedded ? "px-3.5 py-3.5 sm:px-7 sm:py-4" : "px-4 py-5 sm:py-6")}>
+        <div className={cn(!embedded && "mx-auto max-w-5xl")}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="uppercase-label text-body">{vendor.business_name}</p>
+              <SelectionTitle className={cn("mt-1.5 leading-tight break-words", embedded ? "text-xl font-semibold tracking-tight sm:text-2xl" : "editorial-title text-2xl sm:text-4xl")}>
                 {session.title}
-              </h1>
-              {session.customer_name ? (
-                <p className="mt-3 text-sm text-body">{session.customer_name}</p>
+              </SelectionTitle>
+              {session.customer_name && !embedded ? (
+                <p className="mt-2 text-sm text-body">{session.customer_name}</p>
               ) : null}
             </div>
-            <button
-              type="button"
-              onClick={shareSession}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-hairline bg-surface-soft text-ink"
-              aria-label="Share session"
-            >
-              <Share2 className="h-4 w-4" />
-            </button>
+            <ShareSelectionButton path={demoPath} />
           </div>
 
-          <div className="mt-6 grid grid-cols-3 gap-2 rounded-[10px] border border-hairline bg-surface-soft p-3 text-center">
-            <SessionStat label="Products" value={String(products.length)} />
-            <SessionStat label="Shortlist" value={String(favoriteIds.size)} />
-            <SessionStat label="Discussed" value={String(discussedIds.size)} />
-          </div>
+          <dl className={cn("flex flex-wrap gap-x-4 gap-y-1 text-sm", embedded ? "mt-2" : "mt-4 border-t border-hairline pt-3")}>
+            <SessionStat label="Products" value={products.length} />
+            <SessionStat label="Shortlist" value={favoriteIds.size} />
+            {!embedded && <SessionStat label="Discussed" value={discussedIds.size} />}
+          </dl>
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-3xl gap-9 px-4">
+      <section className={cn("grid min-w-0 gap-7", embedded ? "px-3.5 py-3.5 sm:px-7 sm:py-4" : "mx-auto max-w-5xl px-4 py-5")}>
         {grouped.map((group) => (
-          <div key={group.name} className="grid gap-4">
-            <div>
-              <p className="uppercase-label text-muted">Category</p>
-              <h2 className="editorial-title mt-1 text-3xl leading-[1.08]">
-                {group.name}
-              </h2>
+          <div key={group.name} className={cn("grid min-w-0", embedded ? "gap-2.5" : "gap-4")}>
+            <CategoryTitle className={cn("font-semibold leading-snug", embedded ? "text-sm" : "text-lg sm:text-xl")}>{group.name}</CategoryTitle>
+            <div
+              className={cn(
+                "grid min-w-0",
+                embedded
+                  ? "auto-cols-[minmax(14rem,86%)] grid-flow-col snap-x snap-mandatory gap-2.5 overflow-x-auto pb-2 @min-[33rem]:auto-cols-[44%] @min-[40rem]:auto-cols-auto @min-[40rem]:grid-flow-row @min-[40rem]:grid-cols-3 @min-[40rem]:gap-3 @min-[40rem]:overflow-visible @min-[40rem]:pb-0"
+                  : "gap-4 sm:grid-cols-2 lg:grid-cols-3",
+              )}
+            >
+              {group.products.map((product) => (
+                <SessionProductCard
+                  key={product.id}
+                  product={product}
+                  compact={embedded}
+                  prioritizeImage={product.id === products[0]?.id}
+                  favorite={favoriteIds.has(product.id)}
+                  discussed={discussedIds.has(product.id)}
+                  inCompare={compareIds.includes(product.id)}
+                  notes={notesByProduct[product.id] ?? []}
+                  noteDraft={noteDrafts[product.id] ?? ""}
+                  onNoteDraftChange={(value) =>
+                    setNoteDrafts((current) => ({ ...current, [product.id]: value }))
+                  }
+                  onFavorite={() => toggleFavorite(product.id)}
+                  onDiscussed={() => toggleDiscussed(product.id)}
+                  onCompare={() => toggleCompare(product.id)}
+                  onAddNote={() => addNote(product.id)}
+                  onZoom={(event) => {
+                    dialogTrigger.current = event.currentTarget;
+                    setZoomProduct(product);
+                  }}
+                />
+              ))}
             </div>
-            {group.products.map((product) => (
-              <SessionProductCard
-                key={product.id}
-                product={product}
-                favorite={favoriteIds.has(product.id)}
-                discussed={discussedIds.has(product.id)}
-                inCompare={compareIds.includes(product.id)}
-                notes={notesByProduct[product.id] ?? []}
-                noteDraft={noteDrafts[product.id] ?? ""}
-                onNoteDraftChange={(value) =>
-                  setNoteDrafts((current) => ({ ...current, [product.id]: value }))
-                }
-                onFavorite={() => toggleFavorite(product.id)}
-                onDiscussed={() => toggleDiscussed(product.id)}
-                onCompare={() => toggleCompare(product.id)}
-                onAddNote={() => addNote(product.id)}
-                onZoom={() => setZoomProduct(product)}
-              />
-            ))}
           </div>
         ))}
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-[#fefefe]/95 p-3 backdrop-blur">
-        <div className="mx-auto grid max-w-3xl grid-cols-[1fr_auto] gap-3">
+      <div className={cn(
+        "border-t border-hairline-strong bg-surface-soft",
+        embedded ? "px-3.5 py-2 sm:px-7" : "fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]",
+      )}>
+        <div className={cn("flex items-center justify-between gap-3", !embedded && "mx-auto max-w-5xl")}>
           {phoneDigits ? (
-            <a
-              href={`https://wa.me/${phoneDigits}`}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-[4px] bg-ink px-4 text-sm font-semibold text-on-primary"
-            >
-              <MessageCircle className="h-4 w-4" />
-              Ask vendor
-            </a>
+            <Button asChild variant="outline" className="rounded-[4px] border-hairline-strong px-3">
+              <a href={`https://wa.me/${phoneDigits}`}>
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                Ask showroom
+              </a>
+            </Button>
           ) : (
-            <p className="self-center text-sm text-body">Select two or three products to compare.</p>
+            <p className="self-center text-sm text-body">{embedded ? "Pick two or three finishes to compare." : "Select two or three products to compare."}</p>
           )}
           <Button
-            className="h-12 px-3 sm:px-6"
+            variant="ink"
+            className="shrink-0 px-3 sm:px-4"
             disabled={compareIds.length < 2}
-            onClick={() => {
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              dialogTrigger.current = event.currentTarget;
               setCompareMode(true);
               void recordEvent("compare_opened", undefined, { compareIds });
             }}
@@ -262,33 +272,8 @@ export function CollaborativeSessionView({
         </div>
       </div>
 
-      <Dialog open={Boolean(shareUrl)} onOpenChange={(open) => {
-        if (!open) {
-          setShareUrl("");
-          setCopyStatus("");
-        }
-      }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Share selection</DialogTitle>
-            <DialogDescription>Send this link to someone who can help you choose.</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 p-5">
-            <input
-              aria-label="Selection link"
-              className="w-full rounded-lg border border-hairline p-3 text-sm"
-              value={shareUrl}
-              readOnly
-              onFocus={(event) => event.currentTarget.select()}
-            />
-            <Button className="justify-self-start" onClick={() => void copySelectionLink()}>Copy link</Button>
-            <p role="status" className="text-sm text-body">{copyStatus}</p>
-          </div>
-        </DialogContent>
-      </Dialog>
-
       <Dialog open={Boolean(zoomProduct)} onOpenChange={() => setZoomProduct(null)}>
-        <DialogContent className="max-w-4xl p-0" aria-describedby={undefined}>
+        <DialogContent className="max-w-4xl p-0" aria-describedby={undefined} onCloseAutoFocus={restoreDialogFocus}>
           <DialogTitle className="sr-only">{zoomProduct?.name}</DialogTitle>
           {zoomProduct ? (
             <img
@@ -301,21 +286,26 @@ export function CollaborativeSessionView({
       </Dialog>
 
       <Dialog open={compareMode && compareProducts.length > 0} onOpenChange={setCompareMode}>
-        <DialogContent className="max-w-5xl">
+        <DialogContent className="max-w-5xl" onCloseAutoFocus={restoreDialogFocus}>
           <DialogHeader>
             <DialogTitle>Compare products</DialogTitle>
             <DialogDescription>
               Review the material and finish of each option side by side.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid auto-cols-[minmax(9rem,1fr)] grid-flow-col gap-3 overflow-x-auto p-4 sm:gap-4 sm:p-5">
+          <div
+            role="region"
+            aria-label="Side-by-side products"
+            tabIndex={0}
+            className="grid auto-cols-[minmax(8rem,1fr)] grid-flow-col gap-2 overflow-x-auto p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:gap-4 sm:p-5"
+          >
             {compareProducts.map((product) => (
-              <div key={product.id} className="rounded-[8px] border border-hairline p-3">
+              <div key={product.id} className="min-w-0 border border-hairline p-2 sm:p-3">
                 {getProductImage(product) ? (
                   <img
                     src={getProductImage(product)?.public_url}
                     alt={getProductImage(product)?.alt_text ?? product.name}
-                    className="aspect-[4/3] w-full rounded-[6px] object-cover"
+                    className="aspect-[4/3] w-full object-cover"
                   />
                 ) : null}
                 <p className="uppercase-label mt-3 text-muted">{product.sku}</p>
@@ -329,12 +319,14 @@ export function CollaborativeSessionView({
           </div>
         </DialogContent>
       </Dialog>
-    </main>
+    </Container>
   );
 }
 
 function SessionProductCard({
   product,
+  compact,
+  prioritizeImage,
   favorite,
   discussed,
   inCompare,
@@ -348,6 +340,8 @@ function SessionProductCard({
   onZoom,
 }: {
   product: SharedProduct;
+  compact: boolean;
+  prioritizeImage: boolean;
   favorite: boolean;
   discussed: boolean;
   inCompare: boolean;
@@ -358,131 +352,141 @@ function SessionProductCard({
   onDiscussed: () => void;
   onCompare: () => void;
   onAddNote: () => void;
-  onZoom: () => void;
+  onZoom: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const image = getProductImage(product);
+  const ProductTitle = compact ? "h4" : "h3";
 
   return (
     <article
       data-product-id={product.id}
-      className="overflow-hidden rounded-[12px] border border-hairline bg-surface-soft shadow-[0_18px_45px_rgba(40,44,63,0.05)]"
+      className={cn("min-w-0 border border-hairline bg-surface-soft", compact && "@container grid snap-start grid-rows-[auto_1fr] overflow-hidden rounded-[5px]")}
     >
       <div className="relative bg-surface-card">
         {image ? (
           <img
+            loading={prioritizeImage ? undefined : "lazy"}
+            decoding="async"
             src={image.public_url}
             alt={image.alt_text ?? product.name}
-            className="aspect-[4/5] w-full object-cover sm:aspect-[16/10]"
+            className="aspect-[4/3] w-full object-cover"
           />
         ) : (
-          <div className="grid aspect-[4/5] place-items-center text-body">
+          <div className="grid aspect-[4/3] place-items-center text-body">
             No image
           </div>
         )}
-        {image && <button
-          type="button"
-          onClick={onZoom}
-          className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-ink shadow-sm"
-          aria-label="Zoom product image"
-        >
-          <Maximize2 className="h-4 w-4" />
-        </button>}
+        {image && (
+          <Button
+            type="button"
+            onClick={onZoom}
+            variant="outline"
+            size="icon"
+            className="absolute right-2 top-2 bg-surface-soft"
+            aria-label={`Zoom ${product.name} image`}
+            aria-haspopup="dialog"
+          >
+            <Maximize2 className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        )}
       </div>
 
-      <div className="grid gap-5 p-4">
+      <div className={cn("grid gap-3", compact ? "grid-rows-[1fr_auto] p-2.5 sm:p-3" : "p-3 sm:p-4")}>
         <div>
           <div className="flex items-center justify-between gap-3">
-            <p className="uppercase-label text-muted">{product.sku}</p>
-            {discussed ? (
+            <p className="uppercase-label text-body">{product.sku}</p>
+            {discussed && !compact ? (
               <Badge variant="accent">
                 <CheckCircle2 className="mr-1 h-3 w-3" />
                 Discussed
               </Badge>
             ) : null}
           </div>
-          <h3 className="editorial-title mt-2 text-3xl leading-[1.08]">
+          <ProductTitle className={cn("mt-1.5 font-semibold leading-snug break-words", compact ? "text-base" : "text-lg")}>
             {product.name}
-          </h3>
-          {product.description ? (
-            <p className="mt-3 text-sm leading-6 text-body">{product.description}</p>
+          </ProductTitle>
+          {product.description && !compact ? (
+            <p className="mt-2 text-sm leading-6 text-body">{product.description}</p>
           ) : null}
-          <div className="mt-4 grid grid-cols-2 gap-3 border-y border-hairline py-4">
+          <div className={cn("grid grid-cols-2 gap-2", compact ? "mt-2" : "mt-3 border-t border-hairline pt-3")}>
             <ComparisonLine label="Material" value={product.material_type} />
             <ComparisonLine label="Finish" value={product.finish_color} />
           </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {product.tags.map((tag) => (
-              <Badge key={tag} variant="outline">
-                {tag}
-              </Badge>
-            ))}
-          </div>
+          {product.tags.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {product.tags.map((tag) => (
+                <Badge key={tag} variant="outline">{tag}</Badge>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className={cn("grid gap-2", compact ? "grid-cols-2" : "grid-cols-3")}>
           <Button
-            variant={favorite ? "default" : "outline"}
+            variant="outline"
             aria-pressed={favorite}
-            className="gap-1 px-1 sm:gap-2 sm:px-4"
+            className={productToggle}
             onClick={onFavorite}
           >
-            <Heart className={`h-4 w-4 ${favorite ? "fill-current" : ""}`} />
+            <Heart className={cn("h-4 w-4", favorite && "fill-current", compact && "hidden @min-[14rem]:block")} aria-hidden="true" />
             Save
           </Button>
           <Button
-            variant={inCompare ? "default" : "outline"}
+            variant="outline"
             aria-pressed={inCompare}
-            className="gap-1 px-1 sm:gap-2 sm:px-4"
+            className={productToggle}
             onClick={onCompare}
           >
-            <Scale className="h-4 w-4" />
+            <Scale className={cn("h-4 w-4", compact && "hidden @min-[14rem]:block")} aria-hidden="true" />
             Compare
           </Button>
-          <Button
-            variant={discussed ? "default" : "outline"}
-            aria-pressed={discussed}
-            className="gap-1 px-1 sm:gap-2 sm:px-4"
-            onClick={onDiscussed}
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            Discussed
-          </Button>
+          {!compact && (
+            <Button
+              variant="outline"
+              aria-pressed={discussed}
+              className={productToggle}
+              onClick={onDiscussed}
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              Discussed
+            </Button>
+          )}
         </div>
 
-        <div className="grid gap-3 rounded-[8px] border border-hairline bg-canvas p-3">
-          {notes.length ? (
-            <div className="grid gap-2">
+        {!compact && (
+          <details className="border-t border-hairline">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-body hover:text-ink">
+              Notes{notes.length > 0 ? ` (${notes.length})` : ""}
+            </summary>
+            <div className="grid gap-3 pb-1">
               {notes.slice(-2).map((note, index) => (
-                <p key={`${note}-${index}`} className="text-sm leading-6 text-body">
-                  {note}
-                </p>
+                <p key={`${note}-${index}`} className="text-sm leading-6 break-words text-body">{note}</p>
               ))}
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                <Textarea
+                  value={noteDraft}
+                  onChange={(event) => onNoteDraftChange(event.target.value)}
+                  aria-label={`Note for ${product.name}`}
+                  placeholder="Add note"
+                  className="min-h-12"
+                />
+                <Button size="icon" variant="outline" onClick={onAddNote} aria-label="Add note">
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
             </div>
-          ) : (
-            <p className="text-sm text-muted">Add a family note or decision cue.</p>
-          )}
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            <Textarea
-              value={noteDraft}
-              onChange={(event) => onNoteDraftChange(event.target.value)}
-              placeholder="Add note"
-              className="min-h-12"
-            />
-            <Button size="icon" onClick={onAddNote} aria-label="Add note">
-              <Send className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
+          </details>
+        )}
       </div>
     </article>
   );
 }
 
-function SessionStat({ label, value }: { label: string; value: string }) {
+function SessionStat({ label, value }: { label: string; value: number }) {
   return (
-    <div>
-      <p className="text-lg font-semibold text-ink">{value}</p>
-      <p className="uppercase-label mt-1 text-muted">{label}</p>
+    <div className="flex flex-row-reverse items-baseline gap-1.5">
+      <dt className="text-body">{label}</dt>
+      <dd className="font-semibold tabular-nums text-ink">{value}</dd>
     </div>
   );
 }
@@ -496,7 +500,7 @@ function ComparisonLine({
 }) {
   return (
     <div>
-      <p className="uppercase-label text-muted">{label}</p>
+      <p className="uppercase-label text-body">{label}</p>
       <p className="mt-1 text-sm text-body-strong">{value || "On request"}</p>
     </div>
   );

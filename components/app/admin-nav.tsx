@@ -30,7 +30,7 @@ export function AdminNav() {
   };
 
   return (
-    <nav className="flex items-center gap-1">
+    <nav aria-label="Workspace navigation" className="flex items-center gap-0 sm:gap-1">
       {navItems.map((item) => {
         const active =
           pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -43,20 +43,21 @@ export function AdminNav() {
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative flex h-11 items-center gap-2 rounded-[4px] px-3 text-[13px] font-medium text-body transition-colors hover:bg-surface-card hover:text-ink sm:px-4",
+              "relative flex h-11 min-w-11 items-center justify-center gap-2 rounded-[4px] px-2 text-[13px] font-medium text-body hover:bg-surface-card hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:px-3",
               active &&
                 "bg-surface-card text-ink shadow-[inset_0_0_0_1px_var(--hairline)]",
             )}
           >
-            <item.icon className="h-4 w-4" />
-            <span className="hidden sm:inline">{item.label}</span>
+            <item.icon className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">{item.label}</span>
             {typeof count === "number" ? (
               <span
+                aria-hidden="true"
                 className={cn(
-                  "grid min-w-5 place-items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+                  "hidden min-w-5 place-items-center rounded-[2px] px-1.5 py-0.5 text-[11px] font-semibold leading-none lg:grid",
                   active
-                    ? "bg-m-blue-dark text-on-primary"
-                    : "bg-surface-elevated text-muted",
+                    ? "bg-ink text-on-primary"
+                    : "bg-surface-elevated text-body",
                 )}
               >
                 {count}

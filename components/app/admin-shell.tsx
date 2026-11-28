@@ -19,29 +19,29 @@ export async function AdminShell({
   await requireVendorPage();
   return (
     <main className="min-h-screen bg-canvas text-ink">
-      <header className="sticky top-0 z-40 border-b border-hairline bg-surface-soft/95 backdrop-blur">
-        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-10">
-          <Link href="/products" className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-[2px] bg-ink font-serif text-base font-semibold text-on-primary">
+      <header className="sticky top-0 z-40 border-b border-hairline bg-surface-soft">
+        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-3 sm:px-6 lg:px-10">
+          <Link href="/products" aria-label="Vizora workspace" className="flex shrink-0 items-center gap-3">
+            <span className="grid size-9 place-items-center sm:size-10 rounded-[2px] bg-ink font-serif text-base font-semibold text-on-primary">
               V
             </span>
             <span className="hidden leading-none sm:inline">
               <span className="block text-base font-semibold">Vizora</span>
-              <span className="block text-[11px] text-muted">Catalog Studio</span>
+              <span className="block text-[11px] text-body">Workspace</span>
             </span>
           </Link>
           <div className="flex items-center gap-2">
             <AdminNav />
             <form method="post" action="/auth/session">
               <input type="hidden" name="intent" value="logout" />
-              <button className="h-11 whitespace-nowrap px-2 text-sm hover:text-ink">Sign out</button>
+              <button className="h-11 whitespace-nowrap px-2 text-sm text-body hover:text-ink hover:underline">Sign out</button>
             </form>
           </div>
         </div>
         <div className="vizora-stripe h-0.5" />
       </header>
 
-      <section className="mx-auto max-w-[1440px] px-4 py-7 sm:px-6 sm:py-12 lg:px-10">
+      <section className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10">
         {headerVariant === "none" ? null : headerVariant === "compact" ? (
           <div className="mb-5 rounded-[10px] border border-hairline bg-surface-soft px-5 py-4 shadow-[0_12px_36px_rgba(40,44,63,0.05)] sm:px-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

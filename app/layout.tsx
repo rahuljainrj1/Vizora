@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Libre_Baskerville } from "next/font/google";
+import { getMarketingOrigin } from "@/lib/marketing-url";
 import { QueryProvider } from "@/components/app/query-provider";
 import "./globals.css";
 
@@ -15,13 +16,16 @@ const libreBaskerville = Libre_Baskerville({
   weight: ["400", "700"],
 });
 
+const marketingOrigin = getMarketingOrigin();
+
 export const metadata: Metadata = {
+  metadataBase: marketingOrigin ? new URL(marketingOrigin) : undefined,
   title: {
     default: "Product selection and follow-up for showrooms",
     template: "%s | Vizora",
   },
   description:
-    "Vizora helps independent showrooms share customer selections, collect shortlists, and follow up with context.",
+    "Vizora helps independent showrooms guide customers from a showroom visit to a buying decision with shared product selections and informed follow-up.",
 };
 
 export default function RootLayout({

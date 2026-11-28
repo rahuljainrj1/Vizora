@@ -1,0 +1,163 @@
+.site {
+  --ink: #171e2c;
+  --body: #4d586a;
+  --body-strong: #334055;
+  --muted: #5f6b7c;
+  --surface-soft: #ffffff;
+  --surface-card: #f4f6fa;
+  --surface-elevated: #edf1f7;
+  --hairline: #e0e5ee;
+  --hairline-strong: #c2cad8;
+  --on-primary: #ffffff;
+  --accent: #3866dc;
+  --accent-hover: #2d55bf;
+  --accent-soft: #eef3ff;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--font-marketing-sans), Arial, sans-serif;
+}
+
+.wordmark {
+  font-size: 1.625rem;
+  font-weight: 650;
+  letter-spacing: -0.05em;
+}
+
+.display {
+  font-size: 1.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.038em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.masthead {
+  background: var(--surface-soft);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.hero {
+  display: grid;
+  gap: 1.75rem;
+  align-items: center;
+  padding-block: 2rem 2.5rem;
+}
+
+.heroCopy {
+  min-width: 0;
+}
+
+.heroLabel {
+  margin-bottom: 0.95rem;
+  color: var(--accent-hover);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.heroTitle {
+  max-width: 16ch;
+  text-wrap: balance;
+  font-size: clamp(2rem, 8.7vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.048em;
+  line-height: 1.04;
+}
+
+.heroDescription {
+  margin-top: 1.125rem;
+  max-width: 43ch;
+  color: var(--body);
+  line-height: 1.7;
+}
+
+.heroLink {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline-strong);
+  text-underline-offset: 0.25rem;
+}
+
+.heroLink:hover {
+  text-decoration-color: currentColor;
+}
+
+.hero :is(a, button):focus-visible,
+.masthead a:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 3px;
+}
+
+.heroPhoto {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: 0.75rem;
+  background: #e9dfd1;
+}
+
+.primary {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-primary);
+}
+
+.primary:hover {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.industry {
+  background: #eee7da;
+  color: var(--ink);
+}
+
+.industry :is(dd, p) {
+  color: var(--body);
+}
+
+.industry dl {
+  --hairline: #cbc0af;
+}
+
+@media (min-width: 40rem) {
+  .display {
+    font-size: 2.625rem;
+  }
+
+  .hero {
+    padding-block: 2.75rem 3.25rem;
+  }
+
+  .heroTitle {
+    font-size: 3.25rem;
+  }
+
+}
+
+@media (min-width: 64rem) {
+  .hero {
+    grid-template-columns: minmax(0, 0.83fr) minmax(0, 1.17fr);
+    gap: clamp(2rem, 5vw, 4.5rem);
+    padding-block: 3.5rem 4rem;
+  }
+
+  .heroTitle {
+    font-size: clamp(2.625rem, 3.75vw, 3.625rem);
+  }
+
+  .heroDescription {
+    font-size: 1.0625rem;
+  }
+
+  .heroPhoto {
+    aspect-ratio: 1.45;
+  }
+}

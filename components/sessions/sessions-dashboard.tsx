@@ -116,33 +116,26 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
   }
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-4">
       {error ? (
         <div className="rounded-[8px] border border-m-red bg-surface-soft p-4 text-sm text-body">
           {error}
         </div>
       ) : null}
 
-      <header className="sticky top-[74px] z-30 -mx-4 grid gap-6 border-b border-hairline bg-canvas/95 px-4 pb-5 pt-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:grid-cols-[1fr_auto] lg:items-end lg:px-10">
+      <header className="grid gap-3 border-b border-hairline-strong pb-4 sm:grid-cols-[1fr_auto] sm:items-end">
         <div>
-          <nav className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted">
-            <Link href="/products" className="transition-colors hover:text-ink">
-              Studio
-            </Link>
-            <span>/</span>
-            <span>Sessions</span>
-          </nav>
-          <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.01em] text-ink sm:text-[44px] lg:text-[52px]">
+          <h1 className="text-2xl font-semibold leading-tight text-ink sm:text-3xl">
             Customer sessions
           </h1>
-          <p className="mt-3 max-w-2xl text-[15px] leading-7 text-body">
-            Follow up on the showroom decisions customers keep reviewing after they
-            leave the physical space.
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-body">
+            Review customer shortlists and activity before you follow up.
           </p>
         </div>
         <Button
           asChild
-          className="h-14 justify-center rounded-[12px] border-0 bg-[linear-gradient(135deg,#ff905a_0%,#ff3f6c_55%,#f16565_100%)] px-6 text-white shadow-[0_18px_36px_rgba(255,63,108,0.24)] hover:opacity-95"
+          variant="ink"
+          className="justify-self-start"
         >
           <Link href="/sessions/create">
             <Plus className="h-4 w-4" />
@@ -151,9 +144,9 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
         </Button>
       </header>
 
-      <section className="grid gap-3 xl:grid-cols-[minmax(260px,1fr)_220px]">
+      <section className="grid gap-3 sm:grid-cols-[minmax(0,26rem)_12rem]">
           <label className="relative block">
-            <span className="pointer-events-none absolute left-4 top-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+            <span className="pointer-events-none absolute left-4 top-2 text-[11px] font-semibold text-body">
               Search
             </span>
             <Search className="pointer-events-none absolute left-4 top-[31px] h-4 w-4 -translate-y-1/2 text-body" />
@@ -161,7 +154,7 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search customer, project, SKU"
-              className="h-14 rounded-[12px] bg-surface-soft pl-11 pt-6 shadow-[0_1px_2px_rgba(40,44,63,0.05)]"
+              className="h-14 rounded-[4px] bg-surface-soft pl-11 pt-6"
             />
           </label>
           <Picker
@@ -184,15 +177,16 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
               <SessionOverview
                 key={session.id}
                 session={session}
+                activity={session}
                 actions={
                   <>
-                    <Button variant="outline" className="bg-surface-soft" asChild>
+                    <Button variant="outline" className="rounded-[4px] bg-surface-soft px-3" asChild>
                       <a href={url} target="_blank" rel="noreferrer">
                         <ExternalLink className="h-4 w-4" />
                         Open
                       </a>
                     </Button>
-                    <Button variant="outline" className="bg-surface-soft" asChild>
+                    <Button variant="outline" className="rounded-[4px] bg-surface-soft px-3" asChild>
                       <a
                         href={`https://wa.me/?text=${whatsAppText}`}
                         target="_blank"
@@ -204,7 +198,7 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
                     </Button>
                     <Button
                       variant="outline"
-                      className="bg-surface-soft"
+                      className="rounded-[4px] bg-surface-soft px-3"
                       disabled={busyId === session.id}
                       onClick={() => void duplicateSession(session.id)}
                     >
@@ -214,7 +208,7 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
                     {session.status === "active" ? (
                       <Button
                         variant="outline"
-                        className="bg-surface-soft"
+                        className="rounded-[4px] bg-surface-soft px-3"
                         disabled={busyId === session.id}
                         onClick={() => void updateStatus(session.id, "archived")}
                       >
@@ -224,7 +218,7 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
                     ) : (
                       <Button
                         variant="outline"
-                        className="bg-surface-soft"
+                        className="rounded-[4px] bg-surface-soft px-3"
                         disabled={busyId === session.id}
                         onClick={() => void updateStatus(session.id, "active")}
                       >
@@ -239,16 +233,16 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
           })}
         </div>
       ) : (
-        <Card className="grid gap-4 p-8 text-center">
-          <p className="uppercase-label text-muted">No sessions</p>
+        <Card className="grid gap-4 rounded-none p-6 text-center shadow-none">
           <h2 className="editorial-title text-[32px] leading-[1.12]">
-            Start a customer continuation link
+            {data?.sessions.length ? "No sessions match your filters" : "Create your first session"}
           </h2>
           <p className="mx-auto max-w-xl text-sm leading-6 text-body">
-            Create a session from the products discussed in the showroom, then
-            share it by WhatsApp or QR.
+            {data?.sessions.length
+              ? "Try a different search or choose another status."
+              : "Choose the products you discussed, then share the selection by WhatsApp or QR code."}
           </p>
-          <Button asChild className="mx-auto h-12">
+          <Button asChild variant="ink" className="mx-auto">
             <Link href="/sessions/create">
               <Plus className="h-4 w-4" />
               Create session

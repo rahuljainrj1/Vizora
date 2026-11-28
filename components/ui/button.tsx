@@ -10,6 +10,8 @@ const buttonVariants = cva(
       variant: {
         default:
           "border-m-blue-dark bg-m-blue-dark text-on-primary hover:border-m-red hover:bg-m-red",
+        ink:
+          "rounded-[4px] border-ink bg-ink text-on-primary hover:border-body-strong hover:bg-body-strong",
         outline:
           "border-hairline bg-transparent text-ink hover:border-ink hover:bg-surface-card",
         secondary:

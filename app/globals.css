@@ -114,3 +114,7 @@ select {
 .placeholder-fill {
   background: #e1e3e8;
 }
+
+html:has(.customer-selection) {
+  scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+}

@@ -1,6 +1,6 @@
 # Vizora
 
-Showroom catalogue and customer selection links for independent vendors.
+Vizora helps independent showrooms guide customers from a showroom visit to a buying decision.
 
 ## Setup
 
@@ -46,6 +46,12 @@ The product page uses `/api/products/[id]/ai-enrich`, which invokes the Edge
 Function with the primary product image, updates description/material/finish/tags,
 stores the full AI analysis in `products.ai_metadata`, and saves the
 background-removed transparent PNG cutout as an additional product image.
+
+## Product focus
+
+A salesperson creates a selection from the products discussed during a visit and shares one link. Customers use it to compare finishes and materials, shortlist options together, and leave notes. The salesperson checks opens, revisits, and shortlists before following up about changes or a quote.
+
+Evaluate features by whether they improve product selection, customer collaboration, visibility into selection activity, or salesperson follow-up. Keep accounting, inventory management, ERP, general project management, and full CRM workflows in dedicated systems. Apply the same test to AI features. For example, extracting material and finish details helps customers compare products.
 
 ## MVP Boundaries
 
