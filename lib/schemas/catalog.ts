@@ -19,7 +19,7 @@ export type CatalogInput = z.infer<typeof catalogSchema>;
 export const sessionTrackSchema = z.discriminatedUnion("event", [
   z.object({
     event: z.literal("open"),
-    visitorKey: z.string().trim().min(12),
+    visitorKey: z.string().trim().min(12).max(128),
   }),
   z.object({
     event: z.literal("heartbeat"),

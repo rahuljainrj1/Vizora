@@ -1,9 +1,10 @@
+import { assertVendorRows } from "@/lib/supabase/data";
 import { fail, ok, parseRouteError, setupRequired } from "@/lib/api";
-import { getOrCreateVendor } from "@/lib/supabase/data";
+import { requireVendor } from "@/lib/supabase/auth";
 import {
   getPublicUrl,
-  getSupabaseAdmin,
   isSupabaseConfigured,
+  signStorageObjects,
 } from "@/lib/supabase/server";
 import type { ProductImage } from "@/lib/types";
 
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
   if (!isSupabaseConfigured()) return setupRequired();
 
   try {
+    const { client, vendor } = await requireVendor();
     const formData = await request.formData();
     const productId = String(formData.get("productId") ?? "");
     const files = formData
@@ -29,11 +31,11 @@ export async function POST(request: Request) {
     if (!productId) return fail("Product id is required", 422);
     if (!files.length) return fail("At least one image is required", 422);
 
-    const client = getSupabaseAdmin();
-    const vendor = await getOrCreateVendor(client);
+    await assertVendorRows(client, vendor.id, "products", [productId]);
     const { count, error: countError } = await client
       .from("product_images")
       .select("id", { count: "exact", head: true })
+      .eq("vendor_id", vendor.id)
       .eq("product_id", productId);
 
     if (countError) throw new Error(countError.message);
@@ -74,7 +76,12 @@ export async function POST(request: Request) {
       inserted.push(data as ProductImage);
     }
 
-    return ok(inserted);
+    const urls = await signStorageObjects(client, "product-images", vendor.id,
+      inserted.map((image) => image.storage_path));
+    return ok(inserted.map((image) => ({
+      ...image,
+      public_url: urls.get(image.storage_path) ?? "",
+    })));
   } catch (error) {
     return parseRouteError(error);
   }

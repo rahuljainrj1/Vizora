@@ -117,6 +117,7 @@ export type CustomerSession = {
 };
 
 export type SessionProduct = {
+  vendor_id: string;
   session_id: string;
   product_id: string;
   sort_order: number;
@@ -133,6 +134,7 @@ export type SessionEventType =
   | "revisit";
 
 export type SessionEvent = {
+  vendor_id: string;
   id: string;
   session_id: string;
   event_type: SessionEventType;
@@ -158,22 +160,25 @@ export type BootstrapData = {
   sessions: CatalogSession[];
 };
 
-export type SessionBundle = {
-  session: CatalogSession;
-  catalog: Catalog;
-  vendor: Vendor;
-  categories: Category[];
-  products: ProductWithImages[];
+export type SharedProduct = Pick<Product, "id" | "sku" | "name" | "category_id" | "description" | "material_type" | "finish_color" | "tags"> & {
+  images: Pick<ProductImage, "public_url" | "alt_text" | "is_primary">[];
 };
 
-export type CollaborativeSessionBundle = {
-  session: CustomerSession;
-  vendor: Vendor;
-  catalog: Catalog | null;
-  categories: Category[];
-  products: ProductWithImages[];
-  events: SessionEvent[];
+type SharedCatalogProducts = {
+  categories: Pick<Category, "id" | "name">[];
+  products: SharedProduct[];
+};
+
+export type SessionBundle = SharedCatalogProducts & {
+  session: Pick<CatalogSession, "id">;
+  catalog: Pick<Catalog, "title" | "cover_title" | "options">;
+  vendor: Pick<Vendor, "business_name" | "logo_url" | "phone" | "email" | "address">;
+};
+
+export type CollaborativeSessionBundle = SharedCatalogProducts & {
+  session: Pick<CustomerSession, "title" | "customer_name" | "share_token">;
+  vendor: Pick<Vendor, "business_name" | "phone">;
   shortlistedProductIds: string[];
   discussedProductIds: string[];
-  notesByProduct: Record<string, SessionEvent[]>;
+  notesByProduct: Record<string, string[]>;
 };

@@ -12,7 +12,8 @@ export async function POST(
   try {
     const { id } = await params;
     const input = sessionEventSchema.parse(await request.json());
-    return ok(await recordCustomerSessionEvent(id, input));
+    await recordCustomerSessionEvent(id, input);
+    return ok({ recorded: true });
   } catch (error) {
     return parseRouteError(error);
   }

@@ -1,3 +1,4 @@
+import { requireVendor } from "@/lib/supabase/auth";
 import { fail, ok, parseRouteError, setupRequired } from "@/lib/api";
 import { getBootstrapData } from "@/lib/supabase/data";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
@@ -20,13 +21,14 @@ export async function POST(
   if (!isSupabaseConfigured()) return setupRequired();
 
   try {
+    const context = await requireVendor();
     const { id } = await params;
     const body = (await request.json().catch(() => ({}))) as {
       removeBackground?: boolean;
       generateMetadata?: boolean;
       writeMode?: "suggest" | "update";
     };
-    const data = await getBootstrapData();
+    const data = await getBootstrapData(context);
     const product = data.products.find((item) => item.id === id);
     if (!product) return fail("Product not found", 404);
 
@@ -54,10 +56,6 @@ export async function POST(
         productId: product.id,
         imageId: image.id,
         vendorId: product.vendor_id,
-        bucket: "product-images",
-        storagePath: image.storage_path,
-        imageUrl: image.public_url,
-        fileName: image.alt_text || `${product.sku}.jpg`,
         context: {
           sku: product.sku,
           name: product.name,
@@ -80,7 +78,7 @@ export async function POST(
       return fail(payload.error || "AI edge function failed", response.status);
     }
 
-    return ok(payload);
+    return ok({ ...payload, sourceImageUrl: image.public_url });
   } catch (error) {
     return parseRouteError(error);
   }

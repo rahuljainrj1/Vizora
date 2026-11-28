@@ -1,7 +1,5 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import Link from "next/link";
 import {
   Archive,
@@ -13,22 +11,21 @@ import {
   Search,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { SetupPanel } from "@/components/app/admin-shell";
+import { SetupPanel } from "@/components/app/setup-panel";
 import {
   isSessionSchemaMissing,
   SessionMigrationNotice,
 } from "@/components/sessions/session-migration-notice";
-import { Badge } from "@/components/ui/badge";
+import { SessionOverview } from "@/components/sessions/session-overview";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Picker, type PickerOption } from "@/components/ui/picker";
 import { apiFetch } from "@/lib/client-api";
 import { useInvalidateWorkspaceQueries, useSessionsQuery } from "@/lib/queries";
-import { getAppUrl } from "@/lib/utils";
 import type { CustomerSession } from "@/lib/types";
 
-export function SessionsDashboard() {
+export function SessionsDashboard({ appUrl }: { appUrl: string }) {
   const {
     data = null,
     error: loadError,
@@ -178,77 +175,17 @@ export function SessionsDashboard() {
       {filteredSessions.length ? (
         <div className="grid gap-4">
           {filteredSessions.map((session) => {
-            const firstImage =
-              session.products[0]?.images.find((image) => image.is_primary) ??
-              session.products[0]?.images[0];
-            const url = `${getAppUrl()}/session/${session.share_token}`;
+            const url = `${appUrl}/session/${session.share_token}`;
             const whatsAppText = encodeURIComponent(
               `Here is your Vizora showroom session: ${url}`,
             );
 
             return (
-              <Card
+              <SessionOverview
                 key={session.id}
-                className="grid overflow-hidden lg:grid-cols-[260px_1fr]"
-              >
-                <div className="bg-surface-card">
-                  {firstImage ? (
-                    <img
-                      src={firstImage.public_url}
-                      alt={firstImage.alt_text ?? session.title}
-                      className="h-full min-h-56 w-full object-cover"
-                    />
-                  ) : (
-                    <div className="grid h-56 place-items-center text-body">
-                      No image
-                    </div>
-                  )}
-                </div>
-                <div className="grid gap-5 p-5 sm:p-6">
-                  <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
-                    <div>
-                      <div className="mb-3 flex flex-wrap gap-2">
-                        <Badge variant={session.status === "active" ? "accent" : "outline"}>
-                          {session.status}
-                        </Badge>
-                        <Badge variant="default">{session.products.length} products</Badge>
-                        <Badge variant="default">
-                          {session.shortlisted_product_ids.length} shortlisted
-                        </Badge>
-                        <Badge variant="outline">{session.note_count} notes</Badge>
-                      </div>
-                      <h2 className="editorial-title text-3xl leading-[1.08]">
-                        {session.title}
-                      </h2>
-                      {session.customer_name ? (
-                        <p className="mt-2 text-sm text-body">
-                          {session.customer_name}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="grid grid-cols-3 gap-3 text-center">
-                      <SessionMetric label="Opens" value={String(session.open_count)} />
-                      <SessionMetric
-                        label="Revisits"
-                        value={String(session.revisit_count)}
-                      />
-                      <SessionMetric
-                        label="Discussed"
-                        value={String(session.discussed_product_ids.length)}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid gap-3 text-sm text-body sm:grid-cols-2">
-                    <p>Created {formatDate(session.created_at)}</p>
-                    <p>
-                      {session.last_opened_at
-                        ? `Last opened ${formatDate(session.last_opened_at)}`
-                        : "Not opened yet"}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
+                session={session}
+                actions={
+                  <>
                     <Button variant="outline" className="bg-surface-soft" asChild>
                       <a href={url} target="_blank" rel="noreferrer">
                         <ExternalLink className="h-4 w-4" />
@@ -295,9 +232,9 @@ export function SessionsDashboard() {
                         Reopen
                       </Button>
                     )}
-                  </div>
-                </div>
-              </Card>
+                  </>
+                }
+              />
             );
           })}
         </div>
@@ -321,21 +258,4 @@ export function SessionsDashboard() {
       )}
     </div>
   );
-}
-
-function SessionMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xl font-semibold text-ink">{value}</p>
-      <p className="uppercase-label mt-1 text-muted">{label}</p>
-    </div>
-  );
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SetupPanel } from "@/components/app/admin-shell";
+import { SetupPanel } from "@/components/app/setup-panel";
 import { CollaborativeSessionView } from "@/components/session/collaborative-session-view";
 import { ReadonlyCatalog } from "@/components/session/readonly-catalog";
 import {

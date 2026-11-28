@@ -123,61 +123,19 @@ function getTextOutput(response: Record<string, unknown>) {
     .trim();
 }
 
-async function fetchImage({
-  supabase,
-  supabaseUrl,
-  bucket,
-  storagePath,
-  imageUrl,
-}: {
-  supabase: ReturnType<typeof createClient>;
-  supabaseUrl: string;
-  bucket: string;
-  storagePath?: string;
-  imageUrl?: string;
-}) {
-  const url = imageUrl || (storagePath ? publicUrl(supabaseUrl, bucket, storagePath) : "");
-
-  if (url) {
-    const response = await fetch(url);
-    if (response.ok) {
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      return {
-        bytes,
-        mimeType: response.headers.get("content-type") || "image/jpeg",
-        url,
-      };
-    }
-  }
-
-  if (!storagePath) throw new Error("Image URL or storage path is required");
-
-  const { data, error } = await supabase.storage.from(bucket).download(storagePath);
-  if (error) throw new Error(error.message);
-
-  return {
-    bytes: new Uint8Array(await data.arrayBuffer()),
-    mimeType: data.type || "image/jpeg",
-    url: publicUrl(supabaseUrl, bucket, storagePath),
-  };
-}
-
 async function generateMetadata({
   openAiKey,
-  imageUrl,
   imageBytes,
   mimeType,
   context,
 }: {
   openAiKey: string;
-  imageUrl: string;
   imageBytes: Uint8Array;
   mimeType: string;
   context: Record<string, unknown>;
 }) {
   const model = Deno.env.get("OPENAI_VISION_MODEL") || "gpt-5-mini";
-  const imageInputUrl =
-    imageUrl || `data:${mimeType};base64,${bytesToBase64(imageBytes)}`;
+  const imageInputUrl = `data:${mimeType};base64,${bytesToBase64(imageBytes)}`;
 
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
@@ -293,48 +251,46 @@ serve(async (request) => {
   }
 
   try {
+    const serviceRoleKey = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+    if (request.headers.get("authorization") !== `Bearer ${serviceRoleKey}`) {
+      return json({ error: "Unauthorized" }, 401);
+    }
     const openAiKey = requiredEnv("OPENAI_API_KEY");
     const supabaseUrl = requiredEnv("SUPABASE_URL");
-    const serviceRoleKey = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
     const supabase = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
     const body = await request.json();
-    const bucket = body.bucket || "product-images";
-    const productId = body.productId || null;
-    const imageId = body.imageId || null;
+    const { vendorId, productId, imageId } = body;
+    const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+    if (![vendorId, productId, imageId].every((id) => typeof id === "string" && uuid.test(id))) {
+      return json({ error: "A vendor, product and image are required" }, 422);
+    }
+    const bucket = "product-images";
+    const [productResult, imageResult] = await Promise.all([
+      supabase.from("products").select("*")
+        .eq("vendor_id", vendorId).eq("id", productId).maybeSingle(),
+      supabase.from("product_images").select("storage_path,alt_text")
+        .eq("vendor_id", vendorId).eq("product_id", productId).eq("id", imageId).maybeSingle(),
+    ]);
+    if (productResult.error) throw new Error(productResult.error.message);
+    if (imageResult.error) throw new Error(imageResult.error.message);
+    let product = productResult.data;
+    const source = imageResult.data;
+    if (!product || !source?.storage_path.startsWith(`${vendorId}/`)) {
+      return json({ error: "Product image not found" }, 404);
+    }
+    const { data: image, error: downloadError } = await supabase.storage.from(bucket)
+      .download(source.storage_path);
+    if (downloadError) throw new Error(downloadError.message);
+    const imageBytes = new Uint8Array(await image.arrayBuffer());
+    const mimeType = image.type || "image/jpeg";
     const operations = {
       generateMetadata: body.operations?.generateMetadata !== false,
       removeBackground: Boolean(body.operations?.removeBackground),
     };
     const writeMode = body.writeMode || "suggest";
-
-    let product = null;
-    if (productId) {
-      const { data, error } = await supabase
-        .from("products")
-        .select("*")
-        .eq("id", productId)
-        .maybeSingle();
-      if (error) throw new Error(error.message);
-      product = data;
-    }
-
-    const vendorId =
-      body.vendorId ||
-      product?.vendor_id ||
-      Deno.env.get("VIZORA_VENDOR_ID") ||
-      null;
-    if (!vendorId) throw new Error("vendorId or productId is required");
-
-    const image = await fetchImage({
-      supabase,
-      supabaseUrl,
-      bucket,
-      storagePath: body.storagePath,
-      imageUrl: body.imageUrl,
-    });
 
     const context = {
       sku: product?.sku ?? body.context?.sku ?? "",
@@ -348,22 +304,26 @@ serve(async (request) => {
     const metadata = operations.generateMetadata
       ? await generateMetadata({
           openAiKey,
-          imageUrl: image.url,
-          imageBytes: image.bytes,
-          mimeType: image.mimeType,
+          imageBytes,
+          mimeType,
           context,
         })
       : null;
 
-    let cutout = null;
+    let cutout: {
+      bucket: string;
+      path: string;
+      publicUrl: string;
+      productImage?: unknown;
+    } | null = null;
     if (operations.removeBackground) {
       const cutoutBytes = await removeBackground({
         openAiKey,
-        imageBytes: image.bytes,
-        mimeType: image.mimeType,
-        fileName: body.fileName || body.storagePath || "product-image.jpg",
+        imageBytes,
+        mimeType,
+        fileName: source.alt_text || "product-image.jpg",
       });
-      const cutoutPath = `${vendorId}/${productId || "unassigned"}/ai-cutouts/${Date.now()}-transparent-cutout.png`;
+      const cutoutPath = `${vendorId}/${productId}/ai-cutouts/${Date.now()}-transparent-cutout.png`;
       const { error: uploadError } = await supabase.storage
         .from(bucket)
         .upload(cutoutPath, cutoutBytes, {
@@ -373,16 +333,16 @@ serve(async (request) => {
       if (uploadError) throw new Error(uploadError.message);
 
       const cutoutUrl = publicUrl(supabaseUrl, bucket, cutoutPath);
-      cutout = {
-        bucket,
-        path: cutoutPath,
-        publicUrl: cutoutUrl,
-      };
+      const { data: signed, error: signError } = await supabase.storage.from(bucket)
+        .createSignedUrl(cutoutPath, 3600);
+      if (signError) throw new Error(signError.message);
+      cutout = { bucket, path: cutoutPath, publicUrl: signed.signedUrl };
 
       if (productId) {
         const { count, error: countError } = await supabase
           .from("product_images")
           .select("id", { count: "exact", head: true })
+          .eq("vendor_id", vendorId)
           .eq("product_id", productId);
         if (countError) throw new Error(countError.message);
 
@@ -400,7 +360,7 @@ serve(async (request) => {
           .select("*")
           .single();
         if (insertError) throw new Error(insertError.message);
-        cutout.productImage = insertedImage;
+        cutout.productImage = { ...insertedImage, public_url: cutout.publicUrl };
       }
     }
 
@@ -431,7 +391,6 @@ serve(async (request) => {
     return json({
       productId,
       imageId,
-      sourceImageUrl: image.url,
       metadata,
       cutout,
       updatedProduct: product,

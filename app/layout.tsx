@@ -17,11 +17,11 @@ const libreBaskerville = Libre_Baskerville({
 
 export const metadata: Metadata = {
   title: {
-    default: "Digital Catalogues That Close More Showroom Sales",
+    default: "Product selection and follow-up for showrooms",
     template: "%s | Vizora",
   },
   description:
-    "A lightweight showroom catalog workflow for fabrication and interiors vendors.",
+    "Vizora helps independent showrooms share customer selections, collect shortlists, and follow up with context.",
 };
 
 export default function RootLayout({

@@ -21,10 +21,9 @@ export const sessionEventSchema = z.object({
     "compare_opened",
     "note_added",
     "discussed",
-    "revisit",
   ]),
   productId: z.string().uuid().optional().nullable(),
-  visitorKey: z.string().trim().optional(),
+  visitorKey: z.string().trim().max(128).optional(),
   metadata: z.record(z.string(), z.unknown()).optional().default({}),
 });
 

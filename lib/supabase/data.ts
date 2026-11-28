@@ -12,7 +12,6 @@ import type {
   ProductOption,
   ProductWithImages,
   SessionEvent,
-  SessionEventType,
   SessionProduct,
   SessionBundle,
   Vendor,
@@ -25,8 +24,8 @@ import type {
   SessionStatusInput,
 } from "@/lib/schemas/session";
 import type { VendorInput } from "@/lib/schemas/vendor";
-import { getAppUrl } from "@/lib/utils";
-import { getSupabaseAdmin } from "./server";
+import { VendorAccessError, vendorFields, type VendorContext } from "./auth";
+import { getAppUrl, getSupabaseAdmin, signStorageObjects } from "./server";
 
 type SupabaseAdmin = ReturnType<typeof getSupabaseAdmin>;
 
@@ -83,48 +82,11 @@ function isMissingRelationError(
   );
 }
 
-export async function getOrCreateVendor(client: SupabaseAdmin) {
-  const configuredVendorId = process.env.VIZORA_VENDOR_ID;
-
-  if (configuredVendorId) {
-    const { data, error } = await client
-      .from("vendors")
-      .select("*")
-      .eq("id", configuredVendorId)
-      .maybeSingle();
-    assertNoError(error);
-    if (data) return asVendor(data);
-  } else {
-    const { data, error } = await client
-      .from("vendors")
-      .select("*")
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    assertNoError(error);
-    if (data) return asVendor(data);
-  }
-
-  const insertQuery = configuredVendorId
-    ? client.from("vendors").insert({
-        id: configuredVendorId,
-        business_name: "Vizora Fabrication Studio",
-        brand_color: "#ffffff",
-      })
-    : client.from("vendors").insert({
-        business_name: "Vizora Fabrication Studio",
-        brand_color: "#ffffff",
-      });
-
-  const { data, error } = await insertQuery.select("*").single();
-  assertNoError(error);
-  return asVendor(data);
+export async function getBootstrapData({ client, vendor }: VendorContext): Promise<BootstrapData> {
+  return getVendorBootstrap(client, vendor);
 }
 
-export async function getBootstrapData(): Promise<BootstrapData> {
-  const client = getSupabaseAdmin();
-  const vendor = await getOrCreateVendor(client);
-
+async function getVendorBootstrap(client: SupabaseAdmin, vendor: Vendor): Promise<BootstrapData> {
   const [
     categoriesResult,
     productsResult,
@@ -184,6 +146,10 @@ export async function getBootstrapData(): Promise<BootstrapData> {
   const categories = asCategories(categoriesResult.data);
   const products = asProducts(productsResult.data);
   const images = asImages(imagesResult.data);
+  const [imageUrls, logoUrl] = await Promise.all([
+    signStorageObjects(client, "product-images", vendor.id, images.map((image) => image.storage_path)),
+    getVendorLogo(client, vendor.id, vendor.logo_path),
+  ]);
   const productOptions = productOptionsResult.error
     ? []
     : asProductOptions(productOptionsResult.data);
@@ -194,9 +160,11 @@ export async function getBootstrapData(): Promise<BootstrapData> {
   const optionsByProduct = new Map<string, ProductOption[]>();
 
   for (const image of images) {
+    const url = imageUrls.get(image.storage_path);
+    if (!url) continue;
     imagesByProduct.set(image.product_id, [
       ...(imagesByProduct.get(image.product_id) ?? []),
-      image,
+      { ...image, public_url: url },
     ]);
   }
 
@@ -208,7 +176,7 @@ export async function getBootstrapData(): Promise<BootstrapData> {
   }
 
   return {
-    vendor,
+    vendor: { ...vendor, logo_url: logoUrl },
     categories,
     products: products.map((product) => ({
       ...product,
@@ -223,9 +191,7 @@ export async function getBootstrapData(): Promise<BootstrapData> {
   };
 }
 
-export async function saveVendor(input: VendorInput) {
-  const client = getSupabaseAdmin();
-  const vendor = await getOrCreateVendor(client);
+export async function saveVendor({ client, vendor }: VendorContext, input: VendorInput) {
   const { data, error } = await client
     .from("vendors")
     .update({
@@ -238,16 +204,15 @@ export async function saveVendor(input: VendorInput) {
       brand_color: input.brandColor,
     })
     .eq("id", vendor.id)
-    .select("*")
+    .select(vendorFields)
     .single();
 
   assertNoError(error);
-  return asVendor(data);
+  const saved = asVendor(data);
+  return { ...saved, logo_url: await getVendorLogo(client, vendor.id, saved.logo_path) };
 }
 
-export async function createCategory(name: string) {
-  const client = getSupabaseAdmin();
-  const vendor = await getOrCreateVendor(client);
+export async function createCategory({ client, vendor }: VendorContext, name: string) {
   return createCategoryForVendor(client, vendor.id, name);
 }
 
@@ -288,9 +253,34 @@ async function createCategoryForVendor(
   return data as Category;
 }
 
-export async function saveProduct(input: ProductInput, productId?: string) {
-  const client = getSupabaseAdmin();
-  const vendor = await getOrCreateVendor(client);
+export async function assertVendorRows(
+  client: SupabaseAdmin,
+  vendorId: string,
+  table: "products" | "categories" | "catalogs" | "product_images" | "sessions",
+  ids: string[],
+) {
+  const uniqueIds = [...new Set(ids)];
+  if (!uniqueIds.length) return;
+  if (!uniqueIds.every(isUuid)) throw new VendorAccessError("Item not found.", 404);
+  const { data, error } = await client.from(table).select("id")
+    .eq("vendor_id", vendorId)
+    .in("id", uniqueIds);
+  assertNoError(error);
+  if (data?.length !== uniqueIds.length) throw new VendorAccessError("Item not found.", 404);
+}
+
+export async function saveProduct({ client, vendor }: VendorContext, input: ProductInput, productId?: string) {
+
+  await Promise.all([
+    assertVendorRows(client, vendor.id, "products", [
+      ...(productId ? [productId] : []),
+      ...input.options.flatMap((option) => option.linkedProductId ?? []),
+    ]),
+    assertVendorRows(client, vendor.id, "categories",
+      input.categoryId && !input.newCategoryName ? [input.categoryId] : []),
+    assertVendorRows(client, vendor.id, "product_images",
+      input.options.flatMap((option) => option.imageId ?? [])),
+  ]);
 
   let categoryId = input.categoryId || null;
   if (input.newCategoryName) {
@@ -395,11 +385,10 @@ async function syncProductOptions(
   assertNoError(insertError);
 }
 
-export async function reorderProducts(productIds: string[]) {
-  const client = getSupabaseAdmin();
-  const vendor = await getOrCreateVendor(client);
+export async function reorderProducts({ client, vendor }: VendorContext, productIds: string[]) {
 
-  await Promise.all(
+  await assertVendorRows(client, vendor.id, "products", productIds);
+  const results = await Promise.all(
     productIds.map((productId, index) =>
       client
         .from("products")
@@ -409,12 +398,14 @@ export async function reorderProducts(productIds: string[]) {
     ),
   );
 
-  return getBootstrapData();
+  for (const result of results) assertNoError(result.error);
+  return getVendorBootstrap(client, vendor);
 }
 
-export async function saveCatalog(input: CatalogInput) {
-  const client = getSupabaseAdmin();
-  const vendor = await getOrCreateVendor(client);
+export async function saveCatalog({ client, vendor }: VendorContext, input: CatalogInput) {
+  await assertVendorRows(client, vendor.id, "products", input.productIds);
+  if (input.id) await assertVendorRows(client, vendor.id, "catalogs", [input.id]);
+
   const contactSnapshot = {
     businessName: vendor.business_name,
     logoUrl: vendor.logo_url,
@@ -459,9 +450,9 @@ export async function saveCatalog(input: CatalogInput) {
   return data as Catalog;
 }
 
-export async function createCatalogSession(catalogId: string) {
-  const client = getSupabaseAdmin();
-  const vendor = await getOrCreateVendor(client);
+export async function createCatalogSession({ client, vendor }: VendorContext, catalogId: string) {
+  const appUrl = getAppUrl();
+  await assertVendorRows(client, vendor.id, "catalogs", [catalogId]);
   const { data, error } = await client
     .from("catalog_sessions")
     .insert({
@@ -475,14 +466,12 @@ export async function createCatalogSession(catalogId: string) {
   const session = data as CatalogSession;
   return {
     session,
-    url: `${getAppUrl()}/session/${session.id}`,
+    url: `${appUrl}/session/${session.id}`,
   };
 }
 
-export async function getCustomerSessionSummaries() {
-  const client = getSupabaseAdmin();
-  const bootstrap = await getBootstrapData();
-  const vendor = bootstrap.vendor;
+export async function getCustomerSessionSummaries({ client, vendor }: VendorContext) {
+  const bootstrap = await getVendorBootstrap(client, vendor);
 
   const [sessionsResult, sessionProductsResult, eventsResult] = await Promise.all([
     client
@@ -490,12 +479,11 @@ export async function getCustomerSessionSummaries() {
       .select("*")
       .eq("vendor_id", vendor.id)
       .order("updated_at", { ascending: false }),
-    client.from("session_products").select("*").order("sort_order", {
-      ascending: true,
-    }),
+    client.from("session_products").select("*").eq("vendor_id", vendor.id).order("sort_order"),
     client
       .from("session_events")
       .select("*")
+      .eq("vendor_id", vendor.id)
       .order("created_at", { ascending: false }),
   ]);
 
@@ -524,7 +512,8 @@ export async function getCustomerSessionSummaries() {
         .map((item) => productById.get(item.product_id))
         .filter((product): product is ProductWithImages => Boolean(product));
       const sessionEvents = events.filter((event) => event.session_id === session.id);
-      const state = getSessionInteractionState(sessionEvents);
+      // Replay oldest first so the latest customer choice wins.
+      const state = getSessionInteractionState(sessionEvents.slice().reverse());
 
       return {
         ...session,
@@ -542,14 +531,22 @@ export async function getCustomerSessionSummaries() {
   };
 }
 
-export async function createCustomerSession(input: SessionCreateInput) {
-  const client = getSupabaseAdmin();
-  const vendor = await getOrCreateVendor(client);
-  const shareToken = createShareToken();
+export async function createCustomerSession({ client, vendor }: VendorContext, input: SessionCreateInput) {
+  return createVendorSession(client, vendor.id, input);
+}
+
+async function createVendorSession(client: SupabaseAdmin, vendorId: string, input: SessionCreateInput) {
+  const appUrl = getAppUrl();
+  const productIds = [...new Set(input.productIds)];
+  await Promise.all([
+    assertVendorRows(client, vendorId, "products", productIds),
+    assertVendorRows(client, vendorId, "catalogs", input.catalogId ? [input.catalogId] : []),
+  ]);
+  const shareToken = crypto.randomUUID().replace(/-/g, "");
   const { data, error } = await client
     .from("sessions")
     .insert({
-      vendor_id: vendor.id,
+      vendor_id: vendorId,
       catalog_id: input.catalogId || null,
       title: input.title,
       customer_name: input.customerName || null,
@@ -560,8 +557,9 @@ export async function createCustomerSession(input: SessionCreateInput) {
   assertNoError(error);
 
   const session = data as CustomerSession;
-  const productRows = input.productIds.map((productId, index) => ({
+  const productRows = productIds.map((productId, index) => ({
     session_id: session.id,
+    vendor_id: vendorId,
     product_id: productId,
     sort_order: index,
   }));
@@ -569,20 +567,25 @@ export async function createCustomerSession(input: SessionCreateInput) {
   const { error: productsError } = await client
     .from("session_products")
     .insert(productRows);
-  assertNoError(productsError);
+  if (productsError) {
+    const { error: cleanupError } = await client.from("sessions").delete()
+      .eq("vendor_id", vendorId).eq("id", session.id);
+    assertNoError(cleanupError);
+    assertNoError(productsError);
+  }
 
   return {
     session,
-    url: `${getAppUrl()}/session/${session.share_token}`,
+    url: `${appUrl}/session/${session.share_token}`,
   };
 }
 
 export async function updateCustomerSessionStatus(
+  { client, vendor }: VendorContext,
   sessionId: string,
   input: SessionStatusInput,
 ) {
-  const client = getSupabaseAdmin();
-  const vendor = await getOrCreateVendor(client);
+  await assertVendorRows(client, vendor.id, "sessions", [sessionId]);
   const { data, error } = await client
     .from("sessions")
     .update({ status: input.status })
@@ -594,9 +597,8 @@ export async function updateCustomerSessionStatus(
   return data as CustomerSession;
 }
 
-export async function duplicateCustomerSession(sessionId: string) {
-  const client = getSupabaseAdmin();
-  const vendor = await getOrCreateVendor(client);
+export async function duplicateCustomerSession({ client, vendor }: VendorContext, sessionId: string) {
+  await assertVendorRows(client, vendor.id, "sessions", [sessionId]);
   const { data: sourceData, error: sourceError } = await client
     .from("sessions")
     .select("*")
@@ -609,11 +611,12 @@ export async function duplicateCustomerSession(sessionId: string) {
   const { data: productData, error: productError } = await client
     .from("session_products")
     .select("*")
+    .eq("vendor_id", vendor.id)
     .eq("session_id", source.id)
     .order("sort_order", { ascending: true });
   assertNoError(productError);
 
-  return createCustomerSession({
+  return createVendorSession(client, vendor.id, {
     title: `Copy of ${source.title}`,
     customerName: source.customer_name ?? "",
     catalogId: source.catalog_id,
@@ -621,301 +624,284 @@ export async function duplicateCustomerSession(sessionId: string) {
   });
 }
 
+async function getSharedProducts(client: SupabaseAdmin, vendorId: string, productIds: string[]) {
+  if (!productIds.length) return { products: [], categories: [] };
+
+  const [productsResult, imagesResult] = await Promise.all([
+    client.from("products").select("id,sku,name,category_id,description,material_type,finish_color,tags")
+      .eq("vendor_id", vendorId).in("id", productIds),
+    client.from("product_images").select("product_id,storage_path,alt_text,is_primary")
+      .eq("vendor_id", vendorId).in("product_id", productIds).order("sort_order"),
+  ]);
+  assertNoError(productsResult.error);
+  assertNoError(imagesResult.error);
+
+  const imageUrls = await signStorageObjects(client, "product-images", vendorId,
+    (imagesResult.data ?? []).map((image) => image.storage_path));
+  const products = productsResult.data ?? [];
+  const categoryIds = [...new Set(products.flatMap(({ category_id }) => category_id ?? []))];
+  const categoriesResult = categoryIds.length
+    ? await client.from("categories").select("id,name").eq("vendor_id", vendorId).in("id", categoryIds)
+    : { data: [], error: null };
+  assertNoError(categoriesResult.error);
+
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  return {
+    categories: categoriesResult.data ?? [],
+    products: productIds.flatMap((id) => {
+      const product = productsById.get(id);
+      if (!product) return [];
+      const images = (imagesResult.data ?? [])
+        .filter((image) => image.product_id === id)
+        .flatMap(({ storage_path, alt_text, is_primary }) => {
+          const url = imageUrls.get(storage_path);
+          return url ? [{ public_url: url, alt_text, is_primary }] : [];
+        });
+      return [{ ...product, images }];
+    }),
+  };
+}
+
+async function getVendorLogo(client: SupabaseAdmin, vendorId: string, path: string | null) {
+  if (!path) return null;
+  const urls = await signStorageObjects(client, "catalog-assets", vendorId, [path]);
+  return urls.get(path) ?? null;
+}
+
+async function getSharedVendor(client: SupabaseAdmin, vendorId: string) {
+  const { data, error } = await client.from("vendors")
+    .select("business_name,logo_path,phone,email,address").eq("id", vendorId).single();
+  assertNoError(error);
+  const { logo_path, ...vendor } = data!;
+  return { ...vendor, logo_url: await getVendorLogo(client, vendorId, logo_path) };
+}
+
 export async function getCollaborativeSessionBundle(
-  identifier: string,
+  token: string,
 ): Promise<CollaborativeSessionBundle | null> {
   const client = getSupabaseAdmin();
-  const session = await findCustomerSession(client, identifier);
+  const session = await findCustomerSession(client, token);
   if (!session) return null;
 
-  const [
-    catalogResult,
-    sessionProductsResult,
-    eventsResult,
-    bootstrap,
-  ] = await Promise.all([
-    session.catalog_id
-      ? client.from("catalogs").select("*").eq("id", session.catalog_id).maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-    client
-      .from("session_products")
-      .select("*")
-      .eq("session_id", session.id)
-      .order("sort_order", { ascending: true }),
-    client
-      .from("session_events")
-      .select("*")
-      .eq("session_id", session.id)
+  const [vendor, itemsResult, eventsResult] = await Promise.all([
+    client.from("vendors").select("business_name,phone").eq("id", session.vendor_id).single(),
+    client.from("session_products").select("product_id")
+      .eq("vendor_id", session.vendor_id).eq("session_id", session.id).order("sort_order"),
+    client.from("session_events").select("event_type,product_id,metadata")
+      .eq("vendor_id", session.vendor_id).eq("session_id", session.id)
+      .in("event_type", ["product_shortlisted", "discussed", "note_added"])
       .order("created_at", { ascending: true }),
-    getBootstrapData(),
   ]);
-
-  assertNoError(catalogResult.error);
-  assertNoError(sessionProductsResult.error);
+  assertNoError(vendor.error);
+  assertNoError(itemsResult.error);
   assertNoError(eventsResult.error);
 
-  const productById = new Map(
-    bootstrap.products.map((product) => [product.id, product]),
+  const shared = await getSharedProducts(client, session.vendor_id,
+    (itemsResult.data ?? []).map((item) => item.product_id));
+  const productIds = new Set(shared.products.map((product) => product.id));
+  const state = getSessionInteractionState((eventsResult.data ?? []).filter(
+    (event) => productIds.has(event.product_id),
+  ));
+  const notesByProduct = Object.fromEntries(
+    Object.entries(state.notesByProduct).map(([id, events]) => [
+      id, events.flatMap((event) => {
+        const note = getRecordMetadata(event.metadata).note;
+        return typeof note === "string" && note.trim() ? [note] : [];
+      }),
+    ]),
   );
-  const products = asSessionProducts(sessionProductsResult.data)
-    .map((item) => productById.get(item.product_id))
-    .filter((product): product is ProductWithImages => Boolean(product));
-  const events = asSessionEvents(eventsResult.data);
-  const state = getSessionInteractionState(events);
 
   return {
-    session,
-    catalog: catalogResult.data ? (catalogResult.data as Catalog) : null,
-    vendor: bootstrap.vendor,
-    categories: bootstrap.categories,
-    products,
-    events,
+    session: { title: session.title, customer_name: session.customer_name, share_token: session.share_token },
+    vendor: vendor.data!,
+    ...shared,
     shortlistedProductIds: state.shortlistedProductIds,
     discussedProductIds: state.discussedProductIds,
-    notesByProduct: state.notesByProduct,
+    notesByProduct,
   };
 }
 
 export async function recordCustomerSessionEvent(
-  identifier: string,
+  token: string,
   input: SessionEventInput,
 ) {
   const client = getSupabaseAdmin();
-  const session = await findCustomerSession(client, identifier);
-  if (!session) throw new Error("Session not found");
+  const session = await findCustomerSession(client, token);
+  if (!session) throw new VendorAccessError("Session not found.", 404);
 
-  const metadata = {
-    ...input.metadata,
-    visitorKey: input.visitorKey,
-  };
-
-  if (input.eventType === "session_opened") {
+  const { eventType, productId, visitorKey } = input;
+  const metadata: Record<string, unknown> = { visitorKey };
+  if (eventType === "session_opened") {
     const { data: previousEvents, error: previousError } = await client
       .from("session_events")
       .select("id")
+      .eq("vendor_id", session.vendor_id)
       .eq("session_id", session.id)
       .eq("event_type", "session_opened")
-      .eq("metadata->>visitorKey", input.visitorKey ?? "");
+      .eq("metadata->>visitorKey", visitorKey ?? "")
+      .limit(1);
     assertNoError(previousError);
 
-    const isRevisit = Boolean(input.visitorKey && (previousEvents?.length ?? 0) > 0);
-    const eventRows = [
-      {
-        session_id: session.id,
-        event_type: "session_opened" satisfies SessionEventType,
-        product_id: null,
-        metadata: { ...metadata, isRevisit },
-      },
-    ];
-    if (isRevisit) {
-      eventRows.push({
-        session_id: session.id,
-        event_type: "revisit",
-        product_id: null,
-        metadata: { ...metadata, isRevisit: true },
-      });
-    }
-
+    const isRevisit = Boolean(visitorKey && previousEvents?.length);
+    const events = [ "session_opened", ...(isRevisit ? ["revisit"] : []) ].map((type) => ({
+      vendor_id: session.vendor_id,
+      session_id: session.id,
+      event_type: type,
+      metadata: { ...metadata, isRevisit },
+    }));
     const [eventInsert, sessionUpdate] = await Promise.all([
-      client.from("session_events").insert(eventRows).select("*"),
-      client
-        .from("sessions")
-        .update({
-          open_count: session.open_count + 1,
-          last_opened_at: new Date().toISOString(),
-        })
-        .eq("id", session.id),
+      client.from("session_events").insert(events),
+      client.from("sessions").update({
+        open_count: session.open_count + 1,
+        last_opened_at: new Date().toISOString(),
+      }).eq("vendor_id", session.vendor_id).eq("id", session.id),
     ]);
     assertNoError(eventInsert.error);
     assertNoError(sessionUpdate.error);
-    return asSessionEvents(eventInsert.data);
+    return;
   }
 
-  const { data, error } = await client
-    .from("session_events")
-    .insert({
-      session_id: session.id,
-      event_type: input.eventType,
-      product_id: input.productId || null,
-      metadata,
-    })
-    .select("*");
+  const compareIds = eventType === "compare_opened" ? input.metadata.compareIds : undefined;
+  if (compareIds !== undefined && (
+    !Array.isArray(compareIds) || compareIds.length > 3 ||
+    !compareIds.every((id) => typeof id === "string" && isUuid(id))
+  )) throw new VendorAccessError("Invalid comparison.", 422);
+  const ids = [...new Set([...(productId ? [productId] : []), ...(compareIds ?? [])])];
+  if (eventType !== "compare_opened" && !productId) {
+    throw new VendorAccessError("A product is required.", 422);
+  }
+  if (ids.length) {
+    const { data, error } = await client.from("session_products").select("product_id")
+      .eq("vendor_id", session.vendor_id).eq("session_id", session.id).in("product_id", ids);
+    assertNoError(error);
+    if (data?.length !== ids.length) throw new VendorAccessError("Product not found in selection.", 404);
+  }
+
+  if (eventType === "note_added") {
+    const note = input.metadata.note;
+    if (typeof note !== "string" || !note.trim() || note.length > 10000) {
+      throw new VendorAccessError("Invalid note.", 422);
+    }
+    metadata.note = note.trim();
+  }
+  if (eventType === "product_shortlisted" || eventType === "discussed") {
+    metadata.selected = input.metadata.selected !== false;
+  }
+  if (compareIds !== undefined) metadata.compareIds = compareIds;
+
+  const { error } = await client.from("session_events").insert({
+    vendor_id: session.vendor_id,
+    session_id: session.id,
+    event_type: eventType,
+    product_id: productId ?? null,
+    metadata,
+  });
   assertNoError(error);
-  return asSessionEvents(data);
 }
 
-export async function getSessionBundle(sessionId: string): Promise<SessionBundle> {
+async function getLegacySession(client: SupabaseAdmin, token: string) {
+  if (!isUuid(token)) throw new VendorAccessError("Catalog link not found.", 404);
+  const { data, error } = await client.from("catalog_sessions")
+    .select("id,vendor_id,catalog_id,open_count,revisit_count,total_time_seconds")
+    .eq("id", token).maybeSingle();
+  assertNoError(error);
+  if (!data) throw new VendorAccessError("Catalog link not found.", 404);
+  return data;
+}
+
+export async function getSessionBundle(token: string): Promise<SessionBundle> {
   const client = getSupabaseAdmin();
-  const { data: sessionData, error: sessionError } = await client
-    .from("catalog_sessions")
-    .select("*")
-    .eq("id", sessionId)
-    .single();
-  assertNoError(sessionError);
-  const session = sessionData as CatalogSession;
-
-  const { data: catalogData, error: catalogError } = await client
-    .from("catalogs")
-    .select("*")
-    .eq("id", session.catalog_id)
-    .single();
-  assertNoError(catalogError);
-  const catalog = catalogData as Catalog;
-
-  const bootstrap = await getBootstrapData();
+  const session = await getLegacySession(client, token);
+  const [vendor, catalogResult] = await Promise.all([
+    getSharedVendor(client, session.vendor_id),
+    client.from("catalogs").select("title,cover_title,options,product_order")
+      .eq("vendor_id", session.vendor_id).eq("id", session.catalog_id).single(),
+  ]);
+  assertNoError(catalogResult.error);
+  const catalog = catalogResult.data!;
   const productIds = Array.isArray(catalog.product_order)
-    ? catalog.product_order.filter((value): value is string => typeof value === "string")
+    ? catalog.product_order.filter((value): value is string => typeof value === "string" && isUuid(value))
     : [];
-  const productsById = new Map(
-    bootstrap.products.map((product) => [product.id, product]),
-  );
-
   return {
-    session,
-    catalog,
-    vendor: bootstrap.vendor,
-    categories: bootstrap.categories,
-    products: productIds
-      .map((productId) => productsById.get(productId))
-      .filter((product): product is ProductWithImages => Boolean(product)),
+    session: { id: session.id },
+    catalog: { title: catalog.title, cover_title: catalog.cover_title, options: catalog.options },
+    vendor,
+    ...await getSharedProducts(client, session.vendor_id, productIds),
   };
 }
 
-export async function trackSessionOpen(sessionId: string, visitorKey: string) {
+export async function trackSessionOpen(token: string, visitorKey: string) {
   const client = getSupabaseAdmin();
-  const { data: sessionData, error: sessionError } = await client
-    .from("catalog_sessions")
-    .select("*")
-    .eq("id", sessionId)
-    .single();
-  assertNoError(sessionError);
-  const session = sessionData as CatalogSession;
-
-  const { count, error: countError } = await client
-    .from("catalog_session_visits")
+  const session = await getLegacySession(client, token);
+  const { count, error: countError } = await client.from("catalog_session_visits")
     .select("id", { count: "exact", head: true })
-    .eq("session_id", sessionId)
-    .eq("visitor_key", visitorKey);
+    .eq("vendor_id", session.vendor_id).eq("session_id", session.id).eq("visitor_key", visitorKey);
   assertNoError(countError);
 
   const isRevisit = (count ?? 0) > 0;
-  const { data: visitData, error: visitError } = await client
-    .from("catalog_session_visits")
+  const { data: visitData, error: visitError } = await client.from("catalog_session_visits")
     .insert({
-      session_id: sessionId,
+      vendor_id: session.vendor_id,
+      session_id: session.id,
       visitor_key: visitorKey,
       last_seen_at: new Date().toISOString(),
-    })
-    .select("id")
-    .single();
+    }).select("id").single();
   assertNoError(visitError);
 
-  const { error: updateError } = await client
-    .from("catalog_sessions")
+  const { error } = await client.from("catalog_sessions")
     .update({
       open_count: session.open_count + 1,
       revisit_count: session.revisit_count + (isRevisit ? 1 : 0),
       last_opened_at: new Date().toISOString(),
-    })
-    .eq("id", sessionId);
-  assertNoError(updateError);
-
-  return {
-    visitId: (visitData as { id: string }).id,
-    isRevisit,
-  };
+    }).eq("vendor_id", session.vendor_id).eq("id", session.id);
+  assertNoError(error);
+  return { visitId: (visitData as { id: string }).id, isRevisit };
 }
 
-export async function trackSessionHeartbeat(
-  sessionId: string,
-  visitId: string,
-  elapsedSeconds: number,
-) {
+export async function trackSessionHeartbeat(token: string, visitId: string, elapsedSeconds: number) {
   const client = getSupabaseAdmin();
-  const { data: visitData, error: visitError } = await client
-    .from("catalog_session_visits")
-    .select("*")
-    .eq("id", visitId)
-    .eq("session_id", sessionId)
-    .single();
+  const session = await getLegacySession(client, token);
+  const { data: visit, error: visitError } = await client.from("catalog_session_visits")
+    .select("time_spent_seconds").eq("vendor_id", session.vendor_id)
+    .eq("session_id", session.id).eq("id", visitId).maybeSingle();
   assertNoError(visitError);
-
-  const existingVisit = visitData as { time_spent_seconds: number };
-  const delta = Math.max(0, elapsedSeconds - existingVisit.time_spent_seconds);
-
-  if (delta === 0) {
-    return { delta: 0 };
-  }
-
-  const { data: sessionData, error: sessionError } = await client
-    .from("catalog_sessions")
-    .select("total_time_seconds")
-    .eq("id", sessionId)
-    .single();
-  assertNoError(sessionError);
-
-  const session = sessionData as { total_time_seconds: number };
+  if (!visit) throw new VendorAccessError("Visit not found.", 404);
+  const delta = Math.max(0, elapsedSeconds - visit.time_spent_seconds);
+  if (!delta) return { delta };
 
   const [visitUpdate, sessionUpdate] = await Promise.all([
-    client
-      .from("catalog_session_visits")
-      .update({
-        time_spent_seconds: elapsedSeconds,
-        last_seen_at: new Date().toISOString(),
-      })
-      .eq("id", visitId),
-    client
-      .from("catalog_sessions")
-      .update({
-        total_time_seconds: session.total_time_seconds + delta,
-      })
-      .eq("id", sessionId),
+    client.from("catalog_session_visits").update({
+      time_spent_seconds: elapsedSeconds,
+      last_seen_at: new Date().toISOString(),
+    }).eq("vendor_id", session.vendor_id).eq("session_id", session.id).eq("id", visitId),
+    client.from("catalog_sessions").update({
+      total_time_seconds: session.total_time_seconds + delta,
+    }).eq("vendor_id", session.vendor_id).eq("id", session.id),
   ]);
-
   assertNoError(visitUpdate.error);
   assertNoError(sessionUpdate.error);
-
   return { delta };
 }
 
-function createShareToken() {
-  const random =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  return random.replace(/-/g, "").slice(0, 20);
-}
-
 function isUuid(value: string) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value,
-  );
+  return /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
 }
 
-async function findCustomerSession(client: SupabaseAdmin, identifier: string) {
-  const { data: tokenData, error: tokenError } = await client
-    .from("sessions")
-    .select("*")
-    .eq("share_token", identifier)
-    .maybeSingle();
-  assertNoError(tokenError);
-  if (tokenData) return tokenData as CustomerSession;
-
-  if (!isUuid(identifier)) return null;
-
-  const { data, error } = await client
-    .from("sessions")
-    .select("*")
-    .eq("id", identifier)
-    .maybeSingle();
+async function findCustomerSession(client: SupabaseAdmin, token: string) {
+  if (!/^(?:[\da-f]{20}|[\da-f]{32})$/i.test(token)) return null;
+  const { data, error } = await client.from("sessions")
+    .select("id,vendor_id,title,customer_name,share_token,open_count")
+    .eq("share_token", token).maybeSingle();
   assertNoError(error);
-  return data ? (data as CustomerSession) : null;
+  return data;
 }
 
-function getSessionInteractionState(events: SessionEvent[]) {
+type InteractionEvent = Pick<SessionEvent, "event_type" | "product_id" | "metadata">;
+
+function getSessionInteractionState(events: InteractionEvent[]) {
   const shortlistState = new Map<string, boolean>();
   const discussedState = new Map<string, boolean>();
-  const notesByProduct: Record<string, SessionEvent[]> = {};
+  const notesByProduct: Record<string, InteractionEvent[]> = {};
 
   for (const event of events) {
     if (event.event_type === "product_shortlisted" && event.product_id) {

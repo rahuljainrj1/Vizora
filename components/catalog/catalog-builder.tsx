@@ -14,7 +14,7 @@ import {
   Search,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { SetupPanel } from "@/components/app/admin-shell";
+import { SetupPanel } from "@/components/app/setup-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

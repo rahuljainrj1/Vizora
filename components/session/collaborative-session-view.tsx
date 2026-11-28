@@ -25,8 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type {
   Category,
   CollaborativeSessionBundle,
-  ProductWithImages,
-  SessionEvent,
+  SharedProduct,
 } from "@/lib/types";
 
 const VISITOR_KEY = "vizora_visitor_key";
@@ -45,8 +44,10 @@ function getVisitorKey() {
 
 export function CollaborativeSessionView({
   bundle,
+  demoPath,
 }: {
   bundle: CollaborativeSessionBundle;
+  demoPath?: string;
 }) {
   const { session, vendor, categories, products } = bundle;
   const [favoriteIds, setFavoriteIds] = useState(
@@ -55,18 +56,18 @@ export function CollaborativeSessionView({
   const [discussedIds, setDiscussedIds] = useState(
     () => new Set(bundle.discussedProductIds),
   );
-  const [notesByProduct, setNotesByProduct] = useState(() =>
-    getInitialNotes(bundle.notesByProduct),
-  );
+  const [notesByProduct, setNotesByProduct] = useState(bundle.notesByProduct);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [compareMode, setCompareMode] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
-  const [zoomProduct, setZoomProduct] = useState<ProductWithImages | null>(null);
+  const [shareUrl, setShareUrl] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
+  const [zoomProduct, setZoomProduct] = useState<SharedProduct | null>(null);
   const grouped = groupProducts(categories, products);
   const phoneDigits = vendor.phone?.replace(/\D/g, "");
   const compareProducts = compareIds
     .map((productId) => products.find((product) => product.id === productId))
-    .filter((product): product is ProductWithImages => Boolean(product));
+    .filter((product): product is SharedProduct => Boolean(product));
 
   async function recordEvent(
     eventType:
@@ -79,6 +80,7 @@ export function CollaborativeSessionView({
     productId?: string,
     metadata: Record<string, unknown> = {},
   ) {
+    if (demoPath) return;
     await fetch(`/api/session/${session.share_token}/events`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -93,11 +95,13 @@ export function CollaborativeSessionView({
   }
 
   useEffect(() => {
+    if (demoPath) return;
     void recordEvent("session_opened");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session.share_token]);
+  }, [demoPath, session.share_token]);
 
   useEffect(() => {
+    if (demoPath) return;
     const viewed = new Set<string>();
     const observer = new IntersectionObserver(
       (entries) => {
@@ -118,40 +122,29 @@ export function CollaborativeSessionView({
 
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products.length]);
+  }, [demoPath, products.length]);
 
   function toggleFavorite(productId: string) {
-    setFavoriteIds((current) => {
-      const next = new Set(current);
-      const selected = !next.has(productId);
-      if (selected) next.add(productId);
-      else next.delete(productId);
-      void recordEvent("product_shortlisted", productId, { selected });
-      return next;
-    });
+    const next = new Set(favoriteIds);
+    const selected = !next.delete(productId);
+    if (selected) next.add(productId);
+    setFavoriteIds(next);
+    void recordEvent("product_shortlisted", productId, { selected });
   }
 
   function toggleDiscussed(productId: string) {
-    setDiscussedIds((current) => {
-      const next = new Set(current);
-      const selected = !next.has(productId);
-      if (selected) next.add(productId);
-      else next.delete(productId);
-      void recordEvent("discussed", productId, { selected });
-      return next;
-    });
+    const next = new Set(discussedIds);
+    const selected = !next.delete(productId);
+    if (selected) next.add(productId);
+    setDiscussedIds(next);
+    void recordEvent("discussed", productId, { selected });
   }
 
   function toggleCompare(productId: string) {
-    setCompareMode(true);
-    setCompareIds((current) => {
-      const exists = current.includes(productId);
-      const next = exists
-        ? current.filter((id) => id !== productId)
-        : [...current, productId].slice(-3);
-      void recordEvent("compare_opened", productId, { compareIds: next });
-      return next;
-    });
+    const next = compareIds.includes(productId)
+      ? compareIds.filter((id) => id !== productId)
+      : [...compareIds, productId].slice(-3);
+    setCompareIds(next);
   }
 
   function addNote(productId: string) {
@@ -165,15 +158,16 @@ export function CollaborativeSessionView({
     void recordEvent("note_added", productId, { note });
   }
 
-  async function shareSession() {
-    if (navigator.share) {
-      await navigator
-        .share({
-          title: session.title,
-          text: "Review this Vizora showroom session",
-          url: window.location.href,
-        })
-        .catch(() => undefined);
+  function shareSession() {
+    setShareUrl(demoPath ? new URL(demoPath, window.location.origin).href : window.location.href);
+  }
+
+  async function copySelectionLink() {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopyStatus("Link copied.");
+    } catch {
+      setCopyStatus("Select the link above and copy it manually.");
     }
   }
 
@@ -252,13 +246,13 @@ export function CollaborativeSessionView({
               Ask vendor
             </a>
           ) : (
-            <Button className="h-12">Contact vendor</Button>
+            <p className="self-center text-sm text-body">Select two or three products to compare.</p>
           )}
           <Button
-            variant={compareMode ? "default" : "outline"}
-            className="h-12 bg-surface-soft"
+            className="h-12 px-3 sm:px-6"
+            disabled={compareIds.length < 2}
             onClick={() => {
-              setCompareMode((current) => !current);
+              setCompareMode(true);
               void recordEvent("compare_opened", undefined, { compareIds });
             }}
           >
@@ -268,8 +262,34 @@ export function CollaborativeSessionView({
         </div>
       </div>
 
+      <Dialog open={Boolean(shareUrl)} onOpenChange={(open) => {
+        if (!open) {
+          setShareUrl("");
+          setCopyStatus("");
+        }
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Share selection</DialogTitle>
+            <DialogDescription>Send this link to someone who can help you choose.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 p-5">
+            <input
+              aria-label="Selection link"
+              className="w-full rounded-lg border border-hairline p-3 text-sm"
+              value={shareUrl}
+              readOnly
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <Button className="justify-self-start" onClick={() => void copySelectionLink()}>Copy link</Button>
+            <p role="status" className="text-sm text-body">{copyStatus}</p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={Boolean(zoomProduct)} onOpenChange={() => setZoomProduct(null)}>
-        <DialogContent className="max-w-4xl p-0">
+        <DialogContent className="max-w-4xl p-0" aria-describedby={undefined}>
+          <DialogTitle className="sr-only">{zoomProduct?.name}</DialogTitle>
           {zoomProduct ? (
             <img
               src={getProductImage(zoomProduct)?.public_url}
@@ -283,13 +303,12 @@ export function CollaborativeSessionView({
       <Dialog open={compareMode && compareProducts.length > 0} onOpenChange={setCompareMode}>
         <DialogContent className="max-w-5xl">
           <DialogHeader>
-            <DialogTitle>Compare shortlisted options</DialogTitle>
+            <DialogTitle>Compare products</DialogTitle>
             <DialogDescription>
-              Keep this light: compare the visual, finish, and material before the
-              next showroom follow-up.
+              Review the material and finish of each option side by side.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid auto-cols-[minmax(9rem,1fr)] grid-flow-col gap-3 overflow-x-auto p-4 sm:gap-4 sm:p-5">
             {compareProducts.map((product) => (
               <div key={product.id} className="rounded-[8px] border border-hairline p-3">
                 {getProductImage(product) ? (
@@ -328,7 +347,7 @@ function SessionProductCard({
   onAddNote,
   onZoom,
 }: {
-  product: ProductWithImages;
+  product: SharedProduct;
   favorite: boolean;
   discussed: boolean;
   inCompare: boolean;
@@ -360,14 +379,14 @@ function SessionProductCard({
             No image
           </div>
         )}
-        <button
+        {image && <button
           type="button"
           onClick={onZoom}
           className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-ink shadow-sm"
           aria-label="Zoom product image"
         >
           <Maximize2 className="h-4 w-4" />
-        </button>
+        </button>}
       </div>
 
       <div className="grid gap-5 p-4">
@@ -403,7 +422,8 @@ function SessionProductCard({
         <div className="grid grid-cols-3 gap-2">
           <Button
             variant={favorite ? "default" : "outline"}
-            className="bg-surface-soft"
+            aria-pressed={favorite}
+            className="gap-1 px-1 sm:gap-2 sm:px-4"
             onClick={onFavorite}
           >
             <Heart className={`h-4 w-4 ${favorite ? "fill-current" : ""}`} />
@@ -411,7 +431,8 @@ function SessionProductCard({
           </Button>
           <Button
             variant={inCompare ? "default" : "outline"}
-            className="bg-surface-soft"
+            aria-pressed={inCompare}
+            className="gap-1 px-1 sm:gap-2 sm:px-4"
             onClick={onCompare}
           >
             <Scale className="h-4 w-4" />
@@ -419,7 +440,8 @@ function SessionProductCard({
           </Button>
           <Button
             variant={discussed ? "default" : "outline"}
-            className="bg-surface-soft"
+            aria-pressed={discussed}
+            className="gap-1 px-1 sm:gap-2 sm:px-4"
             onClick={onDiscussed}
           >
             <CheckCircle2 className="h-4 w-4" />
@@ -480,28 +502,13 @@ function ComparisonLine({
   );
 }
 
-function getProductImage(product: ProductWithImages) {
+function getProductImage(product: SharedProduct) {
   return product.images.find((image) => image.is_primary) ?? product.images[0];
 }
 
-function getInitialNotes(notesByProduct: Record<string, SessionEvent[]>) {
-  return Object.fromEntries(
-    Object.entries(notesByProduct).map(([productId, events]) => [
-      productId,
-      events
-        .map((event) =>
-          event.metadata && typeof event.metadata === "object" && !Array.isArray(event.metadata)
-            ? (event.metadata as Record<string, unknown>).note
-            : null,
-        )
-        .filter((note): note is string => typeof note === "string" && Boolean(note.trim())),
-    ]),
-  );
-}
-
-function groupProducts(categories: Category[], products: ProductWithImages[]) {
+function groupProducts(categories: Pick<Category, "id" | "name">[], products: SharedProduct[]) {
   const categoryById = new Map(categories.map((category) => [category.id, category]));
-  const groups = new Map<string, { name: string; products: ProductWithImages[] }>();
+  const groups = new Map<string, { name: string; products: SharedProduct[] }>();
 
   for (const product of products) {
     const name =

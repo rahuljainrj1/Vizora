@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Check, Copy, MessageCircle, Plus, QrCode, Search } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useMemo, useState } from "react";
-import { SetupPanel } from "@/components/app/admin-shell";
+import { SetupPanel } from "@/components/app/setup-panel";
 import {
   isSessionSchemaMissing,
   SessionMigrationNotice,

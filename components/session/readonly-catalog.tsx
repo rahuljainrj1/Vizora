@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
-import type { Category, ProductWithImages, SessionBundle } from "@/lib/types";
+import type { Category, SharedProduct, SessionBundle } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { ShareButton } from "./share-button";
 import { SessionTracker } from "./session-tracker";
@@ -137,7 +137,7 @@ function ProductArticle({
   product,
   layout,
 }: {
-  product: ProductWithImages;
+  product: SharedProduct;
   layout: ProductLayout;
 }) {
   const image = product.images.find((item) => item.is_primary) ?? product.images[0];
@@ -203,7 +203,7 @@ function ProductInfo({
   compact = false,
   hero = false,
 }: {
-  product: ProductWithImages;
+  product: SharedProduct;
   compact?: boolean;
   hero?: boolean;
 }) {
@@ -257,9 +257,9 @@ function Spec({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-function groupProducts(categories: Category[], products: ProductWithImages[]) {
+function groupProducts(categories: Pick<Category, "id" | "name">[], products: SharedProduct[]) {
   const categoryById = new Map(categories.map((category) => [category.id, category]));
-  const groups = new Map<string, { name: string; products: ProductWithImages[] }>();
+  const groups = new Map<string, { name: string; products: SharedProduct[] }>();
 
   for (const product of products) {
     const name =

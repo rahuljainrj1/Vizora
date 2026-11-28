@@ -16,7 +16,7 @@ import {
   Table2,
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
-import { SetupPanel } from "@/components/app/admin-shell";
+import { SetupPanel } from "@/components/app/setup-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {

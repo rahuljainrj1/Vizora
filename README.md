@@ -1,12 +1,12 @@
-# Vizora MVP1 Catalog Platform
+# Vizora
 
-Lightweight fabrication/interior catalog workflow tester for a single vendor. It is intentionally not ecommerce, not a marketplace, and not a complex SaaS dashboard.
+Showroom catalogue and customer selection links for independent vendors.
 
 ## Setup
 
 1. Create a Supabase project.
-2. Run `supabase/schema.sql` in the SQL editor.
-3. Copy `.env.example` to `.env.local` and fill in the Supabase values.
+2. Initialize and migrate the database using the [vendor isolation cutover](docs/stage-2a-cutover.md).
+3. Copy `.env.example` to `.env.local`. Set the Supabase values and the exact `NEXT_PUBLIC_APP_URL` origin.
 4. Run the development server:
 
 ```bash
@@ -33,7 +33,7 @@ Deploy it after the Supabase project is connected:
 
 ```bash
 supabase functions deploy product-image-ai
-supabase secrets set OPENAI_API_KEY=... SUPABASE_SERVICE_ROLE_KEY=...
+supabase secrets set OPENAI_API_KEY=...
 ```
 
 Optional model/quality controls:
@@ -49,12 +49,10 @@ background-removed transparent PNG cutout as an additional product image.
 
 ## MVP Boundaries
 
-- No login.
+- Salespeople sign in at `/login`. Each account has its own vendor workspace.
+- A customer selection link opens without a customer account.
 - No payments.
 - No marketplace.
-- No customer accounts.
 - No AR.
 - No recommendation engine.
 - No full analytics.
-
-Admin routes are intentionally unprotected for MVP1 and should be shared only through an unlisted/private deployment URL.

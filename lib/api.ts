@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
+import { VendorAccessError } from "@/lib/supabase/auth";
 
 export function ok<T>(data: T, init?: ResponseInit) {
   return NextResponse.json({ data }, init);
@@ -17,6 +18,8 @@ export function setupRequired() {
 }
 
 export function parseRouteError(error: unknown) {
+  if (error instanceof VendorAccessError) return fail(error.message, error.status);
+
   if (error instanceof ZodError) {
     return fail(error.issues.map((issue) => issue.message).join(", "), 422);
   }

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { AdminNav } from "@/components/app/admin-nav";
 
-export function AdminShell({
+import { requireVendorPage } from "@/lib/supabase/auth";
+
+export async function AdminShell({
   title,
   eyebrow,
   description,
@@ -14,6 +16,7 @@ export function AdminShell({
   headerVariant?: "default" | "compact" | "none";
   children: React.ReactNode;
 }) {
+  await requireVendorPage();
   return (
     <main className="min-h-screen bg-canvas text-ink">
       <header className="sticky top-0 z-40 border-b border-hairline bg-surface-soft/95 backdrop-blur">
@@ -27,7 +30,13 @@ export function AdminShell({
               <span className="block text-[11px] text-muted">Catalog Studio</span>
             </span>
           </Link>
-          <AdminNav />
+          <div className="flex items-center gap-2">
+            <AdminNav />
+            <form method="post" action="/auth/session">
+              <input type="hidden" name="intent" value="logout" />
+              <button className="h-11 whitespace-nowrap px-2 text-sm hover:text-ink">Sign out</button>
+            </form>
+          </div>
         </div>
         <div className="vizora-stripe h-0.5" />
       </header>
@@ -67,20 +76,5 @@ export function AdminShell({
         {children}
       </section>
     </main>
-  );
-}
-
-export function SetupPanel({ message }: { message: string }) {
-  return (
-    <div className="rounded-[6px] border border-hairline bg-surface-soft p-6 shadow-[0_18px_45px_rgba(40,44,63,0.05)] sm:p-8">
-      <p className="uppercase-label mb-3 text-muted">Setup required</p>
-      <h2 className="editorial-title text-4xl leading-none">Connect Supabase</h2>
-      <p className="mt-4 max-w-2xl text-body">{message}</p>
-      <pre className="mt-6 overflow-x-auto border border-hairline bg-surface-card p-4 text-sm text-body">
-        NEXT_PUBLIC_SUPABASE_URL=...
-        {"\n"}NEXT_PUBLIC_SUPABASE_ANON_KEY=...
-        {"\n"}SUPABASE_SERVICE_ROLE_KEY=...
-      </pre>
-    </div>
   );
 }

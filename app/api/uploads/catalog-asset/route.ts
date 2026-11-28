@@ -1,9 +1,9 @@
 import { fail, ok, parseRouteError, setupRequired } from "@/lib/api";
-import { getOrCreateVendor } from "@/lib/supabase/data";
+import { requireVendor } from "@/lib/supabase/auth";
 import {
   getPublicUrl,
-  getSupabaseAdmin,
   isSupabaseConfigured,
+  signStorageObjects,
 } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -19,14 +19,14 @@ export async function POST(request: Request) {
   if (!isSupabaseConfigured()) return setupRequired();
 
   try {
+    const { client, vendor } = await requireVendor();
     const formData = await request.formData();
     const file = formData.get("file");
     const kind = String(formData.get("kind") ?? "asset");
 
+    if (!/^[a-z0-9-]+$/.test(kind)) return fail("Invalid asset kind", 422);
     if (!(file instanceof File)) return fail("File is required", 422);
 
-    const client = getSupabaseAdmin();
-    const vendor = await getOrCreateVendor(client);
     const path = `${vendor.id}/${kind}/${Date.now()}-${safeFileName(
       file.name || "catalog-asset.jpg",
     )}`;
@@ -53,7 +53,8 @@ export async function POST(request: Request) {
       if (error) throw new Error(error.message);
     }
 
-    return ok({ path, publicUrl });
+    const urls = await signStorageObjects(client, "catalog-assets", vendor.id, [path]);
+    return ok({ path, publicUrl: urls.get(path) ?? "" });
   } catch (error) {
     return parseRouteError(error);
   }
