@@ -21,14 +21,6 @@ export const sampleSelection: CollaborativeSessionBundle = {
   categories: [category],
   products,
   shortlistedProductIds: ["oak"],
-  discussedProductIds: ["oak"],
-  notesByProduct: { oak: ["Let’s see this next to the worktop sample."] },
-};
-
-export const sampleOverview = {
-  ...sampleSelection.session,
-  products,
-  status: "active" as const,
-  shortlisted_product_ids: sampleSelection.shortlistedProductIds,
-  note_count: Object.values(sampleSelection.notesByProduct).flat().length,
+  discussedProductIds: ["oak", "olive"],
+  notesByProduct: { olive: ["I’ll check the olive pantry finish with my partner before we price it."] },
 };

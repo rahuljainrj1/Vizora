@@ -1,0 +1,14 @@
+.heading {
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  font-weight: 650;
+  letter-spacing: -0.048em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.showroomPhoto {
+  background-color: #e6ddd0;
+  background-image: url("/showroom/workshop-interior.webp");
+  background-position: center;
+  background-size: cover;
+}

@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
-export function ShareSelectionButton({ path }: { path?: string }) {
+export function ShareSelectionButton({ path, preview = false }: { path?: string; preview?: boolean }) {
   const [url, setUrl] = useState("");
   const [feedback, setFeedback] = useState("");
 
@@ -34,13 +34,17 @@ export function ShareSelectionButton({ path }: { path?: string }) {
       <DialogTrigger asChild>
         <Button type="button" variant="outline" className="shrink-0 rounded-md border-hairline-strong px-3">
           <Share2 size={16} aria-hidden="true" />
-          Share
+          {preview ? "Share for review" : "Share"}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Share selection</DialogTitle>
-          <DialogDescription>Send this link to someone who can help you choose.</DialogDescription>
+          <DialogDescription>
+            {preview
+              ? "This sample link opens the finishes and choices you’ve selected so far."
+              : "Send this link to someone who can help you choose."}
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 p-5">
           <Input
@@ -50,7 +54,14 @@ export function ShareSelectionButton({ path }: { path?: string }) {
             readOnly
             onFocus={(event) => event.currentTarget.select()}
           />
-          <Button type="button" variant="ink" className="justify-self-start" onClick={() => void copyLink()}>Copy link</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="ink" onClick={() => void copyLink()}>Copy link</Button>
+            {preview && (
+              <Button variant="outline" asChild>
+                <a href={path} target="_blank" rel="noreferrer">Open customer preview</a>
+              </Button>
+            )}
+          </div>
           <p role="status" className="text-sm text-body">{feedback}</p>
         </div>
       </DialogContent>

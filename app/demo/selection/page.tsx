@@ -13,7 +13,30 @@ export const metadata: Metadata = {
   alternates: origin ? { canonical: new URL(demoSelectionPath, origin) } : undefined,
 };
 
-export default function DemoSelectionPage() {
+export default async function DemoSelectionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ finishes?: string | string[]; shortlist?: string | string[] }>;
+}) {
+  const { finishes, shortlist } = await searchParams;
+  const finishIds = new Set(typeof finishes === "string" ? finishes.split(",") : []);
+  const shortlistIds = new Set(typeof shortlist === "string" ? shortlist.split(",") : []);
+  const products = sampleSelection.products.filter((product) => finishIds.has(product.id));
+  const bundle = products.length > 0
+    ? {
+        ...sampleSelection,
+        products,
+        shortlistedProductIds: products.filter((product) => shortlistIds.has(product.id)).map((product) => product.id),
+        discussedProductIds: sampleSelection.discussedProductIds.filter((id) => finishIds.has(id)),
+      }
+    : sampleSelection;
+  const demoPath = products.length
+    ? `${demoSelectionPath}?${new URLSearchParams({
+        finishes: products.map((product) => product.id).join(","),
+        shortlist: bundle.shortlistedProductIds.join(","),
+      })}`
+    : demoSelectionPath;
+
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-soft px-4 py-2 text-sm">
@@ -23,7 +46,7 @@ export default function DemoSelectionPage() {
         </Link>
         <p className="text-body">Sample selection · Changes stay in this preview</p>
       </header>
-      <CollaborativeSessionView bundle={sampleSelection} demoPath={demoSelectionPath} />
+      <CollaborativeSessionView key={demoPath} bundle={bundle} demoPath={demoPath} />
     </>
   );
 }
