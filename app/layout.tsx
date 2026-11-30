@@ -1,21 +1,24 @@
 import type { Metadata } from "next";
-import { Inter, Libre_Baskerville } from "next/font/google";
+import localFont from "next/font/local";
 import { getMarketingOrigin } from "@/lib/marketing-url";
 import { QueryProvider } from "@/components/app/query-provider";
 import { ToastProvider } from "@/components/app/toast";
 import { marketingSans } from "./marketing-font";
 import "./globals.css";
 
-const inter = Inter({
+const inter = localFont({
+  src: "./fonts/inter.woff2",
   variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  display: "swap",
 });
 
-const libreBaskerville = Libre_Baskerville({
+const libreBaskerville = localFont({
+  src: "./fonts/libre-baskerville.woff2",
   variable: "--font-vizora-display",
-  subsets: ["latin"],
-  weight: ["400", "700"],
+  weight: "400 700",
+  display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
 
 const marketingOrigin = getMarketingOrigin();
