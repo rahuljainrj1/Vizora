@@ -29,21 +29,36 @@ export function getPublicUrl(bucket: string, path: string) {
 }
 
 export function getAppUrl() {
-  const value = process.env.NEXT_PUBLIC_APP_URL;
-  if (!value) throw new Error("NEXT_PUBLIC_APP_URL is required");
-
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new Error("NEXT_PUBLIC_APP_URL must be an absolute app origin");
+  const configuredUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const productionDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  let value = configuredUrl;
+  let url = configuredUrl ? parseAppUrl(configuredUrl) : null;
+  if (
+    process.env.VERCEL_ENV === "production" && productionDomain &&
+    (!configuredUrl || (url && isLoopbackHostname(url.hostname)))
+  ) {
+    value = `https://${productionDomain}`;
+    url = parseAppUrl(value);
   }
-  const localHttp = url.protocol === "http:" &&
-    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (!value || !url) throw new Error("NEXT_PUBLIC_APP_URL is required");
+
+  const localHttp = url.protocol === "http:" && isLoopbackHostname(url.hostname);
   if ((!localHttp && url.protocol !== "https:") || url.origin !== value.replace(/\/$/, "")) {
     throw new Error("NEXT_PUBLIC_APP_URL must be an HTTPS origin or a local HTTP origin");
   }
   return url.origin;
+}
+
+function parseAppUrl(value: string) {
+  try {
+    return new URL(value);
+  } catch {
+    throw new Error("NEXT_PUBLIC_APP_URL must be an absolute app origin");
+  }
+}
+
+function isLoopbackHostname(hostname: string) {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
 }
 
 export function getSupabaseAuth(storage?: SupportedStorage) {
