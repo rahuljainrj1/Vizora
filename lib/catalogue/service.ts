@@ -1,0 +1,73 @@
+import type { VendorContext } from "@/lib/supabase/auth";
+import { signStorageObjects } from "@/lib/supabase/server";
+import { categorySurfaces } from "./model.mjs";
+import type { CatalogueProduct, ProductPage } from "./types";
+
+export function checked<T>({ data, error }: { data: T; error: { message: string } | null }) {
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export const pageSize = 24;
+export async function catalogueProducts({ client, vendor }: VendorContext, filters: {
+  offset?: number; status?: "active" | "archived"; category?: string; brand?: string;
+  material?: string; search?: string; surface?: string; studio?: boolean;
+}): Promise<ProductPage> {
+  const categories = checked(await client.from("categories").select("id,name")
+    .eq("vendor_id", vendor.id).order("name")) ?? [];
+  const offset = filters.offset ?? 0;
+  let query = client.from("products")
+    .select("id,name,sku,brand,manufacturer,collection,description,material_type,finish_color,status,updated_at,category_id,catalogue_attributes", { count: "exact" })
+    .eq("vendor_id", vendor.id);
+  if (filters.status) query = query.eq("status", filters.status);
+  if (filters.category) query = query.eq("category_id", filters.category);
+  if (filters.brand) query = query.eq("brand", filters.brand);
+  if (filters.material) query = query.eq("material_type", filters.material);
+  if (filters.surface) {
+    const surface = filters.surface;
+    const compatible = categories.filter(category => categorySurfaces(category.name).includes(surface)).map(category => category.id);
+    if (!compatible.length) return { products: [], count: 0, categories };
+    query = query.in("category_id", compatible);
+  }
+  if (filters.search) {
+    const search = filters.search.replace(/[\\%_*]/g, character => "\\" + character).replace(/"/g, '\\"');
+    query = query.or(["name", "sku", "brand", "material_type", "finish_color", "catalogue_attributes->>colour"]
+      .map(column => column + '.ilike."%' + search + '%"').join(","));
+  }
+  const response = await query.order("updated_at", { ascending: false }).order("id").range(offset, offset + pageSize - 1);
+  const products = checked(response) ?? [];
+  if (!products.length) return { products: [], count: response.count ?? 0, categories };
+  const ids = products.map(row => row.id);
+  const [assetResult, variantsResult] = await Promise.all([
+    client.from("product_images").select("id,product_id,storage_path,asset_type,asset_metadata,is_primary")
+      .eq("vendor_id", vendor.id).in("product_id", ids).order("is_primary", { ascending: false }).order("sort_order"),
+    client.from("product_options").select("id,product_id,label,finish_color,image_id")
+      .eq("vendor_id", vendor.id).in("product_id", ids).order("sort_order"),
+  ]);
+  const assets = (checked(assetResult) ?? []).filter(asset => {
+    if (!filters.studio || asset.asset_type !== "seamless_texture") return true;
+    return asset.asset_metadata?.textureStatus === "ready" &&
+      (!filters.surface || asset.asset_metadata?.surfaces?.includes(filters.surface));
+  });
+  const variants = checked(variantsResult) ?? [];
+  const urls = await signStorageObjects(client, "product-images", vendor.id, assets.map(asset => asset.storage_path));
+  return {
+    count: response.count ?? 0,
+    categories,
+    products: products.map(product => {
+      const category = categories.find(item => item.id === product.category_id)?.name ?? null;
+      return {
+        ...product,
+        status: product.status as CatalogueProduct["status"],
+        category,
+        compatibleSurfaces: categorySurfaces(category ?? ""),
+        variants: variants.filter(variant => variant.product_id === product.id),
+        assets: assets.filter(asset => asset.product_id === product.id).map(asset => ({
+          id: asset.id, asset_type: asset.asset_type as CatalogueProduct["assets"][number]["asset_type"],
+          asset_metadata: asset.asset_metadata, is_primary: asset.is_primary,
+          url: urls.get(asset.storage_path) ?? null,
+        })),
+      };
+    }),
+  };
+}

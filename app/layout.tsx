@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Inter, Libre_Baskerville } from "next/font/google";
 import { getMarketingOrigin } from "@/lib/marketing-url";
 import { QueryProvider } from "@/components/app/query-provider";
+import { ToastProvider } from "@/components/app/toast";
+import { marketingSans } from "./marketing-font";
 import "./globals.css";
 
 const inter = Inter({
@@ -36,10 +38,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${libreBaskerville.variable} h-full antialiased`}
+      className={`${inter.variable} ${libreBaskerville.variable} ${marketingSans.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-canvas text-ink">
-        <QueryProvider>{children}</QueryProvider>
+        <QueryProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </QueryProvider>
       </body>
     </html>
   );

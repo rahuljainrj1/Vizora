@@ -18,7 +18,7 @@ export const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-ink/20 backdrop-blur-sm data-[state=closed]:animate-none",
+      "fixed inset-0 z-50 bg-ink/25 backdrop-blur-[2px] data-[state=closed]:animate-none",
       className,
     )}
     {...props}
@@ -35,13 +35,13 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 grid max-h-[92vh] w-[calc(100vw-24px)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[10px] border border-hairline bg-surface-soft p-0 text-ink shadow-[0_28px_90px_rgba(40,44,63,0.16)] focus:outline-none sm:w-full",
+        "fixed left-1/2 top-1/2 z-50 grid max-h-[92dvh] w-[calc(100vw-24px)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-panel border border-hairline bg-surface-soft p-0 text-ink shadow-overlay focus:outline-none data-[state=open]:animate-[ui-dialog-in_180ms_ease-out] data-[state=closed]:animate-none sm:w-full",
         className,
       )}
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full border border-hairline bg-surface-card text-body transition-colors hover:border-hairline-strong hover:text-ink">
+      <DialogPrimitive.Close className="absolute right-3 top-3 z-10 flex size-11 items-center justify-center rounded-control border border-hairline bg-surface-soft/95 text-body shadow-xs transition-colors hover:border-hairline-strong hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring sm:right-4 sm:top-4">
         <X className="h-5 w-5" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
@@ -56,7 +56,7 @@ export function DialogHeader({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("border-b border-hairline p-6 pr-20 sm:p-8", className)}
+      className={cn("border-b border-hairline p-5 pr-16 sm:p-6 sm:pr-20", className)}
       {...props}
     />
   );
@@ -69,7 +69,7 @@ export const DialogTitle = React.forwardRef<
   <DialogPrimitive.Title
     ref={ref}
     className={cn(
-      "editorial-title text-[30px] leading-[1.12] sm:text-[34px]",
+      "text-xl font-semibold leading-7 tracking-[-0.025em] text-ink sm:text-2xl",
       className,
     )}
     {...props}
@@ -83,7 +83,7 @@ export const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("mt-3 max-w-2xl text-sm leading-6 text-body", className)}
+    className={cn("mt-2 max-w-2xl text-sm leading-6 text-muted", className)}
     {...props}
   />
 ));

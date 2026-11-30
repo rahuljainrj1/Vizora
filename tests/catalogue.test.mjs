@@ -1,0 +1,73 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { categorySurfaces, extractPage, fieldsSchema, maxPdfBytes, pdfError } from "../lib/catalogue/model.mjs";
+import { extractPdf } from "../scripts/catalogue-extractor.mjs";
+
+test("PDF validation rejects unsupported types and sizes", () => {
+  const pdf = { name: "Catalogue.PDF", size: maxPdfBytes, type: "application/pdf" };
+  assert.equal(pdfError(pdf), null);
+  assert.equal(pdfError({ ...pdf, type: "" }), null);
+  for (const file of [{ ...pdf, name: "fake.png" }, { ...pdf, type: "image/png" },
+    { ...pdf, size: 0 }, { ...pdf, size: maxPdfBytes + 1 }]) assert.ok(pdfError(file));
+});
+
+test("optional fields stay unknown, with invalid or oversized input rejected", () => {
+  const parsed = fieldsSchema.parse({ name: "  Mosaic  ", sku: "", finish: null });
+  assert.equal(parsed.name, "Mosaic");
+  assert.equal(parsed.sku, null);
+  assert.equal(parsed.description, null);
+  assert.equal(fieldsSchema.parse({}).name, null);
+  assert.equal(fieldsSchema.safeParse({ length: 600 }).success, false);
+  assert.equal(fieldsSchema.safeParse({ brand: "a".repeat(501) }).success, false);
+});
+
+test("surface mapping distinguishes floors, backsplashes and countertops", () => {
+  assert.deepEqual(categorySurfaces("Cabinet Finish"), ["cabinet"]);
+  assert.deepEqual(categorySurfaces("Quartz slabs"), ["countertop"]);
+  assert.deepEqual(categorySurfaces("Ceramic tile"), ["backsplash"]);
+  assert.deepEqual(categorySurfaces("Ceramic floor tiles"), ["floor"]);
+  assert.deepEqual(categorySurfaces("Wall Paint"), ["wall"]);
+  assert.deepEqual(categorySurfaces("Hardware"), []);
+});
+
+test("labelled products and product tables produce separate candidates", () => {
+  const labelled = extractPage("Product : Linen\nSKU: ABC-101\nColor: Grey\nProduct: Marble\nSKU: ABC-102");
+  assert.deepEqual(labelled.map(item => item.fields), [{ name: "Linen", sku: "ABC-101", colour: "Grey" }, { name: "Marble", sku: "ABC-102" }]);
+  const tables = extractPage("Product   SKU        Finish\nStone     ST-441     Polished\nQuartz    ST-442     Satin");
+  assert.equal(tables.length, 2);
+  assert.equal(tables[1].fields.finish, "Satin");
+  assert.deepEqual(extractPage("Contact us\nShowroom brochure 2026"), []);
+});
+
+test("real manufacturer-style PDF yields a product, source preview and embedded image", async () => {
+  const work = await mkdtemp(join(tmpdir(), "catalogue-test-"));
+  const assets = [];
+  const progress = [];
+  try {
+    const { pages, candidates } = await extractPdf(resolve("tmp/pdfs/vizora-catalog-sample.pdf"), work, { brand: "Test hint" },
+      async (kind, name, bytes, mime) => {
+        assets.push({ kind, name, length: bytes.length, mime });
+        return kind + "/" + name;
+      }, async value => { progress.push(value); }, { ai: false });
+    assert.equal(pages, 3);
+    assert.deepEqual(progress, [33, 66, 99]);
+    assert.equal(candidates.length, 1);
+    const [candidate] = candidates;
+    assert.equal(candidate.page, 3);
+    assert.equal(candidate.fields.sku, "RAIL-01");
+    assert.equal(candidate.fields.name, "FLUTED STONE RAILING");
+    assert.match(candidate.fields.material, /stone veneer/i);
+    assert.equal(candidate.fields.brand, "Test hint");
+    assert.equal(candidate.original.fields.brand, null);
+    assert.equal(candidate.original.method, "pdf-text");
+    assert.ok(candidate.preview);
+    assert.ok(candidate.image);
+    assert.deepEqual(assets.map(asset => asset.mime), ["image/jpeg", "image/png"]);
+    assert.ok(assets.every(asset => asset.length > 1000));
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});

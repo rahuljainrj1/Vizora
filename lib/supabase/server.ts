@@ -65,7 +65,7 @@ export function getSupabaseAuth(storage?: SupportedStorage) {
 
 export async function signStorageObjects(
   client: ReturnType<typeof getSupabaseAdmin>,
-  bucket: "product-images" | "catalog-assets",
+  bucket: "product-images" | "catalog-assets" | "catalogue-sources",
   vendorId: string,
   paths: string[],
 ) {

@@ -1,0 +1,187 @@
+import { z } from "zod";
+import { fail, ok, parseRouteError } from "@/lib/api";
+import { requireVendor, VendorAccessError, type VendorContext } from "@/lib/supabase/auth";
+import { signStorageObjects } from "@/lib/supabase/server";
+import { catalogueProducts, checked, pageSize } from "@/lib/catalogue/service";
+import { fieldsSchema, hintsSchema, maxPdfBytes, pdfError } from "@/lib/catalogue/model.mjs";
+
+const uuid = z.string().uuid();
+const offset = z.coerce.number().int().min(0).max(1_000_000).default(0);
+const querySchema = z.discriminatedUnion("view", [
+  z.object({ view: z.literal("products"), offset, status: z.enum(["active", "archived"]).optional(),
+    category: uuid.optional(), brand: z.string().max(500).optional(), material: z.string().max(500).optional(), search: z.string().max(120).optional() }),
+  z.object({ view: z.literal("jobs"), offset }),
+  z.object({ view: z.literal("review"), offset, document: uuid.optional(),
+    status: z.enum(["draft", "pending_review", "rejected"]).default("pending_review") }),
+  z.object({ view: z.literal("metrics") }),
+]);
+const actionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("retry"), id: uuid }),
+  z.object({ action: z.literal("save"), id: uuid, version: z.string(), fields: fieldsSchema,
+    draft: z.boolean().optional(), removeImage: z.boolean().optional() }),
+  z.object({ action: z.enum(["approve", "reject", "duplicate", "irrelevant"]), ids: z.array(uuid).min(1).max(pageSize) }),
+  z.object({ action: z.enum(["archive", "restore"]), id: uuid }),
+]);
+
+export async function GET(request: Request) {
+  try {
+    const context = await requireVendor();
+    const { client, vendor } = context;
+    const query = querySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
+    if (query.view === "products") return ok(await catalogueProducts(context, query));
+    if (query.view === "metrics") {
+      const products = () => client.from("products").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id);
+      const candidates = () => client.from("catalogue_candidates").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id);
+      const counts = await Promise.all([products(), products().eq("status", "active"), candidates().eq("status", "draft"), candidates().eq("status", "pending_review")]);
+      counts.forEach(checked);
+      const [total, active, draft, pending] = counts.map(item => item.count ?? 0);
+      return ok({ total: total + draft + pending, active, draft, pending });
+    }
+    if (query.view === "jobs") {
+      const response = await client.from("ingestion_jobs")
+        .select("id,document_id,status,progress,error_message,catalog_documents!inner(name,file_size,page_count,created_at,hints)", { count: "exact" })
+        .eq("vendor_id", vendor.id).order("created_at", { ascending: false }).order("id")
+        .range(query.offset, query.offset + pageSize - 1);
+      return ok({ jobs: checked(response), count: response.count });
+    }
+    let candidates = client.from("catalogue_candidates")
+      .select("id,document_id,source_page,original,fields,preview_path,image_path,asset_metadata,status,decision,updated_at,catalog_documents!inner(name,file_path)", { count: "exact" })
+      .eq("vendor_id", vendor.id).eq("status", query.status);
+    if (query.document) candidates = candidates.eq("document_id", query.document);
+    const response = await candidates.order("source_page").order("source_index").order("id").range(query.offset, query.offset + pageSize - 1);
+    const rows = checked(response) ?? [];
+    if (!rows.length) return ok({ candidates: [], count: 0 });
+    const documents = rows.map(candidate => candidate.catalog_documents as unknown as { name: string; file_path: string });
+    const [sourceUrls, imageUrls, duplicatesResult] = await Promise.all([
+      signStorageObjects(client, "catalogue-sources", vendor.id, [
+        ...documents.map(document => document.file_path),
+        ...rows.flatMap(row => row.preview_path ? [row.preview_path] : []),
+      ]),
+      signStorageObjects(client, "product-images", vendor.id, rows.flatMap(row => row.image_path ? [row.image_path] : [])),
+      client.rpc("catalogue_duplicates", { tenant: vendor.id, candidate_ids: rows.map(row => row.id) }),
+    ]);
+    const duplicates = checked(duplicatesResult) as { candidate_id: string; name: string; sku: string; reason: string }[];
+    return ok({ count: response.count, candidates: rows.map((candidate, index) => {
+      const { preview_path, image_path, ...record } = candidate;
+      const { catalog_documents, ...fields } = record;
+      const document = documents[index];
+      return { ...fields, documentName: (catalog_documents as unknown as { name: string }).name, originalUrl: sourceUrls.get(document.file_path) ?? null,
+        previewUrl: sourceUrls.get(preview_path) ?? null, imageUrl: imageUrls.get(image_path) ?? null,
+        duplicates: duplicates.filter(item => item.candidate_id === candidate.id) };
+    }) });
+  } catch (error) {
+    return parseRouteError(error);
+  }
+}
+
+async function readUpload(request: Request, limit: number) {
+  const maximum = limit + 64 * 1024;
+  if (Number(request.headers.get("content-length")) > maximum) {
+    throw new VendorAccessError("The upload exceeds the file size limit.", 413);
+  }
+  const reader = request.body?.getReader();
+  if (!reader) throw new VendorAccessError("Choose a file to upload.", 422);
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  for (;;) {
+    const next = await reader.read();
+    if (next.done) break;
+    length += next.value.byteLength;
+    if (length > maximum) {
+      await reader.cancel();
+      throw new VendorAccessError("The upload exceeds the file size limit.", 413);
+    }
+    chunks.push(next.value);
+  }
+  try {
+    return await new Response(Buffer.concat(chunks, length), {
+      headers: { "Content-Type": request.headers.get("content-type") ?? "" },
+    }).formData();
+  } catch {
+    throw new VendorAccessError("The upload is incomplete or invalid.", 422);
+  }
+}
+
+async function upload(context: VendorContext, request: Request) {
+  const { client, vendor } = context;
+  const form = await readUpload(request, maxPdfBytes);
+  const file = form.get("file");
+  if (!(file instanceof File)) return fail("Choose a PDF file.", 422);
+  const error = pdfError(file);
+  if (error) return fail(error, 422);
+  if (await file.slice(0, 5).text() !== "%PDF-") return fail("The uploaded file is not a PDF.", 422);
+  const hints = hintsSchema.parse(Object.fromEntries(form));
+  const id = crypto.randomUUID();
+  const object = vendor.id + "/" + id + "/original.pdf";
+  checked(await client.storage.from("catalogue-sources").upload(object, file, { contentType: "application/pdf" }));
+  const queued = await client.rpc("catalogue_enqueue", {
+    tenant: vendor.id, document: id, filename: file.name.slice(0, 255), object_path: object, size_bytes: file.size, options: hints,
+  });
+  if (queued.error) {
+    // A transport error can follow a committed enqueue. Keep the object unless absence is confirmed.
+    const lookup = await client.from("catalog_documents").select("id").eq("vendor_id", vendor.id).eq("id", id).maybeSingle();
+    if (!lookup.error && !lookup.data) await client.storage.from("catalogue-sources").remove([object]);
+  }
+  return ok({ jobId: checked(queued) }, { status: 201 });
+}
+
+async function replaceImage({ client, vendor }: VendorContext, request: Request) {
+  const limit = 5 * 1024 * 1024;
+  const form = await readUpload(request, limit);
+  const id = uuid.parse(form.get("id"));
+  const version = z.string().parse(form.get("version"));
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size || file.size > limit) return fail("Choose a JPEG, PNG or WebP image up to 5 MB.", 422);
+  const bytes = Buffer.from(await file.slice(0, 12).arrayBuffer());
+  const format = bytes.subarray(0, 3).equals(Buffer.from([255, 216, 255])) ? "jpeg"
+    : bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? "png"
+    : bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" ? "webp" : null;
+  if (!format) return fail("Choose a JPEG, PNG or WebP image.", 422);
+  const candidate = checked(await client.from("catalogue_candidates").select("document_id")
+    .eq("vendor_id", vendor.id).eq("id", id).eq("updated_at", version).in("status", ["draft", "pending_review"]).maybeSingle());
+  if (!candidate) return fail("This review changed. Reopen it and try again.", 409);
+  const path = [vendor.id, candidate.document_id, id, crypto.randomUUID() + "." + format].join("/");
+  checked(await client.storage.from("product-images").upload(path, file, { contentType: "image/" + format }));
+  const update = await client.from("catalogue_candidates").update({
+    image_path: path, asset_metadata: { format, textureStatus: "unprepared", origin: "staff_upload" },
+    updated_at: new Date().toISOString(),
+  }).eq("vendor_id", vendor.id).eq("id", id).eq("updated_at", version).in("status", ["draft", "pending_review"]).select("updated_at").maybeSingle();
+  if (!update.error && !update.data) await client.storage.from("product-images").remove([path]);
+  return checked(update) ? ok(update.data) : fail("This review changed. Reopen it and try again.", 409);
+}
+
+export async function POST(request: Request) {
+  try {
+    const context = await requireVendor();
+    const { client, vendor } = context;
+    if (request.headers.get("content-type")?.includes("multipart/form-data")) {
+      return await (new URL(request.url).searchParams.get("upload") === "image" ? replaceImage(context, request) : upload(context, request));
+    }
+    const action = actionSchema.parse(await request.json());
+    if (action.action === "retry") {
+      const job = checked(await client.from("ingestion_jobs").update({
+        status: "queued", progress: 0, error_message: null, completed_at: null, started_at: null,
+      }).eq("vendor_id", vendor.id).eq("id", action.id).eq("status", "failed").select("id").maybeSingle());
+      return job ? ok(true) : fail("Only failed jobs can be retried.", 409);
+    }
+    if (action.action === "save") {
+      const candidate = checked(await client.from("catalogue_candidates").update({
+        fields: action.fields, status: action.draft ? "draft" : "pending_review", updated_at: new Date().toISOString(),
+        ...(action.removeImage ? { image_path: null, asset_metadata: {} } : {}),
+      }).eq("vendor_id", vendor.id).eq("id", action.id).eq("updated_at", action.version)
+        .in("status", ["draft", "pending_review"]).select("updated_at").maybeSingle());
+      return candidate ? ok(candidate) : fail("This review changed. Reopen it and try again.", 409);
+    }
+    if ("ids" in action) {
+      const result = await client.rpc("catalogue_decide", { tenant: vendor.id, candidates: action.ids, action: action.action });
+      if (result.error?.code === "23505") return fail("A product already uses this SKU. Edit the SKU or mark the candidate as a duplicate.", 409);
+      if (result.error?.message === "Enter a name before approving a product") return fail(result.error.message, 422);
+      return checked(result) ? ok(result.data) : fail("No eligible reviews were found.", 409);
+    }
+    const product = checked(await client.from("products").update({ status: action.action === "archive" ? "archived" : "active" })
+      .eq("vendor_id", vendor.id).eq("id", action.id).select("id").maybeSingle());
+    return product ? ok(true) : fail("Product not found.", 404);
+  } catch (error) {
+    return parseRouteError(error);
+  }
+}

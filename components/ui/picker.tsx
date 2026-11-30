@@ -18,6 +18,10 @@ export function Picker({
   onChange,
   placeholder = "Select",
   className,
+  id,
+  disabled = false,
+  invalid = false,
+  describedBy,
 }: {
   label: string;
   value: string;
@@ -25,8 +29,13 @@ export function Picker({
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
+  id?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  describedBy?: string;
 }) {
   const [open, setOpen] = React.useState(false);
+  const generatedId = React.useId();
   const selected = options.find((option) => option.value === value);
 
   return (
@@ -34,8 +43,12 @@ export function Picker({
       <PopoverTrigger asChild>
         <button
           type="button"
+          id={id ?? generatedId}
+          disabled={disabled}
+          data-invalid={invalid || undefined}
+          aria-describedby={describedBy}
           className={cn(
-            "group flex h-14 w-full items-center justify-between gap-3 rounded-[12px] border border-hairline bg-surface-soft px-4 text-left shadow-[0_1px_2px_rgba(40,44,63,0.05)] outline-none transition-colors hover:border-hairline-strong focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ink/10",
+            "group flex min-h-14 w-full items-center justify-between gap-3 rounded-control border border-hairline bg-surface-soft px-4 text-left shadow-xs outline-none transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-hairline-strong focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:bg-surface-card disabled:opacity-60 data-[invalid=true]:border-danger",
             className,
           )}
           aria-label={label}
@@ -49,8 +62,9 @@ export function Picker({
             </span>
           </span>
           <ChevronDown
+            aria-hidden="true"
             className={cn(
-              "h-4 w-4 shrink-0 text-body transition-transform",
+              "h-4 w-4 shrink-0 text-body transition-transform duration-150",
               open ? "rotate-180" : "",
             )}
           />
@@ -58,7 +72,7 @@ export function Picker({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="max-h-72 w-[var(--radix-popover-trigger-width)] overflow-y-auto"
+        className="max-h-72 w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-control shadow-overlay"
       >
         {options.map((option) => {
           const active = option.value === value;
@@ -70,9 +84,10 @@ export function Picker({
                 onChange(option.value);
                 setOpen(false);
               }}
+              aria-pressed={active}
               className={cn(
-                "flex min-h-11 w-full items-center justify-between gap-3 rounded-[8px] px-3 py-2 text-left text-[14px] transition-colors hover:bg-surface-card",
-                active ? "bg-surface-card text-ink" : "text-body",
+                "flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-surface-card focus-visible:outline-2 focus-visible:outline-accent",
+                active ? "bg-accent-soft text-ink" : "text-body",
               )}
             >
               <span className="min-w-0">
@@ -83,7 +98,7 @@ export function Picker({
                   </span>
                 ) : null}
               </span>
-              {active ? <Check className="h-4 w-4 shrink-0 text-m-blue-dark" /> : null}
+              {active ? <Check className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" /> : null}
             </button>
           );
         })}

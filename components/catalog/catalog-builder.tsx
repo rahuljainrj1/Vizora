@@ -6,15 +6,24 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   Check,
+  ChevronDown,
   Copy,
   Link2,
+  PackageOpen,
   Save,
   Search,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { SetupPanel } from "@/components/app/setup-panel";
+import { useToast, useCopyToClipboard } from "@/components/app/toast";
+import {
+  EmptyState,
+  ErrorState,
+  InlineAlert,
+  WorkspaceLoading,
+} from "@/components/app/workspace-feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,6 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/client-api";
 import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
@@ -35,6 +45,7 @@ import type {
   Catalog,
   CatalogSession,
   ProductWithImages,
+  Vendor,
 } from "@/lib/types";
 
 const PdfDownloadButton = dynamic(
@@ -76,81 +87,63 @@ const BUILDER_STEPS = [
   },
 ] as const;
 const PRODUCT_LAYOUT_OPTIONS = [
-  {
-    id: "hero",
-    label: "Hero",
-    description: "Large lead product with strongest image.",
-  },
-  {
-    id: "image",
-    label: "Image-led",
-    description: "Big image with concise product details.",
-  },
-  {
-    id: "compact",
-    label: "Compact",
-    description: "Small card for supporting SKUs.",
-  },
-  {
-    id: "detail",
-    label: "Detail",
-    description: "Specs and finish information first.",
-  },
+  { id: "hero", label: "Hero", description: "Large lead product with strongest image." },
+  { id: "image", label: "Image-led", description: "Big image with concise product details." },
+  { id: "compact", label: "Compact", description: "Small card for supporting SKUs." },
+  { id: "detail", label: "Detail", description: "Specs and finish information first." },
 ] as const;
 
 type ProductLayout = (typeof PRODUCT_LAYOUT_OPTIONS)[number]["id"];
+type BusyAction = "save" | "share" | null;
+type CatalogBuilderProps = { catalogId?: string | null };
 
-type CatalogBuilderProps = {
-  catalogId?: string | null;
-  header?: {
-    eyebrow: string;
-    title: string;
-    description: string;
-  };
-};
-
-export function CatalogBuilder(props: CatalogBuilderProps) {
-  const {
-    data = null,
-    error: loadError,
-    isLoading,
-  } = useBootstrapQuery();
-
+export function CatalogBuilder({ catalogId }: CatalogBuilderProps) {
+  const { data = null, error: loadError, isLoading, refetch } = useBootstrapQuery();
   const error =
     loadError instanceof Error ? loadError.message : loadError ? "Load failed" : null;
 
-  if (isLoading) {
+  if (isLoading) return <WorkspaceLoading />;
+  if (error && !data) {
     return (
-      <div className="rounded-[8px] border border-hairline bg-surface-soft p-8 text-body shadow-[0_18px_45px_rgba(40,44,63,0.05)]">
-        Loading catalog builder...
-      </div>
+      <ErrorState
+        title="Catalog builder unavailable"
+        description={error}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+  if (!data) {
+    return (
+      <ErrorState
+        title="Catalog data unavailable"
+        description="Refresh the workspace to load your products and catalogs."
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+  if (catalogId && !data.catalogs.some((catalog) => catalog.id === catalogId)) {
+    return (
+      <ErrorState
+        title="Catalog not found"
+        description="This catalog may have been removed or is not available in this workspace."
+        onRetry={() => void refetch()}
+      />
     );
   }
 
-  if (error && !data) {
-    return <SetupPanel message={error} />;
-  }
-
-  if (!data) {
-    return <SetupPanel message="Catalog data is unavailable." />;
-  }
-
   return (
-    <CatalogBuilderWorkspace
-      key={props.catalogId ?? "new"}
-      {...props}
-      data={data}
-    />
+    <CatalogBuilderWorkspace key={catalogId ?? "new"} catalogId={catalogId} data={data} />
   );
 }
 
 function CatalogBuilderWorkspace({
   catalogId,
-  header,
   data,
 }: CatalogBuilderProps & { data: BootstrapData }) {
   const router = useRouter();
   const invalidateWorkspaceQueries = useInvalidateWorkspaceQueries();
+  const { pushToast } = useToast();
+  const { copy, copiedKey } = useCopyToClipboard();
   const initialCatalog = catalogId
     ? data.catalogs.find((catalog) => catalog.id === catalogId) ?? null
     : null;
@@ -175,9 +168,7 @@ function CatalogBuilderWorkspace({
   const [description, setDescription] = useState(
     initialCatalog ? getCatalogDescription(initialCatalog) : DEFAULT_CATALOG_DESCRIPTION,
   );
-  const [layoutByProduct, setLayoutByProduct] = useState<
-    Record<string, ProductLayout>
-  >(
+  const [layoutByProduct, setLayoutByProduct] = useState<Record<string, ProductLayout>>(
     initialCatalog
       ? getCatalogLayoutMap(initialCatalog)
       : createDefaultLayoutMap(initialSelectedIds),
@@ -185,16 +176,14 @@ function CatalogBuilderWorkspace({
   const [query, setQuery] = useState("");
   const [shareUrl, setShareUrl] = useState("");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<BusyAction>(null);
 
   const productById = useMemo(
-    () => new Map(data?.products.map((product) => [product.id, product]) ?? []),
-    [data?.products],
+    () => new Map(data.products.map((product) => [product.id, product])),
+    [data.products],
   );
-
   const selectedProducts = useMemo(
     () =>
       selectedIds
@@ -202,50 +191,48 @@ function CatalogBuilderWorkspace({
         .filter((product): product is ProductWithImages => Boolean(product)),
     [productById, selectedIds],
   );
-
   const availableProducts = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    return (data?.products ?? []).filter((product) =>
+    return data.products.filter((product) =>
       [product.sku, product.name, product.category?.name ?? ""]
         .join(" ")
         .toLowerCase()
         .includes(normalized),
     );
-  }, [data?.products, query]);
-
+  }, [data.products, query]);
   const sessionsForCatalog = useMemo(
-    () =>
-      data?.sessions.filter(
-        (session) => session.catalog_id === activeCatalog?.id,
-      ) ?? [],
-    [activeCatalog?.id, data?.sessions],
+    () => data.sessions.filter((session) => session.catalog_id === activeCatalog?.id),
+    [activeCatalog?.id, data.sessions],
   );
 
-  function toggleProduct(productId: string) {
-    setSelectedIds((current) => {
-      const selected = current.includes(productId);
-      if (selected) {
-        setLayoutByProduct((layouts) => {
-          const next = { ...layouts };
-          delete next[productId];
-          return next;
-        });
-        return current.filter((id) => id !== productId);
-      }
+  const currentStep = BUILDER_STEPS[activeStep];
+  const titleInvalid = activeStep === 0 && !title.trim();
+  const coverTitleInvalid = activeStep === 0 && !coverTitle.trim();
+  const nextStepDisabled =
+    (activeStep === 0 && (titleInvalid || coverTitleInvalid)) ||
+    (activeStep === 1 && !selectedIds.length);
+  const busy = busyAction !== null;
 
-      setLayoutByProduct((layouts) => ({
-        ...layouts,
-        [productId]: current.length === 0 ? "hero" : "image",
-      }));
-      return [...current, productId];
-    });
+  function toggleProduct(productId: string) {
+    const selected = selectedIds.includes(productId);
+    if (selected) {
+      setSelectedIds((current) => current.filter((id) => id !== productId));
+      setLayoutByProduct((layouts) => {
+        const next = { ...layouts };
+        delete next[productId];
+        return next;
+      });
+      return;
+    }
+    setSelectedIds((current) => [...current, productId]);
+    setLayoutByProduct((layouts) => ({
+      ...layouts,
+      [productId]: selectedIds.length === 0 ? "hero" : "image",
+    }));
   }
 
   function setProductLayout(productId: string, layout: ProductLayout) {
-    setLayoutByProduct((current) => ({
-      ...current,
-      [productId]: layout,
-    }));
+    setLayoutByProduct((current) => ({ ...current, [productId]: layout }));
   }
 
   function moveSelected(productId: string, direction: -1 | 1) {
@@ -260,18 +247,17 @@ function CatalogBuilderWorkspace({
     });
   }
 
-  async function saveCurrentCatalog() {
-    setBusy(true);
+  async function persistCatalog() {
+    setActionError(null);
     try {
-      setActionError(null);
       const catalog = await apiFetch<Catalog>("/api/catalogs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: activeCatalog?.id,
-          title,
-          coverTitle,
-          description,
+          title: title.trim(),
+          coverTitle: coverTitle.trim(),
+          description: description.trim(),
           productIds: selectedIds,
           layoutByProduct: selectedIds.reduce<Record<string, ProductLayout>>(
             (layouts, productId, index) => ({
@@ -283,26 +269,37 @@ function CatalogBuilderWorkspace({
         }),
       });
       setActiveCatalog(catalog);
-      if (!activeCatalog?.id) {
-        router.replace(`/catalog/create-catalog?id=${catalog.id}`);
-      }
+      if (!activeCatalog?.id) router.replace(`/catalog/create-catalog?id=${catalog.id}`);
       await invalidateWorkspaceQueries();
       return catalog;
     } catch (saveError) {
       setActionError(saveError instanceof Error ? saveError.message : "Save failed");
       return null;
-    } finally {
-      setBusy(false);
     }
   }
 
-  async function createShareLink() {
-    const catalog = await saveCurrentCatalog();
-    if (!catalog) return;
+  async function saveCurrentCatalog() {
+    setBusyAction("save");
+    const catalog = await persistCatalog();
+    setBusyAction(null);
+    if (catalog) {
+      pushToast({
+        tone: "success",
+        title: "Catalog saved",
+        description: "Your product selection and layout changes are up to date.",
+      });
+    }
+    return catalog;
+  }
 
-    setBusy(true);
+  async function createShareLink() {
+    setBusyAction("share");
+    const catalog = await persistCatalog();
+    if (!catalog) {
+      setBusyAction(null);
+      return;
+    }
     try {
-      setActionError(null);
       const result = await apiFetch<{ session: CatalogSession; url: string }>(
         "/api/catalog-sessions",
         {
@@ -312,446 +309,454 @@ function CatalogBuilderWorkspace({
         },
       );
       setShareUrl(result.url);
-      setLinkCopied(false);
       setShareDialogOpen(true);
       await invalidateWorkspaceQueries();
+      pushToast({
+        tone: "success",
+        title: "Share link ready",
+        description: "The catalog was saved and is ready to send.",
+      });
     } catch (shareError) {
-      setActionError(
-        shareError instanceof Error ? shareError.message : "Share failed",
-      );
+      setActionError(shareError instanceof Error ? shareError.message : "Share failed");
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
-  async function copyShareUrl() {
-    if (!shareUrl) return;
-    await navigator.clipboard.writeText(shareUrl);
-    setLinkCopied(true);
-  }
-
-  const currentStep = BUILDER_STEPS[activeStep];
-  const nextStepDisabled =
-    (activeStep === 0 && (!title.trim() || !coverTitle.trim())) ||
-    (activeStep === 1 && !selectedIds.length);
-  const error = actionError;
+  const preview = (
+    <BuilderPreview
+      vendor={data.vendor}
+      title={coverTitle || title}
+      description={description}
+      products={selectedProducts}
+      layoutByProduct={layoutByProduct}
+    />
+  );
 
   return (
-    <div className="grid gap-6">
-      {error ? (
-        <div className="rounded-[8px] border border-m-red bg-surface-soft p-4 text-sm text-body">
-          {error}
-        </div>
+    <div className="grid min-w-0 gap-5">
+      {actionError ? (
+        <InlineAlert tone="danger" title="Action couldn’t be completed">
+          {actionError}
+        </InlineAlert>
       ) : null}
 
-      <Card className="overflow-hidden">
-        <div className="grid gap-7 border-b border-hairline p-5 sm:p-6 lg:grid-cols-[minmax(0,0.82fr)_minmax(500px,1fr)] lg:items-end">
-          {header ? (
-            <div>
-              <p className="uppercase-label mb-3 text-muted">{header.eyebrow}</p>
-              <h1 className="text-3xl font-semibold leading-tight text-ink sm:text-4xl">
-                {header.title}
-              </h1>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-body">
-                {header.description}
-              </p>
-            </div>
-          ) : null}
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[176px_minmax(0,1fr)_320px]">
+        <BuilderStepRail
+          activeStep={activeStep}
+          onStepChange={setActiveStep}
+          disabled={busy}
+        />
 
-          <div className="grid gap-4">
-            <ol className="grid grid-cols-4 gap-2 sm:gap-3">
-              {BUILDER_STEPS.map((step, index) => {
-                const isActive = index === activeStep;
-                const isComplete = index < activeStep;
-
-                return (
-                  <li key={step.label} className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => setActiveStep(index)}
-                      aria-current={isActive ? "step" : undefined}
-                      className={`group grid w-full min-w-0 gap-2 rounded-[6px] px-1 py-2 text-left transition-colors sm:px-2 ${
-                        isActive
-                          ? "text-ink"
-                          : "text-muted hover:bg-surface-card hover:text-body-strong"
-                      }`}
-                    >
-                      <span
-                        className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
-                          isActive || isComplete
-                            ? "bg-m-blue-dark text-on-primary"
-                            : "bg-surface-card text-muted"
-                        }`}
-                      >
-                        {index + 1}
-                      </span>
-                      <span className="uppercase-label truncate text-current">
-                        {step.label}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-            <div className="h-1 overflow-hidden rounded-full bg-surface-card">
-              <div
-                className="h-full bg-m-blue-dark transition-all"
-                style={{
-                  width: `${((activeStep + 1) / BUILDER_STEPS.length) * 100}%`,
-                }}
-              />
-            </div>
+        <Card className="min-w-0 overflow-hidden">
+          <div className="border-b border-hairline p-5 sm:p-6">
+            <p className="uppercase-label text-muted">{currentStep.eyebrow}</p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-ink">
+              {currentStep.title}
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
+              {currentStep.description}
+            </p>
           </div>
-        </div>
 
-        <BuilderStep
-          eyebrow={currentStep.eyebrow}
-          title={currentStep.title}
-          description={currentStep.description}
-        >
-          {activeStep === 0 ? (
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_220px]">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className="grid gap-2">
-                  <span className="uppercase-label text-body-strong">
-                    Catalog title
-                  </span>
-                  <Input
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                  />
-                </label>
-                <label className="grid gap-2">
-                  <span className="uppercase-label text-body-strong">
-                    Client-facing title
-                  </span>
-                  <Input
-                    value={coverTitle}
-                    onChange={(event) => setCoverTitle(event.target.value)}
-                  />
-                </label>
-                <label className="grid gap-2 sm:col-span-2">
-                  <span className="uppercase-label text-body-strong">
-                    Short note
-                  </span>
-                  <Textarea
-                    value={description}
-                    onChange={(event) => setDescription(event.target.value)}
-                    className="min-h-24"
-                  />
-                </label>
-              </div>
-              <div className="rounded-[8px] border border-hairline bg-canvas p-5">
-                <span className="text-4xl font-semibold leading-none tabular-nums">
-                  {selectedProducts.length}
-                </span>
-                <p className="uppercase-label mt-2 text-muted">Items selected</p>
-                <p className="mt-4 text-sm leading-6 text-body">
-                  A focused edit is easier to scan, faster to forward, and more
-                  useful in a WhatsApp conversation.
-                </p>
-              </div>
-            </div>
-          ) : null}
-
-          {activeStep === 1 ? (
-            <>
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <label className="relative block flex-1">
-                  <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-                  <Input
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search by SKU, product name, or category"
-                    className="pl-11"
-                  />
-                </label>
-                <span className="text-sm text-body">
-                  {availableProducts.length} in view
-                </span>
-              </div>
-
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                {availableProducts.map((product) => {
-                  const selected = selectedIds.includes(product.id);
-                  return (
-                    <button
-                      type="button"
-                      key={product.id}
-                      onClick={() => toggleProduct(product.id)}
-                      className="grid grid-cols-[104px_1fr_auto] gap-4 rounded-[6px] border border-hairline bg-canvas p-2 text-left transition-all duration-200 hover:border-hairline-strong hover:bg-surface-card"
+          <div className="min-w-0 p-5 sm:p-6">
+            {activeStep === 0 ? (
+              <div className="grid gap-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    id="catalog-title"
+                    label="Catalog title"
+                    error={titleInvalid ? "Enter a catalog title." : undefined}
+                  >
+                    <Input
+                      id="catalog-title"
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                      aria-invalid={titleInvalid || undefined}
+                      aria-describedby={titleInvalid ? "catalog-title-error" : undefined}
+                      placeholder="Client Material Edit"
+                    />
+                  </Field>
+                  <Field
+                    id="catalog-cover-title"
+                    label="Client-facing title"
+                    error={coverTitleInvalid ? "Enter a cover title." : undefined}
+                  >
+                    <Input
+                      id="catalog-cover-title"
+                      value={coverTitle}
+                      onChange={(event) => setCoverTitle(event.target.value)}
+                      aria-invalid={coverTitleInvalid || undefined}
+                      aria-describedby={
+                        coverTitleInvalid ? "catalog-cover-title-error" : undefined
+                      }
+                      placeholder="Materials for Review"
+                    />
+                  </Field>
+                  <div className="sm:col-span-2">
+                    <Field
+                      id="catalog-description"
+                      label="Short note"
+                      hint="Optional context shown below the cover title."
                     >
-                      {product.images[0] ? (
-                        <img
-                          src={product.images[0].public_url}
-                          alt={product.images[0].alt_text ?? product.name}
-                          className="aspect-[4/3] w-[104px] rounded-[4px] object-cover"
-                        />
-                      ) : (
-                        <div className="aspect-[4/3] w-[104px] rounded-[4px] bg-surface-card" />
-                      )}
-                      <span className="min-w-0 self-center">
-                        <span className="uppercase-label block text-muted">
-                          {product.sku}
-                        </span>
-                        <span className="editorial-title mt-1 block truncate text-2xl leading-none">
-                          {product.name}
-                        </span>
-                        <span className="mt-1 block text-sm text-body">
-                          {product.category?.name ?? "Uncategorized"}
-                        </span>
-                      </span>
-                      <span className="self-center">
-                        {selected ? (
-                          <span className="grid h-9 w-9 place-items-center rounded-full border border-m-blue-dark bg-m-blue-dark text-on-primary">
-                            <Check className="h-4 w-4" />
-                          </span>
-                        ) : (
-                          <span className="grid h-9 w-9 place-items-center rounded-full border border-hairline text-muted">
-                            +
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
-                {!availableProducts.length ? (
-                  <div className="rounded-[6px] border border-hairline bg-canvas p-8 text-center text-body sm:col-span-2">
-                    No products match this search.
+                      <Textarea
+                        id="catalog-description"
+                        value={description}
+                        onChange={(event) => setDescription(event.target.value)}
+                        aria-describedby="catalog-description-hint"
+                        className="min-h-28"
+                      />
+                    </Field>
                   </div>
-                ) : null}
-              </div>
-            </>
-          ) : null}
-
-          {activeStep === 2 ? (
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-              <div>
-                <div className="mb-3 flex items-center justify-between gap-4">
-                  <p className="text-sm text-body">
-                    Set the order customers will see.
-                  </p>
-                  <span className="text-sm font-semibold tabular-nums text-body-strong">
-                    {selectedProducts.length} selected
+                </div>
+                <div className="flex items-center gap-4 rounded-control border border-hairline bg-surface-soft p-4">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-control bg-surface-card text-lg font-semibold tabular-nums text-ink">
+                    {selectedProducts.length}
                   </span>
+                  <div>
+                    <p className="text-sm font-semibold text-ink">Items selected</p>
+                    <p className="mt-1 text-sm leading-5 text-body">
+                      A focused edit is faster to scan and easier to forward.
+                    </p>
+                  </div>
                 </div>
-                <div className="grid gap-3">
-                  {selectedProducts.map((product, index) => (
-                    <div
-                      key={product.id}
-                      className="grid gap-4 rounded-[8px] border border-hairline bg-canvas p-3"
-                    >
-                      <div className="grid grid-cols-[64px_1fr_auto_auto] items-center gap-3">
-                        {product.images[0] ? (
-                          <img
-                            src={product.images[0].public_url}
-                            alt={product.images[0].alt_text ?? product.name}
-                            className="h-16 w-16 rounded-[4px] object-cover"
-                          />
-                        ) : (
-                          <div className="h-16 w-16 rounded-[4px] bg-surface-card" />
-                        )}
-                        <div className="min-w-0">
-                          <p className="uppercase-label text-muted">{product.sku}</p>
-                          <p className="truncate text-sm font-semibold">
-                            {product.name}
-                          </p>
-                          <p className="mt-1 text-xs text-body">
-                            {product.category?.name ?? "Uncategorized"}
-                          </p>
-                        </div>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          disabled={index === 0}
-                          aria-label="Move up"
-                          onClick={() => moveSelected(product.id, -1)}
+              </div>
+            ) : null}
+
+            {activeStep === 1 ? (
+              <div className="grid gap-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                  <div className="relative flex-1">
+                    <label htmlFor="catalog-product-search" className="sr-only">
+                      Search products
+                    </label>
+                    <Search
+                      className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      id="catalog-product-search"
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      placeholder="Search by SKU, product name, or category"
+                      className="pl-11"
+                    />
+                  </div>
+                  <Badge variant="outline">{selectedIds.length} selected</Badge>
+                </div>
+
+                {availableProducts.length ? (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {availableProducts.map((product) => {
+                      const selected = selectedIds.includes(product.id);
+                      const image =
+                        product.images.find((item) => item.is_primary) ?? product.images[0];
+                      return (
+                        <button
+                          type="button"
+                          key={product.id}
+                          onClick={() => toggleProduct(product.id)}
+                          aria-pressed={selected}
+                          className={`grid min-h-20 min-w-0 grid-cols-[64px_1fr_auto] items-center gap-3 rounded-control border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                            selected
+                              ? "border-accent bg-surface-card"
+                              : "border-hairline bg-canvas hover:border-hairline-strong hover:bg-surface-soft"
+                          }`}
                         >
-                          <ArrowUp className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          disabled={index === selectedProducts.length - 1}
-                          aria-label="Move down"
-                          onClick={() => moveSelected(product.id, 1)}
-                        >
-                          <ArrowDown className="h-4 w-4" />
-                        </Button>
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-4">
-                        {PRODUCT_LAYOUT_OPTIONS.map((layout) => {
-                          const activeLayout =
-                            layoutByProduct[product.id] ??
-                            (index === 0 ? "hero" : "image");
-                          return (
-                            <button
-                              key={layout.id}
-                              type="button"
-                              onClick={() => setProductLayout(product.id, layout.id)}
-                              className={`grid gap-3 rounded-[8px] border p-3 text-left transition-colors ${
-                                activeLayout === layout.id
-                                  ? "border-m-blue-dark bg-surface-soft text-ink"
-                                  : "border-hairline bg-surface-card text-body hover:border-hairline-strong hover:text-ink"
-                              }`}
-                            >
-                              <LayoutWireframe layout={layout.id} />
-                              <span className="block text-xs font-semibold">
-                                {layout.label}
-                              </span>
-                              <span className="block text-[11px] leading-4 text-muted">
-                                {layout.description}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                  {!selectedProducts.length ? (
-                    <div className="rounded-[6px] border border-dashed border-hairline bg-canvas p-6 text-center text-sm text-body">
-                      Choose products above to build the preview.
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="rounded-[8px] border border-hairline bg-canvas p-5">
-                <p className="uppercase-label text-muted">Customer view</p>
-                <h2 className="editorial-title mt-2 text-4xl leading-none">
-                  {coverTitle || title}
-                </h2>
-                <p className="mt-4 text-sm leading-6 text-body">{description}</p>
-                <div className="vizora-stripe mt-5 h-1 w-36" />
-                <div className="mt-5 grid gap-4">
-                  {selectedProducts.slice(0, 3).map((product, index) => (
-                    <PreviewProduct
-                      key={product.id}
-                      product={product}
-                      layout={layoutByProduct[product.id] ?? (index === 0 ? "hero" : "image")}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : null}
-
-          {activeStep === 3 ? (
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-              <div>
-                <p className="max-w-2xl text-sm leading-6 text-body">
-                  Create a share link when the edit is ready. The link opens as a
-                  clean, mobile-first catalog and starts tracking basic pull signal.
-                </p>
-                <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                  <Button
-                    className="h-12 justify-center"
-                    onClick={createShareLink}
-                    disabled={busy || !selectedIds.length}
-                  >
-                    <Link2 className="h-4 w-4" />
-                    Create link
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="h-12 justify-center bg-surface-soft"
-                    onClick={saveCurrentCatalog}
-                    disabled={busy || !selectedIds.length}
-                  >
-                    <Save className="h-4 w-4" />
-                    Save edit
-                  </Button>
-                  {data?.vendor ? (
-                    <PdfDownloadButton
-                      vendor={data.vendor}
-                      categories={data.categories}
-                      products={selectedProducts}
-                      title={title}
-                      coverTitle={coverTitle}
-                      description={description}
-                      layoutByProduct={layoutByProduct}
-                      variant="outline"
-                      className="h-12 justify-center bg-surface-soft"
-                    />
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="rounded-[8px] border border-hairline bg-canvas p-4">
-                <p className="uppercase-label text-muted">Behavior signal</p>
-                {sessionsForCatalog.length ? (
-                  <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                    <Metric
-                      label="Opens"
-                      value={String(sessionsForCatalog[0].open_count)}
-                    />
-                    <Metric
-                      label="Revisits"
-                      value={String(sessionsForCatalog[0].revisit_count)}
-                    />
-                    <Metric
-                      label="Time"
-                      value={formatSeconds(
-                        sessionsForCatalog[0].total_time_seconds,
-                      )}
-                    />
+                          {image ? (
+                            <img
+                              src={image.public_url}
+                              alt=""
+                              className="h-16 w-16 rounded-md object-cover"
+                            />
+                          ) : (
+                            <span className="grid h-16 w-16 place-items-center rounded-md bg-surface-elevated text-muted">
+                              <PackageOpen className="size-5" aria-hidden="true" />
+                            </span>
+                          )}
+                          <span className="min-w-0">
+                            <span className="uppercase-label block text-muted">
+                              {product.sku}
+                            </span>
+                            <span className="mt-1 block truncate text-sm font-semibold text-ink">
+                              {product.name}
+                            </span>
+                            <span className="mt-1 block truncate text-xs text-body">
+                              {product.category?.name ?? "Uncategorized"}
+                            </span>
+                          </span>
+                          <span
+                            className={`grid size-9 place-items-center rounded-full border ${
+                              selected
+                                ? "border-accent bg-accent text-on-primary"
+                                : "border-hairline text-muted"
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {selected ? <Check className="size-4" /> : "+"}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 ) : (
-                  <p className="mt-4 text-sm leading-6 text-body">
-                    After sharing, opens, revisits, and time spent will appear here.
-                  </p>
+                  <EmptyState
+                    title="No matching products"
+                    description="Try a different SKU, product name, or category."
+                    action={
+                      <Button variant="outline" onClick={() => setQuery("")}>
+                        Clear search
+                      </Button>
+                    }
+                  />
                 )}
               </div>
-            </div>
-          ) : null}
-        </BuilderStep>
+            ) : null}
 
-        <div className="flex flex-col gap-3 border-t border-hairline p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <p className="text-sm text-body">
-            Step {activeStep + 1} of {BUILDER_STEPS.length}
-          </p>
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Button
-              variant="outline"
-              className="bg-surface-soft"
-              disabled={activeStep === 0}
-              onClick={() => setActiveStep((step) => Math.max(0, step - 1))}
-            >
-              Back
-            </Button>
-            {activeStep < BUILDER_STEPS.length - 1 ? (
-              <Button
-                disabled={nextStepDisabled}
-                onClick={() =>
-                  setActiveStep((step) =>
-                    Math.min(BUILDER_STEPS.length - 1, step + 1),
-                  )
-                }
-              >
-                Continue to {BUILDER_STEPS[activeStep + 1].label}
-              </Button>
-            ) : (
-              <Button variant="outline" className="bg-surface-soft" asChild>
-                <a href="/catalog">Back to library</a>
-              </Button>
-            )}
+            {activeStep === 2 ? (
+              <div className="grid gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-body">Set the order customers will see.</p>
+                  <Badge variant="outline">{selectedProducts.length} selected</Badge>
+                </div>
+                {selectedProducts.length ? (
+                  <ol className="grid gap-3">
+                    {selectedProducts.map((product, index) => {
+                      const activeLayout =
+                        layoutByProduct[product.id] ?? (index === 0 ? "hero" : "image");
+                      const image =
+                        product.images.find((item) => item.is_primary) ?? product.images[0];
+                      return (
+                        <li
+                          key={product.id}
+                          className="grid gap-4 rounded-control border border-hairline bg-canvas p-3 sm:grid-cols-[1fr_180px] sm:items-center"
+                        >
+                          <div className="grid min-w-0 grid-cols-[56px_1fr_auto] items-center gap-3">
+                            {image ? (
+                              <img
+                                src={image.public_url}
+                                alt=""
+                                className="size-14 rounded-md object-cover"
+                              />
+                            ) : (
+                              <span className="size-14 rounded-md bg-surface-elevated" />
+                            )}
+                            <div className="min-w-0">
+                              <p className="uppercase-label text-muted">
+                                {index + 1}. {product.sku}
+                              </p>
+                              <p className="mt-1 truncate text-sm font-semibold text-ink">
+                                {product.name}
+                              </p>
+                            </div>
+                            <div className="flex gap-1">
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                disabled={index === 0}
+                                aria-label={`Move ${product.name} up`}
+                                onClick={() => moveSelected(product.id, -1)}
+                              >
+                                <ArrowUp className="size-4" aria-hidden="true" />
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                disabled={index === selectedProducts.length - 1}
+                                aria-label={`Move ${product.name} down`}
+                                onClick={() => moveSelected(product.id, 1)}
+                              >
+                                <ArrowDown className="size-4" aria-hidden="true" />
+                              </Button>
+                            </div>
+                          </div>
+                          <Field id={`layout-${product.id}`} label="Display layout">
+                            <Select
+                              id={`layout-${product.id}`}
+                              value={activeLayout}
+                              onChange={(event) =>
+                                setProductLayout(
+                                  product.id,
+                                  event.target.value as ProductLayout,
+                                )
+                              }
+                            >
+                              {PRODUCT_LAYOUT_OPTIONS.map((layout) => (
+                                <option key={layout.id} value={layout.id}>
+                                  {layout.label}
+                                </option>
+                              ))}
+                            </Select>
+                          </Field>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : (
+                  <EmptyState
+                    title="No products to arrange"
+                    description="Choose at least one product to set the catalog order."
+                    action={
+                      <Button variant="outline" onClick={() => setActiveStep(1)}>
+                        Choose products
+                      </Button>
+                    }
+                  />
+                )}
+              </div>
+            ) : null}
+
+            {activeStep === 3 ? (
+              <div className="grid gap-5">
+                <div className="rounded-control border border-hairline bg-surface-soft p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-ink">Ready to share</p>
+                      <p className="mt-1 text-sm text-body">
+                        {selectedProducts.length} products in this edit
+                      </p>
+                    </div>
+                    <Badge variant={activeCatalog ? "default" : "outline"}>
+                      {activeCatalog ? "Saved catalog" : "Not saved yet"}
+                    </Badge>
+                  </div>
+                  <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                    <Button
+                      loading={busyAction === "share"}
+                      disabled={busy || !selectedIds.length}
+                      onClick={() => createShareLink()}
+                    >
+                      <Link2 className="size-4" aria-hidden="true" />
+                      Create link
+                    </Button>
+                    <Button
+                      variant="outline"
+                      loading={busyAction === "save"}
+                      disabled={busy || !selectedIds.length}
+                      onClick={saveCurrentCatalog}
+                    >
+                      <Save className="size-4" aria-hidden="true" />
+                      Save edit
+                    </Button>
+                    {data.vendor ? (
+                      <PdfDownloadButton
+                        vendor={data.vendor}
+                        categories={data.categories}
+                        products={selectedProducts}
+                        title={title}
+                        coverTitle={coverTitle}
+                        description={description}
+                        layoutByProduct={layoutByProduct}
+                        variant="outline"
+                      />
+                    ) : null}
+                  </div>
+                  <p className="mt-3 text-xs leading-5 text-muted">
+                    Creating a link saves the latest edit first. PDF export uses the
+                    current product order and layouts.
+                  </p>
+                </div>
+
+                <div className="rounded-control border border-hairline bg-canvas p-4">
+                  <p className="uppercase-label text-muted">Behavior signal</p>
+                  {sessionsForCatalog.length ? (
+                    <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+                      <Metric
+                        label="Opens"
+                        value={String(
+                          sessionsForCatalog.reduce(
+                            (total, session) => total + session.open_count,
+                            0,
+                          ),
+                        )}
+                      />
+                      <Metric
+                        label="Revisits"
+                        value={String(
+                          sessionsForCatalog.reduce(
+                            (total, session) => total + session.revisit_count,
+                            0,
+                          ),
+                        )}
+                      />
+                      <Metric
+                        label="Time"
+                        value={formatSeconds(
+                          sessionsForCatalog.reduce(
+                            (total, session) => total + session.total_time_seconds,
+                            0,
+                          ),
+                        )}
+                      />
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-sm leading-6 text-body">
+                      {activeCatalog
+                        ? "After sharing, opens, revisits, and time spent will appear here."
+                        : "Save this catalog to start tracking customer engagement."}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : null}
           </div>
-        </div>
-      </Card>
+
+          <div className="flex flex-col gap-3 border-t border-hairline bg-surface-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs font-medium text-muted">
+              Step {activeStep + 1} of {BUILDER_STEPS.length}
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                variant="ghost"
+                disabled={activeStep === 0 || busy}
+                onClick={() => setActiveStep((step) => Math.max(0, step - 1))}
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                Back
+              </Button>
+              {activeStep < BUILDER_STEPS.length - 1 ? (
+                <Button
+                  disabled={nextStepDisabled || busy}
+                  onClick={() =>
+                    setActiveStep((step) =>
+                      Math.min(BUILDER_STEPS.length - 1, step + 1),
+                    )
+                  }
+                >
+                  Continue to {BUILDER_STEPS[activeStep + 1].label}
+                </Button>
+              ) : (
+                <Button variant="outline" asChild>
+                  <a href="/catalog">Back to library</a>
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
+
+        <aside className="hidden min-w-0 xl:sticky xl:top-6 xl:block">{preview}</aside>
+      </div>
+
+      <details className="overflow-hidden rounded-panel border border-hairline bg-surface-soft shadow-xs xl:hidden">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring [&::-webkit-details-marker]:hidden">
+          Customer preview
+          <ChevronDown className="size-4 text-muted" aria-hidden="true" />
+        </summary>
+        <div className="border-t border-hairline p-3 sm:p-4">{preview}</div>
+      </details>
 
       <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-xl">
           <DialogHeader>
             <p className="uppercase-label mb-2 text-muted">Share link ready</p>
             <DialogTitle>Send this catalog</DialogTitle>
             <DialogDescription>
-              This mobile link is ready for WhatsApp. Opens, revisits, and time
-              spent will update in the behavior signal panel after customers view it.
+              This mobile link is ready for WhatsApp. Opens, revisits, and time spent
+              will update in the behavior signal panel after customers view it.
             </DialogDescription>
           </DialogHeader>
-
-          <div className="grid gap-5 p-6 sm:p-8">
-            <div className="rounded-[8px] border border-hairline bg-surface-card p-4">
+          <div className="grid gap-5 px-6 pb-6 sm:px-8 sm:pb-8">
+            <div className="rounded-control border border-hairline bg-surface-card p-4">
               <p className="uppercase-label text-muted">Catalog URL</p>
               <a
                 href={shareUrl}
@@ -762,21 +767,19 @@ function CatalogBuilderWorkspace({
                 {shareUrl}
               </a>
             </div>
-
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Button className="h-12 flex-1" onClick={copyShareUrl}>
-                {linkCopied ? (
-                  <Check className="h-4 w-4" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-                {linkCopied ? "Copied" : "Copy link"}
-              </Button>
               <Button
-                variant="outline"
-                className="h-12 flex-1 bg-surface-soft"
-                asChild
+                className="flex-1"
+                onClick={() => copy(shareUrl, "catalog-builder-share", "Share link copied")}
               >
+                {copiedKey === "catalog-builder-share" ? (
+                  <Check className="size-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-4" aria-hidden="true" />
+                )}
+                {copiedKey === "catalog-builder-share" ? "Copied" : "Copy link"}
+              </Button>
+              <Button variant="outline" className="flex-1" asChild>
                 <a href={shareUrl} target="_blank" rel="noreferrer">
                   Open catalog
                 </a>
@@ -789,12 +792,132 @@ function CatalogBuilderWorkspace({
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function BuilderStepRail({
+  activeStep,
+  onStepChange,
+  disabled,
+}: {
+  activeStep: number;
+  onStepChange: (step: number) => void;
+  disabled: boolean;
+}) {
   return (
-    <div>
-      <p className="text-lg font-bold uppercase">{value}</p>
-      <p className="uppercase-label mt-1 text-muted">{label}</p>
-    </div>
+    <nav aria-label="Catalog builder steps" className="min-w-0">
+      <ol className="grid grid-cols-4 gap-2 lg:grid-cols-1">
+        {BUILDER_STEPS.map((step, index) => {
+          const isActive = index === activeStep;
+          const isComplete = index < activeStep;
+          return (
+            <li key={step.label} className="min-w-0">
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => onStepChange(index)}
+                aria-current={isActive ? "step" : undefined}
+                className={`grid min-h-14 w-full min-w-0 grid-cols-[auto_1fr] items-center gap-3 rounded-control border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50 lg:min-h-20 lg:grid-cols-[36px_1fr] lg:items-start ${
+                  isActive
+                    ? "border-accent bg-surface-card shadow-xs"
+                    : "border-transparent text-body hover:border-hairline hover:bg-surface-soft"
+                }`}
+              >
+                <span
+                  className={`grid size-8 place-items-center rounded-full text-xs font-semibold ${
+                    isActive
+                      ? "bg-accent text-on-primary"
+                      : isComplete
+                        ? "bg-success-soft text-success"
+                        : "bg-surface-elevated text-muted"
+                  }`}
+                  aria-hidden="true"
+                >
+                  {isComplete ? <Check className="size-4" /> : index + 1}
+                </span>
+                <span className="min-w-0">
+                  <span
+                    className={`block truncate text-xs font-semibold lg:text-sm ${
+                      isActive ? "text-ink" : "text-body"
+                    }`}
+                  >
+                    {step.label}
+                  </span>
+                  <span className="mt-1 hidden text-xs leading-5 text-muted lg:block">
+                    {step.title}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function BuilderPreview({
+  vendor,
+  title,
+  description,
+  products,
+  layoutByProduct,
+}: {
+  vendor: Vendor;
+  title: string;
+  description: string;
+  products: ProductWithImages[];
+  layoutByProduct: Record<string, ProductLayout>;
+}) {
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
+        <div>
+          <p className="text-sm font-semibold text-ink">Customer preview</p>
+          <p className="mt-0.5 text-xs text-muted">Live catalog cover and product order</p>
+        </div>
+        <Badge variant="outline">{products.length} items</Badge>
+      </div>
+      <div className="max-h-[calc(100dvh-16rem)] overflow-y-auto p-4 scrollbar-thin">
+        <div className="flex items-center justify-between gap-3">
+          {vendor.logo_url ? (
+            <img
+              src={vendor.logo_url}
+              alt={`${vendor.business_name} logo`}
+              className="size-9 object-contain"
+            />
+          ) : (
+            <span className="grid size-9 place-items-center rounded-control bg-ink text-sm font-bold text-on-primary">
+              V
+            </span>
+          )}
+          <span className="text-right text-xs font-medium text-body">
+            {vendor.business_name}
+          </span>
+        </div>
+        <div className="mt-6">
+          <p className="uppercase-label text-muted">Materials edit</p>
+          <h3 className="mt-2 break-words text-2xl font-semibold leading-tight tracking-tight text-ink">
+            {title || "Untitled catalog"}
+          </h3>
+          <p className="mt-3 whitespace-pre-line text-sm leading-6 text-body">
+            {description || "Add a short note to introduce this catalog."}
+          </p>
+          <div className="vizora-stripe mt-5 h-1 w-28" />
+        </div>
+        <div className="mt-5 grid gap-4">
+          {products.map((product, index) => (
+            <PreviewProduct
+              key={product.id}
+              product={product}
+              layout={layoutByProduct[product.id] ?? (index === 0 ? "hero" : "image")}
+            />
+          ))}
+          {!products.length ? (
+            <div className="rounded-control border border-dashed border-hairline-strong bg-surface-soft px-4 py-8 text-center text-sm text-muted">
+              Selected products will appear here.
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -809,7 +932,7 @@ function PreviewProduct({
 
   if (layout === "hero") {
     return (
-      <div className="overflow-hidden rounded-[6px] border border-hairline bg-surface-soft">
+      <div className="overflow-hidden rounded-control border border-hairline bg-surface-soft">
         {image ? (
           <img
             src={image.public_url}
@@ -819,7 +942,7 @@ function PreviewProduct({
         ) : null}
         <div className="p-4">
           <p className="uppercase-label text-muted">{product.sku}</p>
-          <p className="mt-1 text-lg font-semibold">{product.name}</p>
+          <p className="mt-1 text-base font-semibold text-ink">{product.name}</p>
           <p className="mt-2 text-xs text-body">Hero product</p>
         </div>
       </div>
@@ -833,14 +956,14 @@ function PreviewProduct({
           <img
             src={image.public_url}
             alt={image.alt_text ?? product.name}
-            className="h-14 w-14 rounded-[4px] object-cover"
+            className="size-14 rounded-md object-cover"
           />
         ) : (
-          <div className="h-14 w-14 rounded-[4px] bg-surface-card" />
+          <div className="size-14 rounded-md bg-surface-elevated" />
         )}
         <div>
           <p className="uppercase-label text-muted">{product.sku}</p>
-          <p className="mt-1 text-sm font-semibold">{product.name}</p>
+          <p className="mt-1 text-sm font-semibold text-ink">{product.name}</p>
           <p className="mt-1 text-xs text-body">Compact SKU</p>
         </div>
       </div>
@@ -851,15 +974,15 @@ function PreviewProduct({
     return (
       <div className="border-t border-hairline pt-4">
         <p className="uppercase-label text-muted">{product.sku}</p>
-        <p className="mt-1 font-semibold">{product.name}</p>
+        <p className="mt-1 font-semibold text-ink">{product.name}</p>
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-[4px] border border-hairline bg-surface-soft p-2">
+          <div className="rounded-control border border-hairline bg-surface-soft p-2">
             <p className="uppercase-label text-muted">Material</p>
             <p className="mt-1 text-body-strong">
               {product.material_type || "On request"}
             </p>
           </div>
-          <div className="rounded-[4px] border border-hairline bg-surface-soft p-2">
+          <div className="rounded-control border border-hairline bg-surface-soft p-2">
             <p className="uppercase-label text-muted">Finish</p>
             <p className="mt-1 text-body-strong">
               {product.finish_color || "On request"}
@@ -876,11 +999,11 @@ function PreviewProduct({
         <img
           src={image.public_url}
           alt={image.alt_text ?? product.name}
-          className="aspect-[4/3] w-full rounded-[4px] object-cover"
+          className="aspect-[4/3] w-full rounded-control object-cover"
         />
       ) : null}
       <p className="uppercase-label mt-3 text-muted">{product.sku}</p>
-      <p className="mt-1 font-semibold">{product.name}</p>
+      <p className="mt-1 font-semibold text-ink">{product.name}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {product.tags.slice(0, 2).map((productTag) => (
           <Badge key={productTag} variant="outline">
@@ -892,88 +1015,44 @@ function PreviewProduct({
   );
 }
 
-function LayoutWireframe({ layout }: { layout: ProductLayout }) {
-  if (layout === "hero") {
-    return (
-      <span className="grid h-24 gap-2 rounded-[6px] border border-hairline bg-surface-soft p-2">
-        <span className="placeholder-fill block h-12 rounded-[4px]" />
-        <span className="grid gap-1">
-          <span className="placeholder-fill block h-2 w-1/2 rounded-full" />
-          <span className="placeholder-fill block h-2 w-3/4 rounded-full" />
-        </span>
-      </span>
-    );
-  }
-
-  if (layout === "compact") {
-    return (
-      <span className="grid h-24 gap-2 rounded-[6px] border border-hairline bg-surface-soft p-2">
-        {[0, 1, 2].map((row) => (
-          <span key={row} className="grid grid-cols-[24px_1fr] gap-2">
-            <span className="placeholder-fill block h-6 rounded-[4px]" />
-            <span className="grid content-center gap-1">
-              <span className="placeholder-fill block h-2 w-5/6 rounded-full" />
-              <span className="placeholder-fill block h-2 w-1/2 rounded-full" />
-            </span>
-          </span>
-        ))}
-      </span>
-    );
-  }
-
-  if (layout === "detail") {
-    return (
-      <span className="grid h-24 gap-2 rounded-[6px] border border-hairline bg-surface-soft p-2">
-        <span className="grid gap-1">
-          <span className="placeholder-fill block h-2 w-1/2 rounded-full" />
-          <span className="placeholder-fill block h-3 w-3/4 rounded-full" />
-        </span>
-        <span className="grid grid-cols-2 gap-2">
-          <span className="placeholder-fill block h-8 rounded-[4px]" />
-          <span className="placeholder-fill block h-8 rounded-[4px]" />
-        </span>
-        <span className="placeholder-fill block h-5 rounded-[4px]" />
-      </span>
-    );
-  }
-
-  return (
-    <span className="grid h-24 grid-rows-[1fr_auto] gap-2 rounded-[6px] border border-hairline bg-surface-soft p-2">
-      <span className="placeholder-fill block h-14 rounded-[4px]" />
-      <span className="grid gap-1">
-        <span className="placeholder-fill block h-2 w-2/3 rounded-full" />
-        <span className="placeholder-fill block h-2 w-1/2 rounded-full" />
-      </span>
-    </span>
-  );
-}
-
-function BuilderStep({
-  eyebrow,
-  title,
-  description,
+function Field({
+  id,
+  label,
+  hint,
+  error,
   children,
 }: {
-  eyebrow: string;
-  title: string;
-  description?: string;
+  id: string;
+  label: string;
+  hint?: string;
+  error?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="grid gap-5 border-b border-hairline p-5 last:border-b-0 sm:p-7 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
-      <div>
-        <p className="uppercase-label text-muted">{eyebrow}</p>
-        <h2 className="editorial-title mt-2 text-[30px] leading-[1.12] sm:text-[34px]">
-          {title}
-        </h2>
-        {description ? (
-          <p className="mt-3 max-w-xl text-sm leading-6 text-body lg:max-w-[210px]">
-            {description}
-          </p>
-        ) : null}
-      </div>
-      <div>{children}</div>
-    </section>
+    <div className="grid gap-2">
+      <label htmlFor={id} className="text-xs font-semibold text-body-strong">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="text-xs leading-5 text-danger">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={`${id}-hint`} className="text-xs leading-5 text-muted">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-lg font-bold tabular-nums text-ink">{value}</p>
+      <p className="uppercase-label mt-1 text-muted">{label}</p>
+    </div>
   );
 }
 
@@ -985,7 +1064,6 @@ function getCatalogDescription(catalog: Catalog) {
       return descriptionValue;
     }
   }
-
   return DEFAULT_CATALOG_DESCRIPTION;
 }
 
@@ -1009,7 +1087,6 @@ function getCatalogLayoutMap(catalog: Catalog): Record<string, ProductLayout> {
       );
     }
   }
-
   return {};
 }
 
@@ -1027,6 +1104,5 @@ function normalizeLegacyTitle(value: string | null | undefined, fallback: string
   if (!value?.trim() || value.trim() === "Showroom Selection") {
     return fallback;
   }
-
   return value;
 }

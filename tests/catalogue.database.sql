@@ -1,0 +1,96 @@
+-- Run on a migrated test database. All fixtures are rolled back.
+begin;
+do $$
+declare
+  tenant uuid := gen_random_uuid();
+  other uuid := gen_random_uuid();
+  doc uuid := gen_random_uuid();
+  failed_document uuid := gen_random_uuid();
+  job uuid;
+  failed_job uuid;
+  claim public.ingestion_jobs;
+  candidate uuid;
+  unnamed uuid;
+  published uuid;
+  image_path text := tenant::text || '/first.png';
+  payload jsonb;
+begin
+  insert into public.vendors(id,business_name) values (tenant,'Catalogue SQL test'), (other,'Other showroom SQL test');
+  job := public.catalogue_enqueue(tenant,doc,'spec.pdf',tenant::text || '/spec.pdf',100,'{}');
+  if (select status from public.ingestion_jobs where id = job) <> 'queued' then raise exception 'Document must be queued'; end if;
+  select * into claim from public.catalogue_claim();
+  if claim.id is distinct from job or claim.status <> 'processing' then raise exception 'Document must be claimed'; end if;
+  payload := jsonb_build_array(
+    jsonb_build_object('page',1,'ordinal',0,'original','{"evidence":"SKU: P-100"}'::jsonb,
+      'fields','{"name":"Original","sku":"P-100","category":"Ceramic tile"}'::jsonb,'image',image_path,'asset','{"format":"png"}'::jsonb),
+    jsonb_build_object('page',2,'ordinal',0,'original','{}'::jsonb,'fields','{}'::jsonb,'asset','{}'::jsonb));
+  if public.catalogue_finish(job,gen_random_uuid(),2,payload) then raise exception 'Stale lease finished job'; end if;
+  if not public.catalogue_finish(job,claim.lease,2,payload) then raise exception 'Job did not finish'; end if;
+  if (select status from public.ingestion_jobs where id = job) <> 'review_required' then raise exception 'Review state missing'; end if;
+  if public.catalogue_finish(job,claim.lease,2,payload) then raise exception 'Old lease accepted twice'; end if;
+  if (select count(*) from public.catalogue_candidates where document_id = doc) <> 2 then raise exception 'Candidate count mismatch'; end if;
+  if exists(select from public.products where vendor_id = tenant) then raise exception 'Extraction published a candidate'; end if;
+  select id into candidate from public.catalogue_candidates where document_id = doc and source_page = 1;
+  select id into unnamed from public.catalogue_candidates where document_id = doc and source_page = 2;
+  if public.catalogue_decide(other,array[candidate],'approve') <> 0 then raise exception 'Cross-tenant approval accepted'; end if;
+  begin
+    perform public.catalogue_decide(tenant,array[unnamed],'approve');
+    raise exception 'Accepted product without name';
+  exception when raise_exception then
+    if sqlerrm <> 'Enter a name before approving a product' then raise; end if;
+  end;
+  update public.catalogue_candidates set fields = fields || '{"name":"Corrected"}'::jsonb where id = candidate;
+  if public.catalogue_decide(tenant,array[candidate],'approve') <> 1 then raise exception 'Approval failed'; end if;
+  if public.catalogue_decide(tenant,array[candidate],'approve') <> 0 then raise exception 'Approved twice'; end if;
+  select id into published from public.products where vendor_id = tenant and name = 'Corrected' and status = 'active'
+    and source_document_id = doc and source_page_number = 1;
+  if published is null or not exists(select 1 from public.product_images where product_id = published and storage_path = image_path)
+    then raise exception 'Publication lost provenance or image'; end if;
+  if not exists(select 1 from public.catalogue_candidates where id = candidate and original->>'evidence' = 'SKU: P-100')
+    then raise exception 'Original extraction was lost'; end if;
+  update public.catalogue_candidates set fields = '{"name":"Second","sku":" p-100 "}' where id = unnamed;
+  if not exists (select 1 from public.catalogue_duplicates(tenant,array[unnamed]) where reason = 'Matching SKU')
+    then raise exception 'Duplicate SKU was not detected'; end if;
+  begin
+    perform public.catalogue_decide(tenant,array[unnamed],'approve');
+    raise exception 'Duplicate SKU was published';
+  exception when unique_violation then null;
+  end;
+  update public.products set brand = 'Acme' where id = published;
+  update public.catalogue_candidates set fields = '{"name":" corrected ","manufacturer":"ACME"}' where id = unnamed;
+  if not exists (select 1 from public.catalogue_duplicates(tenant,array[unnamed]) where reason = 'Matching product name and brand')
+    then raise exception 'Duplicate name and brand were not detected'; end if;
+  update public.catalogue_candidates set fields = '{"name":"Second"}' where id = unnamed;
+  if public.catalogue_decide(tenant,array[unnamed],'approve') <> 1 then raise exception 'Optional SKU blocked approval'; end if;
+  if not exists(select 1 from public.products where vendor_id = tenant and name = 'Second' and sku like 'VIZ-%')
+    then raise exception 'Optional SKU blocked approval'; end if;
+  if (select status from public.ingestion_jobs where id = job) <> 'completed' then raise exception 'Job did not complete after review'; end if;
+  insert into public.products(vendor_id,sku,name) values (other,'P-100','Other tenant uses same SKU');
+
+  failed_job := public.catalogue_enqueue(tenant,failed_document,'failed.pdf',tenant::text || '/failed.pdf',100,'{}');
+  select * into claim from public.catalogue_claim();
+  update public.ingestion_jobs set lease_until = now() - interval '1 second' where id = failed_job;
+  perform public.catalogue_claim();
+  if (select status from public.ingestion_jobs where id = failed_job) <> 'failed' then raise exception 'Stale job did not fail'; end if;
+  update public.ingestion_jobs set status = 'queued', progress = 0 where id = failed_job and status = 'failed';
+  select * into claim from public.catalogue_claim();
+  if claim.id is distinct from failed_job then raise exception 'Failed job did not retry'; end if;
+  if not public.catalogue_finish(failed_job,claim.lease,2,payload) then raise exception 'Retry did not finish'; end if;
+  if (select count(*) from public.catalogue_candidates where document_id = failed_document) <> 2 then raise exception 'Retry duplicated candidates'; end if;
+
+  if has_table_privilege('authenticated','public.catalog_documents','SELECT') or
+    has_table_privilege('authenticated','public.catalogue_candidates','SELECT') or
+    has_table_privilege('anon','public.ingestion_jobs','SELECT') or
+    has_function_privilege('authenticated','public.catalogue_decide(uuid,uuid[],text)','EXECUTE')
+    then raise exception 'Browser role can access restricted data or actions'; end if;
+end $$;
+set local role authenticated;
+do $$
+begin
+  begin
+    insert into storage.objects(bucket_id,name) values ('catalogue-sources','cross-tenant.pdf');
+    raise exception 'Authenticated client bypassed Storage policy';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+rollback;

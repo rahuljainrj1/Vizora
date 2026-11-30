@@ -1,6 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { accessCookie, hasTrustedOrigin, refreshCookie, writeSession } from "@/lib/supabase/auth";
-import { getAppUrl, getSupabaseAuth } from "@/lib/supabase/server";
+import { accessCookie, getRequestAppOrigin, hasTrustedOrigin, refreshCookie, writeSession } from "@/lib/supabase/auth";
+import { getSupabaseAuth } from "@/lib/supabase/server";
+import {
+  isOwnerOnlyWorkspacePath,
+  normalizeWorkspaceRole,
+  workspaceRoleCookie,
+} from "@/lib/workspace-role";
 
 export async function proxy(request: NextRequest) {
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !hasTrustedOrigin(request)) {
@@ -14,12 +19,25 @@ export async function proxy(request: NextRequest) {
     (request.method === "GET" || request.method === "HEAD") &&
     !request.nextUrl.pathname.startsWith("/api/")
   ) {
-    const login = new URL("/login", getAppUrl());
+    const login = new URL("/login", getRequestAppOrigin(request));
     login.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
     const response = NextResponse.redirect(login);
     response.headers.set("Cache-Control", "private, no-store");
     return response;
   }
+  const role = normalizeWorkspaceRole(
+    request.cookies.get(workspaceRoleCookie)?.value,
+  );
+  if (
+    (request.method === "GET" || request.method === "HEAD") &&
+    role === "sales" &&
+    isOwnerOnlyWorkspacePath(request.nextUrl.pathname)
+  ) {
+    const response = NextResponse.redirect(new URL("/catalog", request.url));
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
+
   if (!hasAccessToken && refreshToken) {
     const { data: { session } } = await getSupabaseAuth().auth.refreshSession({
       refresh_token: refreshToken,
@@ -42,8 +60,9 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     "/products/:path*", "/catalog/:path*", "/sessions/:path*", "/settings/:path*",
+    "/design-studio/:path*", "/dashboard",
     "/api/bootstrap", "/api/categories", "/api/vendor", "/api/products/:path*",
     "/api/catalogs/:path*", "/api/catalog-sessions", "/api/sessions/:path*",
-    "/api/uploads/:path*",
+    "/api/uploads/:path*", "/api/catalogue/:path*",
   ],
 };

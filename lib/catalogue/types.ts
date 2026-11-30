@@ -1,0 +1,55 @@
+import type { z } from "zod";
+import type { fieldsSchema } from "./model.mjs";
+
+export type Fields = z.output<typeof fieldsSchema>;
+export type ReviewCandidate = {
+  id: string;
+  document_id: string;
+  source_page: number;
+  fields: Fields;
+  original: { fields: Fields; evidence: string; confidence: string; method: string };
+  status: "draft" | "pending_review" | "active" | "rejected";
+  decision: string | null;
+  updated_at: string;
+  imageUrl: string | null;
+  asset_metadata: { associationConfidence?: "low" };
+  previewUrl: string | null;
+  originalUrl: string | null;
+  documentName: string;
+  duplicates: { name: string | null; sku: string | null; reason: string }[];
+};
+export type CatalogueAsset = {
+  id: string;
+  asset_type: "photograph" | "material_sample" | "seamless_texture" | "technical";
+  asset_metadata: {
+    width?: number; height?: number; format?: string; textureStatus?: string;
+    sourceDocumentId?: string; sourcePage?: number; surfaces?: string[];
+  };
+  is_primary: boolean;
+  url: string | null;
+};
+export type CatalogueProduct = {
+  id: string; name: string; sku: string; brand: string | null; manufacturer: string | null;
+  collection: string | null; description: string | null; material_type: string | null;
+  finish_color: string | null; status: "active" | "archived"; updated_at: string;
+  category_id: string | null; category: string | null; compatibleSurfaces: string[];
+  catalogue_attributes: Partial<Fields>;
+  variants: { id: string; label: string; finish_color: string | null; image_id: string | null }[];
+  assets: CatalogueAsset[];
+};
+export type ProductPage = {
+  products: CatalogueProduct[];
+  count: number;
+  categories: { id: string; name: string }[];
+};
+export type CatalogueJob = {
+  id: string;
+  document_id: string;
+  status: "queued" | "processing" | "review_required" | "completed" | "failed";
+  progress: number;
+  error_message: string | null;
+  catalog_documents: {
+    name: string; file_size: number; page_count: number | null;
+    created_at: string; hints: { catalogueName: string | null };
+  };
+};

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Session, User } from "@supabase/supabase-js";
@@ -20,12 +21,12 @@ export class VendorAccessError extends Error {
 export function vendorDestination(value: unknown) {
   if (
     typeof value === "string" &&
-    /^\/(products|catalog|sessions|settings)(\/|\?|$)/.test(value) &&
+    /^\/(products|catalog|sessions|settings|design-studio|dashboard)(\/|\?|$)/.test(value) &&
     !value.includes("\\") &&
     !/[\r\n]/.test(value)
   ) {
     const url = new URL(value, "https://vizora.invalid");
-    if (/^\/(products|catalog|sessions|settings)(\/|$)/.test(url.pathname)) {
+    if (/^\/(products|catalog|sessions|settings|design-studio|dashboard)(\/|$)/.test(url.pathname)) {
       return url.pathname + url.search;
     }
   }
@@ -66,9 +67,24 @@ export function getConfirmationClient(request: NextRequest) {
   };
 }
 
+export function getRequestAppOrigin(request: Request) {
+  const appUrl = getAppUrl();
+  const localHost = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/;
+  const host = request.headers.get("host");
+  if (
+    process.env.NODE_ENV === "development" &&
+    localHost.test(new URL(appUrl).host) &&
+    host &&
+    localHost.test(host)
+  ) {
+    return new URL(request.url).protocol + "//" + host;
+  }
+  return appUrl;
+}
+
 export function hasTrustedOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  return origin ? origin === getAppUrl() : !request.headers.has("sec-fetch-site");
+  return origin ? origin === getRequestAppOrigin(request) : !request.headers.has("sec-fetch-site");
 }
 
 export async function provisionVendor(user: User) {
@@ -111,11 +127,11 @@ export async function requireVendor(): Promise<VendorContext> {
   return { client, vendor: data as Vendor };
 }
 
-export async function requireVendorPage() {
+export const requireVendorPage = cache(async function requireVendorPage() {
   try {
     return await requireVendor();
   } catch (error) {
     if (error instanceof VendorAccessError) redirect("/login");
     throw error;
   }
-}
+});

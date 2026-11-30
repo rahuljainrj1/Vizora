@@ -1,15 +1,36 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import {
-  accessCookie, getConfirmationClient, hasTrustedOrigin, provisionVendor,
-  refreshCookie, vendorDestination, writeSession,
+  accessCookie, getRequestAppOrigin, hasTrustedOrigin, provisionVendor,
+  refreshCookie, requireVendor, VendorAccessError, vendorDestination, writeSession,
 } from "@/lib/supabase/auth";
-import { getAppUrl, getSupabaseAdmin, getSupabaseAuth } from "@/lib/supabase/server";
+import { getSupabaseAdmin, getSupabaseAuth } from "@/lib/supabase/server";
 
 const credentialsSchema = z.object({
   email: z.email().max(254),
   password: z.string().min(1).max(256),
 });
+
+export async function GET(request: NextRequest) {
+  const destination = vendorDestination(request.nextUrl.searchParams.get("next"));
+  const origin = getRequestAppOrigin(request);
+
+  try {
+    await requireVendor();
+  } catch (error) {
+    if (!(error instanceof VendorAccessError)) throw error;
+
+    const login = new URL("/login", origin);
+    login.searchParams.set("next", destination);
+    const response = NextResponse.redirect(login, 303);
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
+
+  const response = NextResponse.redirect(new URL(destination, origin), 303);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
 
 export async function POST(request: NextRequest) {
   if (!hasTrustedOrigin(request)) {
@@ -17,7 +38,7 @@ export async function POST(request: NextRequest) {
   }
   const form = await request.formData();
   const intent = form.get("intent");
-  const appUrl = getAppUrl();
+  const appUrl = getRequestAppOrigin(request);
   const destination = vendorDestination(form.get("next"));
   const redirectTo = (path: string) => NextResponse.redirect(new URL(path, appUrl), 303);
 
@@ -51,24 +72,24 @@ export async function POST(request: NextRequest) {
     credentials.data.password.length < 8 || !businessName || businessName.length > 120
   )) return notice("invalid");
 
-  const confirmation = getConfirmationClient(request);
-  const auth = confirmation.client.auth;
-  const callback = new URL("/auth/callback", appUrl);
-  callback.searchParams.set("next", destination);
-  const result = intent === "signup"
-    ? await auth.signUp({
-        ...credentials.data,
-        options: { data: { business_name: businessName }, emailRedirectTo: callback.toString() },
-      })
-    : await auth.signInWithPassword(credentials.data);
-  if (result.error) return notice(intent === "signup" ? "signup-failed" : "login-failed");
-
-  const session = result.data.session;
-  const response = session ? redirectTo(destination) : notice("confirm");
-  if (session) {
-    await provisionVendor(session.user);
-    writeSession(response, session);
+  if (intent === "signup") {
+    const { error } = await getSupabaseAdmin().auth.admin.createUser({
+      email: credentials.data.email,
+      password: credentials.data.password,
+      email_confirm: true,
+      user_metadata: { business_name: businessName },
+    });
+    if (error) return notice("signup-failed");
   }
-  if (intent === "signup") confirmation.writeVerifier(response);
+
+  const { data, error } = await getSupabaseAuth().auth.signInWithPassword(credentials.data);
+  if (error || !data.session) {
+    return notice(intent === "signup" ? "signup-failed" : "login-failed");
+  }
+
+  const response = redirectTo(destination);
+  response.headers.set("Cache-Control", "private, no-store");
+  await provisionVendor(data.session.user);
+  writeSession(response, data.session);
   return response;
 }

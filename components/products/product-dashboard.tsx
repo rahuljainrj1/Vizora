@@ -5,21 +5,35 @@
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  ChevronRight,
+  Copy,
   Edit3,
+  ImageIcon,
+  Package,
   Plus,
   Search,
   Sparkles,
   Star,
+  X,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { SetupPanel } from "@/components/app/setup-panel";
+import { useCopyToClipboard, useToast } from "@/components/app/toast";
+import {
+  EmptyState,
+  ErrorState,
+  WorkspaceLoading,
+} from "@/components/app/workspace-feedback";
+import { WorkspaceSplitView } from "@/components/app/workspace-split-view";
+import { useWorkspaceRole } from "@/components/app/workspace-role-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Picker, type PickerOption } from "@/components/ui/picker";
+import { Select } from "@/components/ui/select";
 import { apiFetch } from "@/lib/client-api";
 import { compressImage } from "@/lib/image-compression";
+import { cn } from "@/lib/utils";
 import {
   queryKeys,
   useBootstrapQuery,
@@ -31,24 +45,29 @@ import {
   type ProductFormPayload,
 } from "./product-form-dialog";
 
-export function ProductDashboard() {
+export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean }) {
+  const { isOwner } = useWorkspaceRole();
   const queryClient = useQueryClient();
+  const { pushToast } = useToast();
+  const { copy, copiedKey } = useCopyToClipboard();
   const {
     data = null,
     error: loadError,
     isLoading,
+    refetch,
   } = useBootstrapQuery();
   const invalidateWorkspaceQueries = useInvalidateWorkspaceQueries();
-  const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [aiBusyProductId, setAiBusyProductId] = useState<string | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<ProductWithImages | null>(
-    null,
-  );
+  const [reorderBusyId, setReorderBusyId] = useState<string | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(initialAdd);
+  const [editingProduct, setEditingProduct] = useState<ProductWithImages | null>(null);
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState("all");
   const [tag, setTag] = useState("all");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const [activeImageId, setActiveImageId] = useState<string | null>(null);
 
   const tags = useMemo(() => {
     const allTags = new Set<string>();
@@ -63,7 +82,7 @@ export function ProductDashboard() {
     return (data?.products ?? []).filter((product) => {
       const matchesQuery =
         !normalizedQuery ||
-        [product.sku, product.name, product.description ?? ""]
+        [product.sku, product.name, product.description ?? "", product.tags.join(" ")]
           .join(" ")
           .toLowerCase()
           .includes(normalizedQuery);
@@ -74,37 +93,46 @@ export function ProductDashboard() {
     });
   }, [categoryId, data?.products, query, tag]);
 
-  const categoryOptions = useMemo<PickerOption[]>(
-    () => [
-      { value: "all", label: "All categories" },
-      ...((data?.categories ?? []).map((category) => {
-        return {
-          value: category.id,
-          label: category.name,
-        };
-      }) ?? []),
-    ],
-    [data?.categories],
-  );
-
-  const tagOptions = useMemo<PickerOption[]>(
-    () => [
-      { value: "all", label: "All tags" },
-      ...tags.map((item) => ({
-        value: item,
-        label: item,
-      })),
-    ],
-    [tags],
-  );
+  const selectedProduct =
+    filteredProducts.find((product) => product.id === selectedId) ??
+    filteredProducts[0] ??
+    null;
+  const originalIndex = selectedProduct
+    ? (data?.products.findIndex((product) => product.id === selectedProduct.id) ?? -1)
+    : -1;
+  const activeImage =
+    selectedProduct?.images.find((image) => image.id === activeImageId) ??
+    selectedProduct?.images.find((image) => image.is_primary) ??
+    selectedProduct?.images[0] ??
+    null;
 
   const hasActiveFilters =
     Boolean(query.trim()) || categoryId !== "all" || tag !== "all";
 
+  function clearFilters() {
+    setQuery("");
+    setCategoryId("all");
+    setTag("all");
+  }
+
+  function openCreateDialog() {
+    setEditingProduct(null);
+    setDialogOpen(true);
+  }
+
+  function openEditDialog(product: ProductWithImages) {
+    setEditingProduct(product);
+    setDialogOpen(true);
+  }
+
+  function selectProduct(productId: string) {
+    setSelectedId(productId);
+    setMobileDetailOpen(true);
+  }
+
   async function saveProduct(payload: ProductFormPayload, files: File[]) {
     setBusy(true);
     try {
-      setActionError(null);
       const product = await apiFetch<ProductWithImages>(
         editingProduct ? `/api/products/${editingProduct.id}` : "/api/products",
         {
@@ -127,11 +155,23 @@ export function ProductDashboard() {
         });
       }
 
+      setSelectedId(product.id);
+      setMobileDetailOpen(false);
       setDialogOpen(false);
       setEditingProduct(null);
       await invalidateWorkspaceQueries();
+      pushToast({
+        tone: "success",
+        title: editingProduct ? "Product updated" : "Product created",
+        description: `${product.name} is ready in your library.`,
+      });
     } catch (saveError) {
-      setActionError(saveError instanceof Error ? saveError.message : "Save failed");
+      pushToast({
+        tone: "error",
+        title: "Couldn’t save product",
+        description:
+          saveError instanceof Error ? saveError.message : "Please try again.",
+      });
     } finally {
       setBusy(false);
     }
@@ -143,6 +183,8 @@ export function ProductDashboard() {
     const index = products.findIndex((product) => product.id === productId);
     const targetIndex = index + direction;
     if (index < 0 || targetIndex < 0 || targetIndex >= products.length) return;
+
+    setReorderBusyId(productId);
     const [product] = products.splice(index, 1);
     products.splice(targetIndex, 0, product);
     queryClient.setQueryData<BootstrapData>(queryKeys.bootstrap, {
@@ -157,23 +199,32 @@ export function ProductDashboard() {
         body: JSON.stringify({ productIds: products.map((item) => item.id) }),
       });
       queryClient.setQueryData<BootstrapData>(queryKeys.bootstrap, updated);
+      pushToast({ tone: "success", title: "Product order updated" });
     } catch (reorderError) {
-      setActionError(
-        reorderError instanceof Error ? reorderError.message : "Reorder failed",
-      );
+      pushToast({
+        tone: "error",
+        title: "Couldn’t reorder products",
+        description:
+          reorderError instanceof Error ? reorderError.message : "Please try again.",
+      });
       await invalidateWorkspaceQueries();
+    } finally {
+      setReorderBusyId(null);
     }
   }
 
   async function enrichProduct(product: ProductWithImages) {
     if (!product.images.length) {
-      setActionError("Upload at least one product image before AI polish.");
+      pushToast({
+        tone: "error",
+        title: "Add an image first",
+        description: "Upload at least one product image before AI polish.",
+      });
       return;
     }
 
     setAiBusyProductId(product.id);
     try {
-      setActionError(null);
       await apiFetch(`/api/products/${product.id}/ai-enrich`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -184,221 +235,431 @@ export function ProductDashboard() {
         }),
       });
       await invalidateWorkspaceQueries();
+      pushToast({
+        tone: "success",
+        title: "Product polished",
+        description: "The image and product details have been updated.",
+      });
     } catch (aiError) {
-      setActionError(
-        aiError instanceof Error ? aiError.message : "AI polish failed",
-      );
+      pushToast({
+        tone: "error",
+        title: "AI polish failed",
+        description: aiError instanceof Error ? aiError.message : "Please try again.",
+      });
     } finally {
       setAiBusyProductId(null);
     }
   }
 
-  const error =
-    actionError ??
-    (loadError instanceof Error ? loadError.message : loadError ? "Load failed" : null);
+  if (isLoading) return <WorkspaceLoading />;
 
-  if (isLoading) {
+  if (loadError && !data) {
     return (
-      <div className="rounded-[6px] border border-hairline bg-surface-soft p-8 text-body shadow-[0_18px_45px_rgba(40,44,63,0.05)]">
-        Loading catalog workspace...
-      </div>
+      <ErrorState
+        title="Couldn’t load products"
+        description={
+          loadError instanceof Error ? loadError.message : "Please try again."
+        }
+        onRetry={() => void refetch()}
+      />
     );
   }
 
-  if (error && !data) {
-    return <SetupPanel message={error} />;
-  }
+  const emptyDetail = (
+    <EmptyState
+      icon={<Package className="size-5" aria-hidden="true" />}
+      title={filteredProducts.length ? "Select a product" : "No products in this view"}
+      description={
+        filteredProducts.length
+          ? "Choose a SKU from the list to review its imagery, specifications, and finish options."
+          : "Clear the filters or add your first showroom SKU to get started."
+      }
+      action={
+        hasActiveFilters ? (
+          <Button variant="outline" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        ) : isOwner ? (
+          <Button onClick={openCreateDialog}>
+            <Plus className="size-4" aria-hidden="true" />
+            Add product
+          </Button>
+        ) : undefined
+      }
+    />
+  );
 
   return (
-    <div className="grid gap-7">
-      {error ? (
-        <div className="rounded-[6px] border border-m-red bg-surface-soft p-4 text-sm text-body">
-          {error}
-        </div>
-      ) : null}
-
-      <section className="sticky top-[74px] z-30 -mx-4 grid gap-6 border-b border-hairline bg-canvas/95 px-4 pb-5 pt-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
-        <div className="max-w-3xl">
-          <p className="uppercase-label text-muted">Studio / Products</p>
-          <h1 className="mt-3 text-[34px] font-semibold leading-[1.05] tracking-[-0.01em] text-ink sm:text-[44px] lg:text-[52px]">
-            Product library
-          </h1>
-          <p className="mt-3 max-w-2xl text-[15px] leading-7 text-body">
-            Manage showroom SKUs, enrich images, and keep every material option
-            ready for catalogs and customer sessions.
-          </p>
-        </div>
-
-        <div className="grid gap-3 xl:grid-cols-[minmax(260px,1fr)_240px_220px_auto]">
-          <label className="relative block">
-            <span className="pointer-events-none absolute left-4 top-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-              Search
-            </span>
-            <Search className="pointer-events-none absolute left-4 top-[31px] h-4 w-4 -translate-y-1/2 text-body" />
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="SKU, product, description"
-              className="h-14 rounded-[12px] bg-surface-soft pl-11 pt-6 shadow-[0_1px_2px_rgba(40,44,63,0.05)]"
-            />
-          </label>
-          <Picker
-            label="Category"
-            value={categoryId}
-            options={categoryOptions}
-            onChange={setCategoryId}
-          />
-          <Picker
-            label="Tag"
-            value={tag}
-            options={tagOptions}
-            onChange={setTag}
-          />
-          <Button
-            className="h-14 rounded-[12px] border-0 bg-gradient-to-r from-m-blue-light via-m-blue-dark to-m-red px-6 text-sm shadow-[0_16px_34px_rgba(255,63,108,0.24)] hover:opacity-95 xl:min-w-[160px]"
-            onClick={() => {
-              setEditingProduct(null);
-              setDialogOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            Add SKU
-          </Button>
-        </div>
-
-        {hasActiveFilters ? (
-          <button
-            type="button"
-            className="w-fit text-sm font-semibold text-ink underline-offset-4 hover:underline"
-            onClick={() => {
-              setQuery("");
-              setCategoryId("all");
-              setTag("all");
-            }}
-          >
-            Clear filters
-          </button>
-        ) : null}
-      </section>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {filteredProducts.map((product, index) => (
-          <article
-            key={product.id}
-            className="group overflow-hidden rounded-[6px] border border-hairline bg-surface-soft shadow-[0_20px_50px_rgba(40,44,63,0.06)] transition-transform duration-300 hover:-translate-y-0.5"
-          >
-            <div className="relative aspect-[5/4] overflow-hidden bg-surface-card">
-              {product.images[0] ? (
-                <img
-                  src={product.images[0].public_url}
-                  alt={product.images[0].alt_text ?? product.name}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                />
-              ) : (
-                <div className="grid h-full place-items-center text-muted">
-                  No image
+    <div className="grid gap-4">
+      <WorkspaceSplitView
+        listLabel="Product list"
+        detailLabel={selectedProduct?.name ?? "Product details"}
+        mobileDetailOpen={mobileDetailOpen}
+        onBack={() => setMobileDetailOpen(false)}
+        emptyDetail={emptyDetail}
+        list={
+          <div className="min-h-full">
+            <div className="sticky top-0 z-10 space-y-3 border-b border-hairline bg-surface-soft/95 p-4 backdrop-blur-md">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold text-ink">
+                    {filteredProducts.length} {filteredProducts.length === 1 ? "product" : "products"}
+                  </p>
+                  {!isOwner ? <Badge variant="outline">Read-only</Badge> : null}
                 </div>
-              )}
-              {product.featured ? (
-                <Badge variant="accent" className="absolute left-4 top-4">
-                  <Star className="mr-1 h-3 w-3 fill-current" />
-                  Featured
-                </Badge>
+                {hasActiveFilters ? (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-xs font-semibold text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                    Clear
+                  </button>
+                ) : null}
+              </div>
+
+              <label className="relative block">
+                <span className="sr-only">Search products</span>
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+                  aria-hidden="true"
+                />
+                <Input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search SKU, name, or tag"
+                  className="pl-10"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Select
+                  aria-label="Filter by category"
+                  value={categoryId}
+                  onChange={(event) => setCategoryId(event.target.value)}
+                  className="min-w-0 px-2 text-xs"
+                >
+                  <option value="all">All categories</option>
+                  {(data?.categories ?? []).map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Filter by tag"
+                  value={tag}
+                  onChange={(event) => setTag(event.target.value)}
+                  className="min-w-0 px-2 text-xs"
+                >
+                  <option value="all">All tags</option>
+                  {tags.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              {isOwner ? (
+                <Button onClick={openCreateDialog} className="w-full">
+                  <Plus className="size-4" aria-hidden="true" />
+                  Add product
+                </Button>
               ) : null}
             </div>
-            <div className="grid gap-5 p-5">
-              <div className="min-h-28">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="uppercase-label text-muted">{product.sku}</p>
-                  <p className="text-sm text-body">
-                    {product.category?.name ?? "Uncategorized"}
-                  </p>
-                </div>
-                <h2 className="editorial-title mt-3 text-3xl leading-[1.02]">
-                  {product.name}
-                </h2>
-                {product.material_type || product.finish_color ? (
-                  <p className="mt-3 text-sm leading-6 text-body">
-                    {[product.material_type, product.finish_color]
-                      .filter(Boolean)
-                      .join(" / ")}
-                  </p>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {product.tags.slice(0, 3).map((productTag) => (
-                  <Badge key={productTag} variant="outline">
-                    {productTag}
-                  </Badge>
-                ))}
-                {product.options.length ? (
-                  <Badge variant="outline">
-                    {product.options.length} finish options
-                  </Badge>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4">
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="rounded-full px-4"
-                    onClick={() => {
-                      setEditingProduct(product);
-                      setDialogOpen(true);
-                    }}
+
+            <div className="divide-y divide-hairline">
+              {filteredProducts.map((product) => {
+                const image = product.images[0];
+                const active = product.id === selectedId;
+                return (
+                  <button
+                    key={product.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => selectProduct(product.id)}
+                    className={cn(
+                      "relative flex min-h-[84px] w-full items-center gap-3 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring",
+                      active ? "bg-accent-soft/70" : "hover:bg-surface-card",
+                    )}
                   >
-                    <Edit3 className="h-4 w-4" />
-                    Edit
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="rounded-full bg-surface-soft px-4"
-                    disabled={!product.images.length || aiBusyProductId === product.id}
-                    onClick={() => void enrichProduct(product)}
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    {aiBusyProductId === product.id ? "Polishing" : "Polish"}
-                  </Button>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-10 w-10 bg-surface-soft"
-                    title="Move up"
-                    aria-label="Move product up"
-                    disabled={index === 0}
-                    onClick={() => moveProduct(product.id, -1)}
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-10 w-10 bg-surface-soft"
-                    title="Move down"
-                    aria-label="Move product down"
-                    disabled={index === (data?.products.length ?? 0) - 1}
-                    onClick={() => moveProduct(product.id, 1)}
-                  >
-                    <ArrowDown className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
+                    {active ? (
+                      <span
+                        className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-accent"
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-control border border-hairline bg-surface-card text-muted">
+                      {image ? (
+                        <img
+                          src={image.public_url}
+                          alt=""
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <ImageIcon className="size-5" aria-hidden="true" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-xs font-semibold text-muted">
+                          {product.sku}
+                        </span>
+                        {product.featured ? (
+                          <Star className="size-3.5 shrink-0 fill-accent text-accent" aria-label="Featured" />
+                        ) : null}
+                      </span>
+                      <span className="mt-1 block truncate text-sm font-semibold text-ink">
+                        {product.name}
+                      </span>
+                      <span className="mt-1 block truncate text-xs text-muted">
+                        {product.category?.name ?? "Uncategorized"}
+                        {product.options.length ? ` · ${product.options.length} finishes` : ""}
+                      </span>
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                  </button>
+                );
+              })}
             </div>
-          </article>
-        ))}
-      </div>
 
-      {!filteredProducts.length ? (
-        <div className="border border-hairline bg-surface-soft p-8 text-center text-body">
-          No products match this view.
-        </div>
-      ) : null}
+            {!filteredProducts.length ? (
+              <div className="p-4">
+                <EmptyState
+                  icon={<Search className="size-5" aria-hidden="true" />}
+                  title="No matching products"
+                  description="Try a different search or clear your filters."
+                  action={
+                    <Button variant="outline" onClick={clearFilters}>
+                      Clear filters
+                    </Button>
+                  }
+                  className="min-h-48"
+                />
+              </div>
+            ) : null}
+          </div>
+        }
+        detail={
+          selectedProduct ? (
+            <article className="grid gap-6">
+              <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="uppercase-label text-muted">{selectedProduct.sku}</p>
+                    {selectedProduct.featured ? (
+                      <Badge variant="accent">
+                        <Star className="mr-1 size-3 fill-current" aria-hidden="true" />
+                        Featured
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <h2 className="mt-2 text-2xl font-semibold leading-tight tracking-[-0.025em] text-ink">
+                    {selectedProduct.name}
+                  </h2>
+                  <p className="mt-2 text-sm text-muted">
+                    {selectedProduct.category?.name ?? "Uncategorized"}
+                  </p>
+                </div>
+                {isOwner ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" onClick={() => openEditDialog(selectedProduct)}>
+                      <Edit3 className="size-4" aria-hidden="true" />
+                      Edit
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      loading={aiBusyProductId === selectedProduct.id}
+                      disabled={!selectedProduct.images.length}
+                      onClick={() => void enrichProduct(selectedProduct)}
+                    >
+                      <Sparkles className="size-4" aria-hidden="true" />
+                      AI polish
+                    </Button>
+                  </div>
+                ) : null}
+              </header>
 
-      {dialogOpen ? (
+              <div className="grid gap-3">
+                <div className="relative aspect-[16/10] overflow-hidden rounded-panel border border-hairline bg-surface-card">
+                  {activeImage ? (
+                    <img
+                      src={activeImage.public_url}
+                      alt={activeImage.alt_text ?? selectedProduct.name}
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <div className="grid size-full place-items-center text-muted">
+                      <div className="text-center">
+                        <ImageIcon className="mx-auto size-8" aria-hidden="true" />
+                        <p className="mt-3 text-sm">No product image</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {selectedProduct.images.length > 1 ? (
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {selectedProduct.images.map((image, index) => (
+                      <button
+                        key={image.id}
+                        type="button"
+                        aria-label={`View image ${index + 1}`}
+                        aria-pressed={activeImage?.id === image.id}
+                        onClick={() => setActiveImageId(image.id)}
+                        className={cn(
+                          "size-16 shrink-0 overflow-hidden rounded-control border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
+                          activeImage?.id === image.id
+                            ? "border-accent"
+                            : "border-transparent hover:border-hairline-strong",
+                        )}
+                      >
+                        <img
+                          src={image.public_url}
+                          alt=""
+                          className="size-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
+              <section aria-labelledby="product-specifications" className="grid gap-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 id="product-specifications" className="text-sm font-semibold text-ink">
+                    Specifications
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => void copy(selectedProduct.sku, selectedProduct.id, "SKU copied")}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-xs font-medium text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  >
+                    {copiedKey === selectedProduct.id ? (
+                      <Check className="size-3.5 text-success" aria-hidden="true" />
+                    ) : (
+                      <Copy className="size-3.5" aria-hidden="true" />
+                    )}
+                    Copy SKU
+                  </button>
+                </div>
+                <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-control border border-hairline bg-hairline sm:grid-cols-4">
+                  {[
+                    ["Material", selectedProduct.material_type],
+                    ["Finish", selectedProduct.finish_color],
+                    ["Images", `${selectedProduct.images.length}`],
+                    ["Updated", formatDate(selectedProduct.updated_at)],
+                  ].map(([label, value]) => (
+                    <div key={label} className="min-w-0 bg-surface-soft p-3.5">
+                      <dt className="text-xs text-muted">{label}</dt>
+                      <dd className="mt-1 truncate text-sm font-medium text-ink" title={value ?? undefined}>
+                        {value || "—"}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+
+              {selectedProduct.description ? (
+                <section className="grid gap-2">
+                  <h3 className="text-sm font-semibold text-ink">Description</h3>
+                  <p className="whitespace-pre-line text-sm leading-6 text-body">
+                    {selectedProduct.description}
+                  </p>
+                </section>
+              ) : null}
+
+              {selectedProduct.tags.length ? (
+                <section className="grid gap-3">
+                  <h3 className="text-sm font-semibold text-ink">Tags</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedProduct.tags.map((productTag) => (
+                      <Badge key={productTag} variant="outline">
+                        {productTag}
+                      </Badge>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              <section className="grid gap-3">
+                <h3 className="text-sm font-semibold text-ink">Finish options</h3>
+                {selectedProduct.options.length ? (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {selectedProduct.options.map((option) => {
+                      const linkedImage = selectedProduct.images.find(
+                        (image) => image.id === option.image_id,
+                      );
+                      return (
+                        <div
+                          key={option.id}
+                          className="flex items-center gap-3 rounded-control border border-hairline bg-surface-soft p-3"
+                        >
+                          <span
+                            className="size-10 shrink-0 overflow-hidden rounded-lg border border-hairline bg-surface-card"
+                            style={option.finish_color ? { backgroundColor: option.finish_color } : undefined}
+                          >
+                            {linkedImage ? (
+                              <img
+                                src={linkedImage.public_url}
+                                alt=""
+                                className="size-full object-cover"
+                              />
+                            ) : null}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium text-ink">
+                              {option.label}
+                            </span>
+                            <span className="mt-0.5 block truncate text-xs text-muted">
+                              {option.finish_color || "Finish option"}
+                            </span>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="rounded-control border border-dashed border-hairline bg-surface-soft p-4 text-sm text-muted">
+                    No finish options added for this SKU.
+                  </p>
+                )}
+              </section>
+
+              {isOwner ? (
+                <footer className="flex flex-col gap-3 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-muted">Changes the order used across workspace lists.</p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      loading={reorderBusyId === selectedProduct.id}
+                      disabled={originalIndex <= 0}
+                      onClick={() => void moveProduct(selectedProduct.id, -1)}
+                    >
+                      <ArrowUp className="size-4" aria-hidden="true" />
+                      Move up
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      loading={reorderBusyId === selectedProduct.id}
+                      disabled={originalIndex === (data?.products.length ?? 0) - 1}
+                      onClick={() => void moveProduct(selectedProduct.id, 1)}
+                    >
+                      <ArrowDown className="size-4" aria-hidden="true" />
+                      Move down
+                    </Button>
+                  </div>
+                </footer>
+              ) : null}
+            </article>
+          ) : null
+        }
+      />
+
+      {isOwner && dialogOpen ? (
         <ProductFormDialog
           open={dialogOpen}
           product={editingProduct}
@@ -410,4 +671,14 @@ export function ProductDashboard() {
       ) : null}
     </div>
   );
+}
+
+function formatDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+  }).format(date);
 }

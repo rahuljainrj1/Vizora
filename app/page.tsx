@@ -94,7 +94,8 @@ const questions = [
 
 function Wordmark() {
   return (
-    <Link href="/" aria-label="Vizora home" className={`${styles.wordmark} inline-flex min-h-11 items-center leading-none text-current`}>
+    <Link href="/" aria-label="Vizora home" className={`${styles.wordmark} inline-flex min-h-11 items-center gap-2 leading-none text-current`}>
+      <Image src="/brand/vizora-mark.svg" alt="" width={28} height={28} />
       Vizora
     </Link>
   );

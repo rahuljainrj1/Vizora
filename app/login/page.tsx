@@ -1,6 +1,17 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, CircleAlert, MailCheck } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  CircleAlert,
+  Layers3,
+  LockKeyhole,
+  MailCheck,
+  ShieldCheck,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { vendorDestination } from "@/lib/supabase/auth";
 import { marketingSans } from "../marketing-font";
@@ -27,7 +38,7 @@ const notices = {
   },
   "login-failed": {
     title: "We couldn’t sign you in",
-    body: "Check your email and password. If you just created an account, confirm your email first.",
+    body: "Check your email and password. If you just created an account, use the same details to sign in.",
   },
   callback: {
     title: "We couldn’t verify this link",
@@ -35,7 +46,122 @@ const notices = {
   },
 };
 
-const linkClass = "inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-[var(--accent-hover)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-hover)]";
+const previewProducts = [
+  { name: "Oak cabinetry", detail: "Natural oak · Matte finish", image: "/showroom/oak.webp" },
+  { name: "Limestone worktop", detail: "Honed limestone · 30 mm", image: "/showroom/kitchen.webp" },
+  { name: "Brushed brass handles", detail: "Warm brass · 160 mm", image: "/showroom/cabinetry.webp" },
+];
+
+function ModeTabs({ signup, signInHref, signupHref }: { signup: boolean; signInHref: string; signupHref: string }) {
+  return (
+    <nav className={styles.tabs} aria-label="Account access">
+      <Link
+        href={signInHref}
+        className={`${styles.tab} ${signup ? "" : styles.tabActive}`}
+        aria-current={signup ? undefined : "page"}
+      >
+        Sign in
+      </Link>
+      <Link
+        href={signupHref}
+        className={`${styles.tab} ${signup ? styles.tabActive : ""}`}
+        aria-current={signup ? "page" : undefined}
+      >
+        Create account
+      </Link>
+    </nav>
+  );
+}
+
+function ProductPreview() {
+  return (
+    <div className={styles.previewCard} role="group" aria-label="Example of a shared product selection">
+      <div className={styles.previewHeader}>
+        <div>
+          <span className={styles.previewEyebrow}>Shared selection</span>
+          <p className={styles.previewTitle}>Modern kitchen refresh</p>
+        </div>
+        <span className={styles.previewCount}>3 options</span>
+      </div>
+      <div className={styles.previewProducts}>
+        {previewProducts.map((product) => (
+          <div className={styles.previewProduct} key={product.name}>
+            <div className={styles.previewImage}>
+              <Image
+                src={product.image}
+                alt=""
+                width={44}
+                height={44}
+                sizes="44px"
+                unoptimized
+              />
+            </div>
+            <div className="min-w-0">
+              <p className={styles.previewProductName}>{product.name}</p>
+              <span className={styles.previewProductDetail}>{product.detail}</span>
+            </div>
+            <span className={styles.selectedMark} aria-label="Selected">
+              <Check size={13} strokeWidth={2.5} aria-hidden="true" />
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className={styles.previewFooter}>
+        <CheckCircle2 size={14} aria-hidden="true" />
+        <span>Choices confirmed and ready to quote</span>
+        <ArrowUpRight className={styles.previewArrow} size={14} aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+
+function ProductShowcase() {
+  return (
+    <aside className={styles.showcaseColumn} aria-label="Vizora product overview">
+      <div className={styles.showcase}>
+        <div className={styles.showcaseMedia} role="img" aria-label="Sunlit kitchen showroom with oak cabinets and a limestone island" />
+        <div className={styles.showcaseOverlay} aria-hidden="true" />
+
+        <div className={styles.showcaseTop}>
+          <span className={styles.showcaseBrand}>
+            <Layers3 size={15} aria-hidden="true" />
+            Vizora workspace
+          </span>
+          <span className={styles.showcaseBadge}>
+            <span className={styles.liveDot} aria-hidden="true" />
+            Built for showrooms
+          </span>
+        </div>
+
+        <div className={styles.showcaseContent}>
+          <div>
+            <p className={styles.showcaseEyebrow}>FROM SHOWROOM VISIT TO SHORTLIST</p>
+            <h2 className={styles.showcaseTitle}>
+              A clearer path to the <span className={styles.showcaseAccent}>quote.</span>
+            </h2>
+            <p className={styles.showcaseDescription}>
+              Compare products side by side, capture what your customer loves, and carry every detail into your next quote.
+            </p>
+            <ul className={styles.featureList}>
+              <li><Check size={12} aria-hidden="true" /> Side-by-side comparison</li>
+              <li><Check size={12} aria-hidden="true" /> Shareable shortlists</li>
+              <li><Check size={12} aria-hidden="true" /> Customer notes</li>
+            </ul>
+          </div>
+          <ProductPreview />
+        </div>
+
+        <div className={styles.showcaseFooter}>
+          <span>Kitchens · Bathrooms · Cabinetry · Tile &amp; flooring</span>
+          <span className={styles.showcaseFooterNote}>
+            <ShieldCheck size={13} aria-hidden="true" />
+            No customer account needed
+          </span>
+        </div>
+      </div>
+    </aside>
+  );
+}
 
 export default async function LoginPage({ searchParams }: AuthPageProps) {
   const { mode, notice: noticeCode, next } = await searchParams;
@@ -56,79 +182,119 @@ export default async function LoginPage({ searchParams }: AuthPageProps) {
       : null;
 
   return (
-    <div className={`${marketingStyles.site} ${marketingSans.variable} min-h-svh lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.98fr)]`}>
-      <div className="flex min-h-svh min-w-0 flex-col">
-        <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-5 pt-4 sm:px-8 sm:pt-6 lg:px-10">
-          <Link
-            href="/"
-            aria-label="Vizora home"
-            className={`${marketingStyles.wordmark} inline-flex min-h-11 items-center rounded-sm leading-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-hover)]`}
-          >
-            Vizora
+    <div className={`${styles.page} ${marketingStyles.site} ${marketingSans.variable}`}>
+      <a
+        href="#auth-main"
+        className={`sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-surface-soft focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ink ${styles.skipLink}`}
+      >
+        Skip to authentication
+      </a>
+
+      <div className={styles.formColumn}>
+        <header className={styles.header}>
+          <Link href="/" aria-label="Vizora home" className={styles.wordmark}>
+            <Image src="/brand/vizora-app-icon.svg" alt="" width={30} height={30} className={styles.logoMark} />
+            <span>Vizora</span>
           </Link>
-          <Link href="/demo/selection" className={`${linkClass} gap-1.5 text-body`}>
-            View demo <ArrowUpRight size={14} aria-hidden="true" />
+          <Link href="/demo/selection" className={styles.demoLink}>
+            <span className="hidden sm:inline">Explore interactive demo</span>
+            <span className="sm:hidden">Demo</span>
+            <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
         </header>
 
-        <main className="mx-auto flex w-full max-w-[30rem] flex-1 items-start px-5 pt-10 pb-12 sm:items-center sm:px-8 sm:pb-16" aria-labelledby="auth-title">
-          {confirmation ? (
-            <div className="w-full">
-              <div className="mb-5 grid size-12 place-items-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-hover)]">
-                <MailCheck size={24} aria-hidden="true" />
-              </div>
-              <h1 id="auth-title" className={styles.heading}>Check your email</h1>
-              <p className="mt-3 text-base leading-7 text-body">
-                Open your confirmation link in this browser to finish setting up your showroom. Once your email is confirmed, you can sign in.
-              </p>
-              <Button asChild variant="ink" className={`${marketingStyles.primary} mt-6 h-12 w-full rounded-lg text-sm font-semibold`}>
-                <Link href={signInHref}>Back to sign in <ArrowRight size={17} aria-hidden="true" /></Link>
-              </Button>
-              {signup && (
-                <div className="mt-3 text-center">
-                  <Link href={signupHref} className={linkClass}>Use a different email address</Link>
+        <main id="auth-main" tabIndex={-1} className={`${styles.authMain} focus:outline-none`} aria-labelledby="auth-title">
+          <section className={styles.authCard}>
+            {confirmation ? (
+              <div>
+                <div className={styles.confirmationIcon}>
+                  <MailCheck size={27} strokeWidth={1.8} aria-hidden="true" />
                 </div>
-              )}
-            </div>
-          ) : (
-            <div className="w-full">
-              <h1 id="auth-title" className={styles.heading}>{signup ? "Set up your showroom" : "Sign in to Vizora"}</h1>
-              <p className="mt-3 text-base leading-7 text-body">
-                {signup ? "Create a workspace for your showroom. No payment required." : "Open your workspace to manage products and customer selections."}
-              </p>
+                <p className={`${styles.eyebrow} mt-6`}>One last step</p>
+                <h1 id="auth-title" className={styles.confirmationTitle}>Check your inbox</h1>
+                <p className={styles.confirmationBody}>
+                  We sent a confirmation link to your email. Open it in this browser to finish setting up your showroom workspace.
+                </p>
 
-              {notice && (
-                <div role="alert" className="mt-6 flex gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-sm leading-5 text-rose-950">
-                  <CircleAlert size={19} className="mt-0.5 shrink-0 text-rose-700" aria-hidden="true" />
-                  <div>
-                    <p className="font-semibold">{notice.title}</p>
-                    <p className="mt-1">{notice.body}</p>
+                <ol className={styles.confirmationSteps} aria-label="Account setup progress">
+                  <li className={`${styles.confirmationStep} ${styles.confirmationStepDone}`}>
+                    <strong><Check size={13} aria-hidden="true" /></strong>
+                    <span>Account details submitted</span>
+                  </li>
+                  <li className={`${styles.confirmationStep} ${styles.confirmationStepActive}`} aria-current="step">
+                    <strong>2</strong>
+                    <span>Confirm your email address</span>
+                  </li>
+                  <li className={styles.confirmationStep}>
+                    <strong>3</strong>
+                    <span>Start building your first selection</span>
+                  </li>
+                </ol>
+
+                <div className={styles.confirmationActions}>
+                  <Button asChild variant="default" className={styles.submit}>
+                    <Link href={signInHref}>
+                      Back to sign in
+                      <ArrowRight className={styles.submitIcon} size={17} aria-hidden="true" />
+                    </Link>
+                  </Button>
+                  {signup && (
+                    <Link href={signupHref} className={styles.textLink}>Use a different email address</Link>
+                  )}
+                </div>
+
+                <p className={styles.assurance}>
+                  <LockKeyhole className={styles.assuranceIcon} size={14} aria-hidden="true" />
+                  Open the link in the same browser you used to sign up.
+                </p>
+              </div>
+            ) : (
+              <div>
+                <div>
+                  <p className={styles.eyebrow}>
+                    <span className={styles.eyebrowDot} aria-hidden="true" />
+                    Showroom workspace
+                  </p>
+                  <ModeTabs signup={signup} signInHref={signInHref} signupHref={signupHref} />
+                  <h1 id="auth-title" className={styles.heading}>
+                    {signup ? "Create your workspace" : "Welcome back to Vizora"}
+                  </h1>
+                  <p className={styles.subtitle}>
+                    {signup
+                      ? "Bring your products, customer choices, and quote-ready details into one place."
+                      : "Sign in to manage products, customer selections, and showroom follow-up."}
+                  </p>
+                </div>
+
+                {notice && (
+                  <div role="alert" className={styles.notice}>
+                    <CircleAlert className={styles.noticeIcon} size={18} aria-hidden="true" />
+                    <div>
+                      <p>{notice.title}</p>
+                      <p>{notice.body}</p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              <WorkspaceAuthForm key={signup ? "signup" : "login"} signup={signup} destination={destination} />
-
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2 border-t border-hairline pt-3 text-sm text-body">
-                <span>{signup ? "Already have an account?" : "New to Vizora?"}</span>
-                <Link href={signup ? signInHref : signupHref} className={linkClass}>
-                  {signup ? "Sign in" : "Create an account"}
-                </Link>
+                <WorkspaceAuthForm key={signup ? "signup" : "login"} signup={signup} destination={destination} />
               </div>
-            </div>
-          )}
+            )}
+          </section>
+
+          <p className={styles.assurance}>
+            {signup ? (
+              <CheckCircle2 className={styles.assuranceIcon} size={14} aria-hidden="true" />
+            ) : (
+              <LockKeyhole className={styles.assuranceIcon} size={14} aria-hidden="true" />
+            )}
+            {signup
+              ? "No credit card required. Free to get started."
+              : "Private workspace. Share only the selections you choose."}
+          </p>
         </main>
       </div>
 
-      <aside className="hidden min-w-0 p-5 pl-0 lg:flex lg:flex-col xl:p-6 xl:pl-0">
-        <div className="flex min-h-[34rem] flex-1 flex-col overflow-hidden rounded-2xl bg-ink text-on-primary">
-          <div className={`${styles.showroomPhoto} min-h-80 flex-1`} aria-hidden="true" />
-          <div className="px-8 py-7 xl:px-10 xl:py-9">
-            <p className="max-w-[22ch] text-3xl leading-tight font-semibold tracking-tight text-balance">From showroom visit to quote</p>
-            <p className="mt-2 max-w-[42ch] text-sm leading-6 text-on-primary/75">Keep agreed finishes, SKUs, and customer notes together for your next quote.</p>
-          </div>
-        </div>
-      </aside>
+      <ProductShowcase />
     </div>
   );
 }

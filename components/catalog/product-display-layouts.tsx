@@ -196,7 +196,7 @@ export function VisualGridCards({ products }: { products: DisplayProduct[] }) {
           key={product.id}
           className={cn(
             "group overflow-hidden rounded-[10px] transition-transform duration-300 hover:-translate-y-1",
-            product.featured && "ring-1 ring-m-blue-dark",
+            product.featured && "ring-1 ring-accent",
           )}
         >
           <div className="relative">

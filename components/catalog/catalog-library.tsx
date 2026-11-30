@@ -5,28 +5,31 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
+  BookOpen,
   Check,
+  Clock3,
   Copy,
   ExternalLink,
-  LayoutGrid,
+  Eye,
   Link2,
+  Package,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
-  Table2,
+  X,
 } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
-import { SetupPanel } from "@/components/app/setup-panel";
+import { useMemo, useState } from "react";
+import { useCopyToClipboard, useToast } from "@/components/app/toast";
+import {
+  EmptyState,
+  ErrorState,
+  WorkspaceLoading,
+} from "@/components/app/workspace-feedback";
+import { WorkspaceSplitView } from "@/components/app/workspace-split-view";
+import { useWorkspaceRole } from "@/components/app/workspace-role-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -35,10 +38,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Picker, type PickerOption } from "@/components/ui/picker";
+import { Select } from "@/components/ui/select";
 import { apiFetch } from "@/lib/client-api";
 import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
-import { formatSeconds } from "@/lib/utils";
+import { cn, formatSeconds } from "@/lib/utils";
 import type {
   BootstrapData,
   Catalog,
@@ -51,6 +54,22 @@ const PdfDownloadButton = dynamic(
   { ssr: false },
 );
 
+const statusOptions = [
+  { value: "all", label: "All catalogs" },
+  { value: "with-links", label: "With links" },
+  { value: "no-links", label: "No links" },
+  { value: "opened", label: "Opened" },
+  { value: "not-opened", label: "Not opened" },
+];
+
+const sortOptions = [
+  { value: "updated", label: "Recently updated" },
+  { value: "title", label: "Title A–Z" },
+  { value: "opens", label: "Most opens" },
+  { value: "links", label: "Most links" },
+  { value: "items", label: "Most items" },
+];
+
 type CatalogLibraryItem = {
   catalog: Catalog;
   products: ProductWithImages[];
@@ -61,45 +80,26 @@ type CatalogLibraryItem = {
   thumbnails: ProductWithImages["images"];
 };
 
-export function CatalogLibrary({
-  header,
-}: {
-  header?: {
-    eyebrow: string;
-    title: string;
-    description: string;
-  };
-}) {
+export function CatalogLibrary() {
+  const { isOwner } = useWorkspaceRole();
+  const { pushToast } = useToast();
+  const { copy, copiedKey } = useCopyToClipboard();
   const {
     data = null,
     error: loadError,
     isLoading,
+    refetch,
   } = useBootstrapQuery();
   const invalidateWorkspaceQueries = useInvalidateWorkspaceQueries();
-  const [actionError, setActionError] = useState<string | null>(null);
   const [busyCatalogId, setBusyCatalogId] = useState<string | null>(null);
   const [shareUrl, setShareUrl] = useState("");
   const [shareTitle, setShareTitle] = useState("");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortBy, setSortBy] = useState("updated");
-  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
-  const statusOptions: PickerOption[] = [
-    { value: "all", label: "All catalogs" },
-    { value: "with-links", label: "With links" },
-    { value: "no-links", label: "No links" },
-    { value: "opened", label: "Opened" },
-    { value: "not-opened", label: "Not opened" },
-  ];
-  const sortOptions: PickerOption[] = [
-    { value: "updated", label: "Recently updated" },
-    { value: "title", label: "Title A-Z" },
-    { value: "opens", label: "Most opens" },
-    { value: "links", label: "Most links" },
-    { value: "items", label: "Most items" },
-  ];
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
   const productById = useMemo(
     () => new Map(data?.products.map((product) => [product.id, product]) ?? []),
@@ -111,20 +111,14 @@ export function CatalogLibrary({
 
     return (data?.catalogs ?? []).map((catalog) => {
       const products = getCatalogProducts(catalog, productById);
-      const stats = getSessionTotals(catalog.id, sessions);
-      const coverTitle = getCatalogDisplayTitle(catalog);
-      const description = getCatalogDescription(catalog);
-      const layoutByProduct = getCatalogLayoutMap(catalog);
-      const thumbnails = products.flatMap((product) => product.images).slice(0, 3);
-
       return {
         catalog,
         products,
-        stats,
-        coverTitle,
-        description,
-        layoutByProduct,
-        thumbnails,
+        stats: getSessionTotals(catalog.id, sessions),
+        coverTitle: getCatalogDisplayTitle(catalog),
+        description: getCatalogDescription(catalog),
+        layoutByProduct: getCatalogLayoutMap(catalog),
+        thumbnails: products.flatMap((product) => product.images).slice(0, 3),
       };
     });
   }, [data?.catalogs, data?.sessions, productById]);
@@ -142,7 +136,6 @@ export function CatalogLibrary({
         ]
           .join(" ")
           .toLowerCase();
-
         const matchesQuery = normalizedQuery
           ? queryText.includes(normalizedQuery)
           : true;
@@ -159,19 +152,15 @@ export function CatalogLibrary({
         if (sortBy === "title") {
           return first.coverTitle.localeCompare(second.coverTitle);
         }
-
         if (sortBy === "opens") {
           return second.stats.opens - first.stats.opens;
         }
-
         if (sortBy === "links") {
           return second.stats.links - first.stats.links;
         }
-
         if (sortBy === "items") {
           return second.products.length - first.products.length;
         }
-
         return (
           new Date(second.catalog.updated_at).getTime() -
           new Date(first.catalog.updated_at).getTime()
@@ -179,10 +168,27 @@ export function CatalogLibrary({
       });
   }, [catalogItems, query, sortBy, statusFilter]);
 
+  const selectedItem =
+    filteredItems.find((item) => item.catalog.id === selectedId) ??
+    filteredItems[0] ??
+    null;
+  const hasActiveFilters =
+    Boolean(query.trim()) || statusFilter !== "all" || sortBy !== "updated";
+
+  function clearFilters() {
+    setQuery("");
+    setStatusFilter("all");
+    setSortBy("updated");
+  }
+
+  function selectCatalog(catalogId: string) {
+    setSelectedId(catalogId);
+    setMobileDetailOpen(true);
+  }
+
   async function createShareLink(catalog: Catalog) {
     setBusyCatalogId(catalog.id);
     try {
-      setActionError(null);
       const result = await apiFetch<{ session: CatalogSession; url: string }>(
         "/api/catalog-sessions",
         {
@@ -193,534 +199,537 @@ export function CatalogLibrary({
       );
       setShareTitle(getCatalogDisplayTitle(catalog));
       setShareUrl(result.url);
-      setLinkCopied(false);
       setShareDialogOpen(true);
+      pushToast({
+        tone: "success",
+        title: "Share link created",
+        description: "The customer-ready link is ready to copy.",
+      });
       await invalidateWorkspaceQueries();
     } catch (shareError) {
-      setActionError(
-        shareError instanceof Error ? shareError.message : "Share failed",
-      );
+      pushToast({
+        tone: "error",
+        title: "Couldn’t create share link",
+        description:
+          shareError instanceof Error ? shareError.message : "Please try again.",
+      });
     } finally {
       setBusyCatalogId(null);
     }
   }
 
-  async function copyShareUrl() {
-    if (!shareUrl) return;
-    await navigator.clipboard.writeText(shareUrl);
-    setLinkCopied(true);
-  }
+  if (isLoading) return <WorkspaceLoading />;
 
-  const error =
-    actionError ??
-    (loadError instanceof Error ? loadError.message : loadError ? "Load failed" : null);
-
-  if (isLoading) {
+  if (loadError && !data) {
     return (
-      <Card className="p-8 text-body">
-        Loading catalog library...
-      </Card>
+      <ErrorState
+        title="Couldn’t load catalogs"
+        description={
+          loadError instanceof Error ? loadError.message : "Please try again."
+        }
+        onRetry={() => void refetch()}
+      />
     );
   }
 
-  if (error && !data) {
-    return <SetupPanel message={error} />;
-  }
-
-  return (
-    <div className="grid gap-6">
-      {error ? (
-        <div className="rounded-[8px] border border-m-red bg-surface-soft p-4 text-sm text-body">
-          {error}
-        </div>
-      ) : null}
-
-      <header className="sticky top-[74px] z-30 -mx-4 grid gap-6 border-b border-hairline bg-canvas/95 px-4 pb-5 pt-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:grid-cols-[1fr_auto] lg:items-end lg:px-10">
-        <div>
-          <nav className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted">
-            <Link href="/products" className="transition-colors hover:text-ink">
-              Studio
-            </Link>
-            <span>/</span>
-            <span>{header?.eyebrow ?? "Catalog library"}</span>
-          </nav>
-          <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.01em] text-ink sm:text-[44px] lg:text-[52px]">
-            {header?.title ?? "Saved catalogs"}
-          </h1>
-          <p className="mt-3 max-w-2xl text-[15px] leading-7 text-body">
-            {header?.description ??
-              "Review every catalog you have created, reopen edits, export PDFs, and create share links for WhatsApp."}
-          </p>
-        </div>
-
-        <Button
-          asChild
-          className="h-14 justify-center rounded-[12px] border-0 bg-[linear-gradient(135deg,#ff905a_0%,#ff3f6c_55%,#f16565_100%)] px-6 text-white shadow-[0_18px_36px_rgba(255,63,108,0.24)] hover:opacity-95"
-        >
-          <Link href="/catalog/create-catalog">
-            <Plus className="h-4 w-4" />
-            Create catalog
-          </Link>
-        </Button>
-      </header>
-
-      <section className="grid gap-3 xl:grid-cols-[minmax(260px,1fr)_220px_220px_auto] xl:items-center">
-          <label className="relative block">
-            <span className="pointer-events-none absolute left-4 top-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-              Search
-            </span>
-            <Search className="pointer-events-none absolute left-4 top-[31px] h-4 w-4 -translate-y-1/2 text-body" />
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search catalogs, SKUs, or notes"
-              className="h-14 rounded-[12px] bg-surface-soft pl-11 pt-6 shadow-[0_1px_2px_rgba(40,44,63,0.05)]"
-            />
-          </label>
-
-          <Picker
-            label="Filter"
-            value={statusFilter}
-            options={statusOptions}
-            onChange={setStatusFilter}
-          />
-          <Picker
-            label="Sort"
-            value={sortBy}
-            options={sortOptions}
-            onChange={setSortBy}
-          />
-
-          <div className="inline-grid h-14 grid-cols-2 justify-self-start overflow-hidden rounded-[12px] border border-hairline bg-surface-card p-1 xl:justify-self-end">
-            <Button
-              type="button"
-              variant={viewMode === "cards" ? "default" : "ghost"}
-              size="sm"
-              aria-label="Show card view"
-              title="Card view"
-              className="group relative h-10 w-10 border-0 px-0"
-              onClick={() => setViewMode("cards")}
-            >
-              <LayoutGrid className="h-4 w-4" />
-              <span className="pointer-events-none absolute -top-9 left-1/2 z-10 -translate-x-1/2 rounded-[4px] bg-ink px-2 py-1 text-xs font-medium text-on-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
-                Cards
-              </span>
-            </Button>
-            <Button
-              type="button"
-              variant={viewMode === "table" ? "default" : "ghost"}
-              size="sm"
-              aria-label="Show table view"
-              title="Table view"
-              className="group relative h-10 w-10 border-0 px-0"
-              onClick={() => setViewMode("table")}
-            >
-              <Table2 className="h-4 w-4" />
-              <span className="pointer-events-none absolute -top-9 left-1/2 z-10 -translate-x-1/2 rounded-[4px] bg-ink px-2 py-1 text-xs font-medium text-on-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
-                Table
-              </span>
-            </Button>
-          </div>
-      </section>
-
-      {catalogItems.length && filteredItems.length ? (
-        viewMode === "cards" ? (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {filteredItems.map((item) => (
-              <CatalogCard
-                key={item.catalog.id}
-                item={item}
-                data={data}
-                busyCatalogId={busyCatalogId}
-                createShareLink={createShareLink}
-              />
-            ))}
-          </div>
-        ) : (
-          <CatalogTable
-            items={filteredItems}
-            data={data}
-            busyCatalogId={busyCatalogId}
-            createShareLink={createShareLink}
-          />
-        )
-      ) : catalogItems.length ? (
-        <Card className="grid gap-4 p-8 text-center">
-          <p className="uppercase-label text-muted">No matches</p>
-          <h2 className="editorial-title text-[32px] leading-[1.12]">
-            Refine the library filters
-          </h2>
-          <p className="mx-auto max-w-xl text-sm leading-6 text-body">
-            Try a different search term, filter, or sort option to find the edit
-            you need.
-          </p>
-        </Card>
-      ) : (
-        <Card className="grid gap-4 p-8 text-center">
-          <p className="uppercase-label text-muted">Start here</p>
-          <h2 className="editorial-title text-[32px] leading-[1.12]">
-            Build your first client edit
-          </h2>
-          <p className="mx-auto max-w-xl text-sm leading-6 text-body">
-            Select the best SKUs, set the sequence, and create a link that opens
-            cleanly inside WhatsApp.
-          </p>
-          <Button asChild className="mx-auto h-12">
+  const emptyDetail = (
+    <EmptyState
+      icon={<BookOpen className="size-5" aria-hidden="true" />}
+      title={filteredItems.length ? "Select a catalog" : "No catalogs in this view"}
+      description={
+        filteredItems.length
+          ? "Choose a catalog to review its products, engagement, and sharing actions."
+          : hasActiveFilters
+            ? "Try a different search or filter to find a saved catalog."
+            : isOwner
+              ? "Create a curated product selection to share with your customers."
+              : "Catalogs created by the workspace owner will appear here."
+      }
+      action={
+        hasActiveFilters ? (
+          <Button variant="outline" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        ) : isOwner ? (
+          <Button asChild>
             <Link href="/catalog/create-catalog">
-              <Plus className="h-4 w-4" />
+              <Plus className="size-4" aria-hidden="true" />
               Create catalog
             </Link>
           </Button>
-        </Card>
-      )}
-
-      <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <p className="uppercase-label mb-2 text-muted">Share link ready</p>
-            <DialogTitle>{shareTitle || "Send this catalog"}</DialogTitle>
-            <DialogDescription>
-              This mobile link is ready for WhatsApp. Copy it for the client or
-              open the readonly session to review the customer view.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="grid gap-5 p-6 sm:p-8">
-            <div className="rounded-[8px] border border-hairline bg-surface-card p-4">
-              <p className="uppercase-label text-muted">Catalog URL</p>
-              <a
-                href={shareUrl}
-                className="mt-3 block break-all text-sm leading-6 text-ink underline-offset-4 hover:underline"
-                target="_blank"
-                rel="noreferrer"
-              >
-                {shareUrl}
-              </a>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Button className="h-12 flex-1" onClick={copyShareUrl}>
-                {linkCopied ? (
-                  <Check className="h-4 w-4" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-                {linkCopied ? "Copied" : "Copy link"}
-              </Button>
-              <Button
-                variant="outline"
-                className="h-12 flex-1 bg-surface-soft"
-                asChild
-              >
-                <a href={shareUrl} target="_blank" rel="noreferrer">
-                  <ExternalLink className="h-4 w-4" />
-                  Open catalog
-                </a>
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+        ) : undefined
+      }
+    />
   );
-}
 
-function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <p className="text-lg font-bold">{value}</p>
-      <p className="uppercase-label mt-1 text-muted">{label}</p>
+    <div className="grid gap-4">
+      <WorkspaceSplitView
+        listLabel="Catalog list"
+        detailLabel={selectedItem?.coverTitle ?? "Catalog details"}
+        mobileDetailOpen={mobileDetailOpen}
+        onBack={() => setMobileDetailOpen(false)}
+        emptyDetail={emptyDetail}
+        list={
+          <div className="min-h-full">
+            <div className="sticky top-0 z-10 space-y-3 border-b border-hairline bg-surface-soft/95 p-4 backdrop-blur-md">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold text-ink">
+                    {filteredItems.length}{" "}
+                    {filteredItems.length === 1 ? "catalog" : "catalogs"}
+                  </p>
+                  {!isOwner ? <Badge variant="outline">Read-only</Badge> : null}
+                </div>
+                {hasActiveFilters ? (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-xs font-semibold text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                    Clear
+                  </button>
+                ) : null}
+              </div>
+
+              <label className="relative block">
+                <span className="sr-only">Search catalogs</span>
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+                  aria-hidden="true"
+                />
+                <Input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search title, description, or SKU"
+                  className="pl-10"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="min-w-0">
+                  <span className="sr-only">Filter catalogs</span>
+                  <Select
+                    value={statusFilter}
+                    onChange={(event) => setStatusFilter(event.target.value)}
+                    className="px-2 text-xs"
+                  >
+                    {statusOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <label className="min-w-0">
+                  <span className="sr-only">Sort catalogs</span>
+                  <Select
+                    value={sortBy}
+                    onChange={(event) => setSortBy(event.target.value)}
+                    className="px-2 text-xs"
+                  >
+                    {sortOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </div>
+            </div>
+
+            {filteredItems.length ? (
+              <div className="divide-y divide-hairline" role="list">
+                {filteredItems.map((item) => (
+                  <CatalogRow
+                    key={item.catalog.id}
+                    item={item}
+                    selected={item.catalog.id === selectedItem?.catalog.id}
+                    onSelect={() => selectCatalog(item.catalog.id)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="p-4">
+                <EmptyState
+                  icon={<Search className="size-5" aria-hidden="true" />}
+                  title={catalogItems.length ? "No matching catalogs" : "No catalogs yet"}
+                  description={
+                    catalogItems.length
+                      ? "Clear the current filters to return to the full library."
+                      : isOwner
+                        ? "Build your first catalog from the product library."
+                        : "Saved catalogs will appear here when they are available."
+                  }
+                  action={
+                    catalogItems.length ? (
+                      <Button variant="outline" onClick={clearFilters}>
+                        Clear filters
+                      </Button>
+                    ) : isOwner ? (
+                      <Button asChild>
+                        <Link href="/catalog/create-catalog">
+                          <Plus className="size-4" aria-hidden="true" />
+                          Create catalog
+                        </Link>
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              </div>
+            )}
+          </div>
+        }
+        detail={
+          selectedItem ? (
+            <CatalogDetail
+              item={selectedItem}
+              data={data}
+              isOwner={isOwner}
+              busy={busyCatalogId === selectedItem.catalog.id}
+              onCreateShareLink={() => void createShareLink(selectedItem.catalog)}
+              copiedKey={copiedKey}
+              onCopy={(text, key, title) => copy(text, key, title)}
+            />
+          ) : null
+        }
+      />
+
+      {isOwner ? (
+        <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
+          <DialogContent className="max-w-xl">
+            <DialogHeader>
+              <DialogTitle>{shareTitle || "Catalog link ready"}</DialogTitle>
+              <DialogDescription>
+                Copy this customer-ready link for WhatsApp, or open it to review the
+                read-only catalog experience.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-5 px-5 pb-6 sm:px-7 sm:pb-7">
+              <div className="rounded-control border border-hairline bg-surface-card p-4">
+                <p className="text-xs font-semibold text-muted">Catalog URL</p>
+                <a
+                  href={shareUrl}
+                  className="mt-2 block break-all text-sm leading-6 text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {shareUrl}
+                </a>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button
+                  className="flex-1"
+                  onClick={() =>
+                    void copy(shareUrl, "catalog-share-link", "Share link copied")
+                  }
+                >
+                  {copiedKey === "catalog-share-link" ? (
+                    <Check className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Copy className="size-4" aria-hidden="true" />
+                  )}
+                  {copiedKey === "catalog-share-link" ? "Copied" : "Copy link"}
+                </Button>
+                <Button variant="outline" className="flex-1" asChild>
+                  <a href={shareUrl} target="_blank" rel="noreferrer">
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                    Open catalog
+                  </a>
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
 }
 
-function CatalogCard({
+function CatalogRow({
+  item,
+  selected,
+  onSelect,
+}: {
+  item: CatalogLibraryItem;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const image = item.thumbnails[0];
+
+  return (
+    <button
+      type="button"
+      role="listitem"
+      aria-current={selected ? "true" : undefined}
+      onClick={onSelect}
+      className={cn(
+        "grid w-full grid-cols-[64px_minmax(0,1fr)] items-center gap-3 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring",
+        selected ? "bg-accent-soft/60" : "hover:bg-surface-card",
+      )}
+    >
+      {image ? (
+        <img
+          src={image.public_url}
+          alt=""
+          className="size-16 rounded-control border border-hairline bg-surface-card object-cover"
+        />
+      ) : (
+        <span className="grid size-16 place-items-center rounded-control border border-hairline bg-surface-card text-muted">
+          <BookOpen className="size-5" aria-hidden="true" />
+        </span>
+      )}
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="outline">{item.products.length} items</Badge>
+          {item.stats.links ? (
+            <Badge variant="accent">{item.stats.links} links</Badge>
+          ) : null}
+        </span>
+        <span className="mt-2 block truncate text-sm font-semibold text-ink">
+          {item.coverTitle}
+        </span>
+        <span className="mt-1 block truncate text-xs leading-5 text-muted">
+          Updated {formatDate(item.catalog.updated_at)}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function CatalogDetail({
   item,
   data,
-  busyCatalogId,
-  createShareLink,
+  isOwner,
+  busy,
+  onCreateShareLink,
+  copiedKey,
+  onCopy,
 }: {
   item: CatalogLibraryItem;
   data: BootstrapData | null;
-  busyCatalogId: string | null;
-  createShareLink: (catalog: Catalog) => Promise<void>;
+  isOwner: boolean;
+  busy: boolean;
+  onCreateShareLink: () => void;
+  copiedKey: string | null;
+  onCopy: (text: string, key: string, title: string) => Promise<boolean>;
 }) {
   return (
-    <Card className="overflow-hidden">
-      <div className="grid h-36 grid-cols-3 gap-px bg-hairline">
-        {[0, 1, 2].map((index) => {
-          const image = item.thumbnails[index];
-          return image ? (
-            <img
-              key={image.id}
-              src={image.public_url}
-              alt={image.alt_text ?? item.coverTitle}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div key={index} className="bg-surface-card" />
-          );
-        })}
-      </div>
+    <article className="grid gap-6">
+      <CatalogCover item={item} />
 
-      <CardHeader>
-        <CatalogChips item={item} />
-        <CardTitle>{item.coverTitle}</CardTitle>
-        <CardDescription>{item.description}</CardDescription>
-      </CardHeader>
-
-      <CardContent className="grid gap-4">
-        <div className="grid grid-cols-3 gap-2 rounded-[8px] border border-hairline bg-surface-card p-3 text-center">
-          <Metric label="Opens" value={String(item.stats.opens)} />
-          <Metric label="Revisits" value={String(item.stats.revisits)} />
-          <Metric label="Time" value={formatSeconds(item.stats.time)} />
+      <header className="grid gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">{item.products.length} products</Badge>
+          <Badge variant={item.stats.links ? "accent" : "outline"}>
+            {item.stats.links} {item.stats.links === 1 ? "link" : "links"}
+          </Badge>
+          {!isOwner ? <Badge variant="outline">Read-only</Badge> : null}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-body">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink">
+            {item.coverTitle}
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
+            {item.description}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
+          <span>Created {formatDate(item.catalog.created_at)}</span>
           <span>Updated {formatDate(item.catalog.updated_at)}</span>
-          {item.stats.lastOpened ? (
-            <span>Last opened {formatDate(item.stats.lastOpened)}</span>
-          ) : (
-            <span>Not opened yet</span>
-          )}
+          <span>
+            {item.stats.lastOpened
+              ? `Last opened ${formatDate(item.stats.lastOpened)}`
+              : "Not opened yet"}
+          </span>
         </div>
-      </CardContent>
 
-      <CardFooter className="grid sm:grid-cols-3">
-        <CatalogActions
-          item={item}
-          data={data}
-          busyCatalogId={busyCatalogId}
-          createShareLink={createShareLink}
-        />
-      </CardFooter>
-    </Card>
-  );
-}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {isOwner ? (
+            <Button variant="outline" asChild>
+              <Link href={`/catalog/create-catalog?id=${item.catalog.id}`}>
+                <Pencil className="size-4" aria-hidden="true" />
+                Edit catalog
+              </Link>
+            </Button>
+          ) : null}
+          {data?.vendor ? (
+            <PdfDownloadButton
+              vendor={data.vendor}
+              categories={data.categories}
+              products={item.products}
+              title={item.catalog.title}
+              coverTitle={item.coverTitle}
+              description={item.description}
+              layoutByProduct={item.layoutByProduct}
+              variant="outline"
+              className="flex-1 sm:flex-none"
+            />
+          ) : null}
+          {isOwner ? (
+            <Button
+              loading={busy}
+              disabled={!item.products.length}
+              onClick={onCreateShareLink}
+            >
+              <Link2 className="size-4" aria-hidden="true" />
+              {busy ? "Creating link…" : "Create share link"}
+            </Button>
+          ) : null}
+        </div>
+      </header>
 
-function CatalogTable({
-  items,
-  data,
-  busyCatalogId,
-  createShareLink,
-}: {
-  items: CatalogLibraryItem[];
-  data: BootstrapData | null;
-  busyCatalogId: string | null;
-  createShareLink: (catalog: Catalog) => Promise<void>;
-}) {
-  return (
-    <Card className="overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse text-left text-sm">
-          <thead className="border-b border-hairline bg-surface-card text-xs uppercase tracking-[0.14em] text-muted">
-            <tr>
-              <th className="px-5 py-4 font-semibold">Catalog</th>
-              <th className="px-5 py-4 font-semibold">Signal</th>
-              <th className="px-5 py-4 font-semibold">Updated</th>
-              <th className="px-5 py-4 text-right font-semibold">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item) => {
-              const image = item.thumbnails[0];
+      <section aria-labelledby="catalog-engagement-heading" className="grid gap-3">
+        <h3
+          id="catalog-engagement-heading"
+          className="text-sm font-semibold text-ink"
+        >
+          Engagement
+        </h3>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Metric icon={<Eye />} label="Opens" value={String(item.stats.opens)} />
+          <Metric
+            icon={<RotateCcw />}
+            label="Revisits"
+            value={String(item.stats.revisits)}
+          />
+          <Metric
+            icon={<Clock3 />}
+            label="Time spent"
+            value={formatSeconds(item.stats.time)}
+          />
+          <Metric
+            icon={<Link2 />}
+            label="Share links"
+            value={String(item.stats.links)}
+          />
+        </div>
+      </section>
 
+      <section aria-labelledby="catalog-products-heading" className="grid gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <h3 id="catalog-products-heading" className="text-sm font-semibold text-ink">
+            Included products
+          </h3>
+          {isOwner ? (
+            <Button variant="ghost" size="sm" asChild>
+              <Link href={`/catalog/create-catalog?id=${item.catalog.id}`}>
+                Manage order
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+        {item.products.length ? (
+          <div className="overflow-hidden rounded-panel border border-hairline bg-surface-soft">
+            {item.products.map((product, index) => {
+              const image =
+                product.images.find((productImage) => productImage.is_primary) ??
+                product.images[0];
               return (
-                <tr
-                  key={item.catalog.id}
-                  className="border-b border-hairline last:border-b-0"
+                <div
+                  key={product.id}
+                  className="flex items-center gap-3 border-b border-hairline p-3 last:border-b-0"
                 >
-                  <td className="px-5 py-4">
-                    <div className="grid grid-cols-[72px_1fr] items-center gap-4">
-                      {image ? (
-                        <img
-                          src={image.public_url}
-                          alt={image.alt_text ?? item.coverTitle}
-                          className="h-16 w-[72px] rounded-[4px] object-cover"
-                        />
-                      ) : (
-                        <div className="h-16 w-[72px] rounded-[4px] bg-surface-card" />
-                      )}
-                      <div className="min-w-0">
-                        <CatalogChips item={item} />
-                        <h3 className="mt-2 truncate text-base font-semibold text-ink">
-                          {item.coverTitle}
-                        </h3>
-                        <p className="mt-1 truncate text-body">
-                          {item.description}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="grid grid-cols-3 gap-3 text-center">
-                      <Metric label="Opens" value={String(item.stats.opens)} />
-                      <Metric
-                        label="Revisits"
-                        value={String(item.stats.revisits)}
-                      />
-                      <Metric label="Time" value={formatSeconds(item.stats.time)} />
-                    </div>
-                  </td>
-                  <td className="px-5 py-4 text-body">
-                    <p>Updated {formatDate(item.catalog.updated_at)}</p>
-                    <p className="mt-1 text-xs">
-                      {item.stats.lastOpened
-                        ? `Last opened ${formatDate(item.stats.lastOpened)}`
-                        : "Not opened yet"}
+                  <span className="w-5 shrink-0 text-xs font-semibold text-muted">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  {image ? (
+                    <img
+                      src={image.public_url}
+                      alt=""
+                      className="size-14 shrink-0 rounded-control border border-hairline bg-surface-card object-cover"
+                    />
+                  ) : (
+                    <span className="grid size-14 shrink-0 place-items-center rounded-control border border-hairline bg-surface-card text-muted">
+                      <Package className="size-5" aria-hidden="true" />
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-ink">
+                      {product.name}
                     </p>
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="flex justify-end gap-2">
-                      <CatalogActions
-                        item={item}
-                        data={data}
-                        busyCatalogId={busyCatalogId}
-                        createShareLink={createShareLink}
-                        compact
-                      />
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                      <span>{product.sku}</span>
+                      <span>{product.category?.name ?? "Uncategorized"}</span>
+                      {item.layoutByProduct[product.id] ? (
+                        <span className="capitalize">
+                          {item.layoutByProduct[product.id]} layout
+                        </span>
+                      ) : null}
                     </div>
-                  </td>
-                </tr>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Copy SKU ${product.sku}`}
+                    onClick={() =>
+                      void onCopy(product.sku, product.id, "SKU copied")
+                    }
+                  >
+                    {copiedKey === product.id ? (
+                      <Check className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Copy className="size-4" aria-hidden="true" />
+                    )}
+                  </Button>
+                </div>
               );
             })}
-          </tbody>
-        </table>
-      </div>
-    </Card>
+          </div>
+        ) : (
+          <div className="rounded-control border border-dashed border-hairline-strong bg-surface-soft p-5 text-sm leading-6 text-muted">
+            This catalog has no available products. Edit it to add products before
+            downloading or sharing.
+          </div>
+        )}
+      </section>
+    </article>
   );
 }
 
-function CatalogChips({ item }: { item: CatalogLibraryItem }) {
+function CatalogCover({ item }: { item: CatalogLibraryItem }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Badge variant="default">{item.products.length} items</Badge>
-      <Badge variant={item.stats.links ? "accent" : "outline"}>
-        {item.stats.links} links
-      </Badge>
+    <div className="grid aspect-[16/9] grid-cols-3 gap-px overflow-hidden rounded-panel border border-hairline bg-hairline">
+      {[0, 1, 2].map((index) => {
+        const image = item.thumbnails[index];
+        return image ? (
+          <img
+            key={image.id}
+            src={image.public_url}
+            alt={image.alt_text ?? item.coverTitle}
+            className="h-full w-full bg-surface-card object-cover"
+          />
+        ) : (
+          <div
+            key={index}
+            className="grid place-items-center bg-surface-card text-muted"
+          >
+            <BookOpen className="size-6" aria-hidden="true" />
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-function CatalogActions({
-  item,
-  data,
-  busyCatalogId,
-  createShareLink,
-  compact = false,
-}: {
-  item: CatalogLibraryItem;
-  data: BootstrapData | null;
-  busyCatalogId: string | null;
-  createShareLink: (catalog: Catalog) => Promise<void>;
-  compact?: boolean;
-}) {
-  const buttonClass = compact ? "h-10 w-10 rounded-[4px] px-0" : "h-12 w-full";
-
-  if (compact) {
-    return (
-      <>
-        <ActionTooltip label="Edit catalog">
-          <Button
-            variant="outline"
-            className={`${buttonClass} bg-surface-soft`}
-            asChild
-          >
-            <Link
-              href={`/catalog/create-catalog?id=${item.catalog.id}`}
-              aria-label="Edit catalog"
-              title="Edit catalog"
-            >
-              <Pencil className="h-4 w-4" />
-              <span className="sr-only">Edit catalog</span>
-            </Link>
-          </Button>
-        </ActionTooltip>
-        {data?.vendor ? (
-          <PdfDownloadButton
-            vendor={data.vendor}
-            categories={data.categories}
-            products={item.products}
-            title={item.catalog.title}
-            coverTitle={item.coverTitle}
-            description={item.description}
-            layoutByProduct={item.layoutByProduct}
-            variant="outline"
-            className={`${buttonClass} bg-surface-soft`}
-            iconOnly
-            tooltipLabel="Download PDF"
-          />
-        ) : null}
-        <ActionTooltip
-          label={
-            busyCatalogId === item.catalog.id ? "Creating link" : "Create link"
-          }
-        >
-          <Button
-            className={buttonClass}
-            onClick={() => void createShareLink(item.catalog)}
-            disabled={busyCatalogId === item.catalog.id || !item.products.length}
-            aria-label="Create share link"
-            title="Create share link"
-          >
-            <Link2 className="h-4 w-4" />
-            <span className="sr-only">Create share link</span>
-          </Button>
-        </ActionTooltip>
-      </>
-    );
-  }
-
-  return (
-    <>
-      <Button
-        variant="outline"
-        className={`${buttonClass} bg-surface-soft`}
-        asChild
-      >
-        <Link href={`/catalog/create-catalog?id=${item.catalog.id}`}>
-          <Pencil className="h-4 w-4" />
-          Edit
-        </Link>
-      </Button>
-      {data?.vendor ? (
-        <PdfDownloadButton
-          vendor={data.vendor}
-          categories={data.categories}
-          products={item.products}
-          title={item.catalog.title}
-          coverTitle={item.coverTitle}
-          description={item.description}
-          layoutByProduct={item.layoutByProduct}
-          variant="outline"
-          className={`${buttonClass} bg-surface-soft`}
-        />
-      ) : null}
-      <Button
-        className={buttonClass}
-        onClick={() => void createShareLink(item.catalog)}
-        disabled={busyCatalogId === item.catalog.id || !item.products.length}
-      >
-        <Link2 className="h-4 w-4" />
-        Create link
-      </Button>
-    </>
-  );
-}
-
-function ActionTooltip({
+function Metric({
+  icon,
   label,
-  children,
+  value,
 }: {
+  icon: React.ReactNode;
   label: string;
-  children: ReactNode;
+  value: string;
 }) {
   return (
-    <span className="group relative inline-flex">
-      {children}
-      <span className="pointer-events-none absolute -top-9 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-[4px] bg-ink px-2 py-1 text-xs font-medium text-on-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
-        {label}
-      </span>
-    </span>
+    <div className="rounded-control border border-hairline bg-surface-soft p-3">
+      <div className="flex items-center gap-2 text-muted [&>svg]:size-4">
+        {icon}
+        <span className="text-xs font-medium">{label}</span>
+      </div>
+      <p className="mt-2 text-lg font-semibold text-ink">{value}</p>
+    </div>
   );
 }
 
@@ -743,11 +752,9 @@ function getCatalogDisplayTitle(catalog: Catalog) {
   if (catalog.cover_title?.trim() && catalog.cover_title.trim() !== "Showroom Selection") {
     return catalog.cover_title;
   }
-
   if (catalog.title?.trim() && catalog.title.trim() !== "Showroom Selection") {
     return catalog.title;
   }
-
   return "Materials for Review";
 }
 
@@ -759,7 +766,6 @@ function getCatalogDescription(catalog: Catalog) {
       return descriptionValue;
     }
   }
-
   return "Curated finishes, material options, and fabrication details prepared for client review.";
 }
 
@@ -781,7 +787,6 @@ function getCatalogLayoutMap(
       );
     }
   }
-
   return {};
 }
 
