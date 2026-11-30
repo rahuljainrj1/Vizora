@@ -11,23 +11,26 @@ export function checked<T>({ data, error }: { data: T; error: { message: string 
 export const pageSize = 24;
 export async function catalogueProducts({ client, vendor }: VendorContext, filters: {
   offset?: number; status?: "active" | "archived"; category?: string; brand?: string;
-  material?: string; search?: string; surface?: string; studio?: boolean;
+  material?: string; search?: string; surface?: string; studio?: boolean; productId?: string;
 }): Promise<ProductPage> {
   const categories = checked(await client.from("categories").select("id,name")
     .eq("vendor_id", vendor.id).order("name")) ?? [];
+  const surface = filters.surface;
+  const compatibleCategories = surface
+    ? categories.filter(category => categorySurfaces(category.name).includes(surface))
+    : categories;
   const offset = filters.offset ?? 0;
   let query = client.from("products")
     .select("id,name,sku,brand,manufacturer,collection,description,material_type,finish_color,status,updated_at,category_id,catalogue_attributes", { count: "exact" })
     .eq("vendor_id", vendor.id);
+  if (filters.productId) query = query.eq("id", filters.productId);
   if (filters.status) query = query.eq("status", filters.status);
   if (filters.category) query = query.eq("category_id", filters.category);
   if (filters.brand) query = query.eq("brand", filters.brand);
   if (filters.material) query = query.eq("material_type", filters.material);
-  if (filters.surface) {
-    const surface = filters.surface;
-    const compatible = categories.filter(category => categorySurfaces(category.name).includes(surface)).map(category => category.id);
-    if (!compatible.length) return { products: [], count: 0, categories };
-    query = query.in("category_id", compatible);
+  if (surface) {
+    if (!compatibleCategories.length) return { products: [], count: 0, categories: [] };
+    query = query.in("category_id", compatibleCategories.map(category => category.id));
   }
   if (filters.search) {
     const search = filters.search.replace(/[\\%_*]/g, character => "\\" + character).replace(/"/g, '\\"');
@@ -36,7 +39,7 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
   }
   const response = await query.order("updated_at", { ascending: false }).order("id").range(offset, offset + pageSize - 1);
   const products = checked(response) ?? [];
-  if (!products.length) return { products: [], count: response.count ?? 0, categories };
+  if (!products.length) return { products: [], count: response.count ?? 0, categories: compatibleCategories };
   const ids = products.map(row => row.id);
   const [assetResult, variantsResult] = await Promise.all([
     client.from("product_images").select("id,product_id,storage_path,asset_type,asset_metadata,is_primary")
@@ -53,7 +56,7 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
   const urls = await signStorageObjects(client, "product-images", vendor.id, assets.map(asset => asset.storage_path));
   return {
     count: response.count ?? 0,
-    categories,
+    categories: compatibleCategories,
     products: products.map(product => {
       const category = categories.find(item => item.id === product.category_id)?.name ?? null;
       return {

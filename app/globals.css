@@ -43,6 +43,19 @@
 }
 
 @theme inline {
+  --color-background: var(--surface-soft);
+  --color-foreground: var(--ink);
+  --color-muted-foreground: var(--muted);
+  --color-secondary: var(--surface-card);
+  --color-border: var(--hairline);
+  --color-ring: var(--accent);
+  --color-sidebar: var(--surface-card);
+  --color-sidebar-foreground: var(--ink);
+  --color-sidebar-border: var(--hairline);
+  --color-sidebar-accent: var(--accent-soft);
+  --color-sidebar-accent-foreground: var(--ink);
+  --color-sidebar-ring: var(--accent);
+
   --color-canvas: var(--canvas);
   --color-surface-soft: var(--surface-soft);
   --color-surface-card: var(--surface-card);

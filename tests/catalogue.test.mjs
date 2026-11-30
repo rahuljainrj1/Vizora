@@ -31,6 +31,9 @@ test("surface mapping distinguishes floors, backsplashes and countertops", () =>
   assert.deepEqual(categorySurfaces("Ceramic floor tiles"), ["floor"]);
   assert.deepEqual(categorySurfaces("Wall Paint"), ["wall"]);
   assert.deepEqual(categorySurfaces("Hardware"), []);
+  assert.deepEqual(categorySurfaces("Floor and backsplash tiles"), ["floor", "backsplash"]);
+  assert.deepEqual(categorySurfaces("Door finishes"), ["cabinet"]);
+  assert.deepEqual(categorySurfaces("Wall panels"), ["wall"]);
 });
 
 test("labelled products and product tables produce separate candidates", () => {

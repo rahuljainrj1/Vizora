@@ -23,6 +23,7 @@ export type CatalogueAsset = {
   asset_type: "photograph" | "material_sample" | "seamless_texture" | "technical";
   asset_metadata: {
     width?: number; height?: number; format?: string; textureStatus?: string;
+    studioMaterial?: unknown;
     sourceDocumentId?: string; sourcePage?: number; surfaces?: string[];
   };
   is_primary: boolean;

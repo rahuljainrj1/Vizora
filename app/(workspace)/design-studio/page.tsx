@@ -12,7 +12,7 @@ export default async function DesignStudioPage() {
     <WorkspacePage
       eyebrow="Workspace"
       title="Design Studio"
-      description="Create a kitchen layout and explore cabinet, worktop, and floor finishes in 3D."
+      description="Create a kitchen layout and explore cabinet, worktop, backsplash, and floor finishes in 3D."
       actions={<CreateDesign workspaceId={vendor.id} />}
     >
       <DesignLibrary workspaceId={vendor.id} />

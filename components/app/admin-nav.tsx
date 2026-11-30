@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -10,7 +10,6 @@ import {
   FolderOpen,
   LayoutDashboard,
   LogOut,
-  Menu,
   Moon,
   Sun,
   PencilRuler,
@@ -19,17 +18,14 @@ import {
   UsersRound,
 } from "lucide-react";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+  Sidebar, SidebarContent, SidebarGroup, SidebarGroupLabel, SidebarHeader,
+  SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton,
+  SidebarMenuItem, SidebarProvider, SidebarTrigger, useSidebar,
+} from "@/components/ui/sidebar";
+import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useBootstrapQuery, useSessionsQuery } from "@/lib/queries";
-import { cn } from "@/lib/utils";
 import { useWorkspaceRole } from "@/components/app/workspace-role-context";
-import { Skeleton } from "@/components/app/workspace-feedback";
 
 const dashboardNavItem = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard } as const;
 const projectsNavItem = { href: "/design-studio#saved-designs", label: "Projects", icon: FolderOpen } as const;
@@ -71,93 +67,41 @@ type NavigationCounts = {
   sessions?: number;
 };
 
-export function AdminNav({ businessName, initialDark = false }: {
-  businessName: string; initialDark?: boolean;
+export function WorkspaceFrame({ businessName, initialDark = false, initialSidebarOpen = true, children }: {
+  businessName: string; initialDark?: boolean; initialSidebarOpen?: boolean; children: ReactNode;
 }) {
   const [dark, setDark] = useState(initialDark);
-  const [open, setOpen] = useState(false);
-  const { data: bootstrap, isLoading: bootstrapLoading } = useBootstrapQuery();
-  const { data: sessionData, isLoading: sessionsLoading } = useSessionsQuery();
-  const counts: NavigationCounts = {
-    products: bootstrap?.products.length,
-    catalogs: bootstrap?.catalogs.length,
-    sessions: sessionData?.sessions.length,
-  };
-
-  useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 1024px)");
-    const closeNavigation = () => setOpen(false);
-
-    desktop.addEventListener("change", closeNavigation);
-    window.addEventListener("popstate", closeNavigation);
-
-    return () => {
-      desktop.removeEventListener("change", closeNavigation);
-      window.removeEventListener("popstate", closeNavigation);
-    };
-  }, []);
-
-  const sidebar = (
-    <SidebarContent
-      counts={counts}
-      countsLoading={bootstrapLoading || sessionsLoading}
-      onNavigate={() => setOpen(false)}
-    />
-  );
 
   return (
-    <>
-      <header
-        data-workspace-theme={dark ? "dark" : "light"}
-        className="sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-3 border-b border-hairline bg-surface-soft px-4 pt-[env(safe-area-inset-top)]"
-      >
-        <span className="vizora-stripe absolute inset-x-0 top-0 h-1" aria-hidden="true" />
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <button
-              type="button"
-              aria-label="Open workspace navigation"
-              aria-expanded={open}
-              className="grid size-11 shrink-0 place-items-center rounded-lg text-body transition-colors hover:bg-surface-card hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink motion-reduce:transition-none lg:hidden"
-            >
-              <Menu className="size-5" aria-hidden="true" />
-            </button>
-          </DialogTrigger>
-          <DialogContent className="left-0 top-0 h-dvh max-h-none w-[min(86vw,320px)] max-w-[320px] translate-x-0 translate-y-0 rounded-none border-y-0 border-l-0 bg-surface-soft px-0 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-overlay transition-transform duration-150 ease-out data-[state=closed]:-translate-x-full data-[state=open]:translate-x-0 motion-reduce:transition-none lg:hidden">
-            <DialogTitle className="sr-only">Workspace navigation</DialogTitle>
-            <DialogDescription className="sr-only">
-              Navigate your {businessName} workspace.
-            </DialogDescription>
-            {sidebar}
-          </DialogContent>
-        </Dialog>
-
-        <Link
-          href="/products"
-          aria-label="Vizora workspace home"
-          className="flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
-        >
-          <Image src="/brand/vizora-app-icon.svg" alt="" width={36} height={36} className="shrink-0 rounded-control" />
-          <span className="min-w-0 leading-none">
-            <span className="block truncate text-sm font-semibold tracking-[-0.02em] text-ink">Vizora</span>
-            <span className="mt-1 block truncate text-[11px] text-body">{businessName}</span>
-          </span>
-        </Link>
-        <AccountMenu businessName={businessName} dark={dark} toggleTheme={() => {
-          const next = !dark;
-          setDark(next);
-          document.cookie = `vizora-workspace-theme=${next ? "dark" : "light"}; Path=/; Max-Age=31536000; SameSite=Lax`;
-        }} />
-      </header>
-
-      <aside
-        aria-label="Workspace sidebar"
-        className="fixed bottom-0 left-0 top-[calc(4rem+env(safe-area-inset-top))] z-20 hidden w-56 border-r border-hairline bg-surface-soft lg:block"
-      >
-        {sidebar}
-      </aside>
-    </>
+    <SidebarProvider defaultOpen={initialSidebarOpen} data-workspace-theme={dark ? "dark" : "light"}
+      style={{ "--sidebar-width": "14rem", "--sidebar-width-icon": "3.5rem", "--header-height": "4rem" } as CSSProperties}>
+      <AppSidebar />
+      <SidebarInset className="min-w-0 bg-surface-soft">
+        <header className="sticky top-0 z-30 flex h-(--header-height) shrink-0 items-center gap-3 border-b border-hairline bg-surface-soft px-4 sm:px-6">
+          <WorkspaceSidebarTrigger />
+          <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-4" />
+          <div className="min-w-0">
+            <span className="block truncate text-sm font-semibold text-ink">{businessName}</span>
+            <span className="block text-xs text-muted">Showroom</span>
+          </div>
+          <AccountMenu businessName={businessName} dark={dark} toggleTheme={() => {
+            const next = !dark;
+            setDark(next);
+            document.cookie = `vizora-workspace-theme=${next ? "dark" : "light"}; Path=/; Max-Age=31536000; SameSite=Lax`;
+          }} />
+        </header>
+        <div id="workspace-main" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1440px] px-4 py-5 focus:outline-none sm:px-6 sm:py-6 xl:px-8">
+          {children}
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
+}
+
+function WorkspaceSidebarTrigger() {
+  const { isMobile, open, openMobile } = useSidebar();
+  return <SidebarTrigger className="size-11 shrink-0" aria-label="Toggle workspace sidebar"
+    aria-controls="workspace-sidebar" aria-expanded={isMobile ? openMobile : open} />;
 }
 
 function AccountMenu({ businessName, dark, toggleTheme }: { businessName: string; dark: boolean; toggleTheme: () => void }) {
@@ -192,79 +136,54 @@ function AccountMenu({ businessName, dark, toggleTheme }: { businessName: string
   </Popover>;
 }
 
-function SidebarContent({
-  counts,
-  countsLoading,
-  onNavigate,
-}: {
-  counts: NavigationCounts;
-  countsLoading: boolean;
-  onNavigate: () => void;
-}) {
+function AppSidebar() {
   const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
+  const { data: bootstrap } = useBootstrapQuery();
+  const { data: sessionData } = useSessionsQuery();
+  const counts: NavigationCounts = {
+    products: bootstrap?.products.length,
+    catalogs: bootstrap?.catalogs.length,
+    sessions: sessionData?.sessions.length,
+  };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-3 py-5">
-        <p className="uppercase-label mb-2 px-3 text-muted">Workspace</p>
-        <nav aria-label="Workspace navigation" className="space-y-1">
-          {navItems.map((item) => {
-            const active =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const count =
-              "countKey" in item
-                ? counts[item.countKey as keyof NavigationCounts]
-                : undefined;
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onNavigate}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "group workspace-nav-item relative flex min-h-11 items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring motion-reduce:transition-none",
-                  active
-                    ? "bg-accent-soft text-ink"
-                    : "text-body hover:bg-surface-card hover:text-ink",
-                )}
-              >
-                {active ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-y-2.5 left-0 w-0.5 rounded-full bg-accent"
-                  />
-                ) : null}
-                <item.icon
-                  className={cn(
-                    "size-[18px] shrink-0 transition-colors motion-reduce:transition-none",
-                    active ? "text-accent" : "text-muted group-hover:text-body",
-                  )}
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {typeof count === "number" ? (
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "inline-flex min-w-6 place-items-center rounded-badge px-1.5 py-1 text-[11px] font-semibold leading-none",
-                      active
-                        ? "bg-surface-soft text-body"
-                        : "bg-surface-elevated text-muted",
-                    )}
-                  >
-                    {count}
-                  </span>
-                ) : countsLoading && "countKey" in item ? (
-                  <Skeleton className="h-4 w-6" />
-                ) : null}
+    <Sidebar variant="inset" collapsible="icon" aria-label="Workspace sidebar">
+      <SidebarHeader className="border-b border-sidebar-border">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild size="lg" tooltip="Vizora">
+              <Link href="/products" aria-label="Vizora workspace home" onClick={() => setOpenMobile(false)}>
+                <Image src="/brand/vizora-app-icon.svg" alt="" width={32} height={32} className="shrink-0 rounded-control" />
+                <span className="text-base font-semibold group-data-[collapsible=icon]:sr-only">Vizora</span>
               </Link>
-            );
-          })}
-        </nav>
-      </div>
-
-
-    </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent id="workspace-sidebar">
+        <SidebarGroup>
+          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+          <SidebarMenu>
+            {navItems.map(item => {
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const count = "countKey" in item ? counts[item.countKey as keyof NavigationCounts] : undefined;
+              return (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
+                    <Link href={item.href} aria-label={item.label} aria-current={active ? "page" : undefined}
+                      onClick={() => setOpenMobile(false)}>
+                      <item.icon aria-hidden="true" />
+                      <span className="group-data-[collapsible=icon]:sr-only">{item.label}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                  {count === undefined ? null : <SidebarMenuBadge aria-hidden="true">{count}</SidebarMenuBadge>}
+                </SidebarMenuItem>
+              );
+            })}
+          </SidebarMenu>
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>
   );
 }

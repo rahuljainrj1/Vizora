@@ -269,6 +269,48 @@ test("7. Search by SKU and name, filter by category and browse archived products
   await expect(page.getByRole("heading", { name: "Design Studio", exact: true })).toBeVisible();
   await page.getByRole("link", { name: /^Open / }).first().click();
   await expect(page.getByRole("heading", { name: "Kitchen editor" })).toBeVisible();
-  await page.getByRole("button", { name: "Rotate right" }).click();
+  await page.getByLabel("Camera view").selectOption("cabinet");
   await expect(page.getByRole("region", { name: "Kitchen preview" })).toBeVisible();
+});
+
+test("8. Apply a signed showroom texture and restore it after the product is archived", async ({ page }) => {
+  await login(page, owner);
+  const [product] = await active(page, "?surface=cabinet&search=RAIL-01");
+  expect(product).toBeDefined();
+  const storagePath = vendorId + "/studio/approved-finish.jpg";
+  const texture = await readFile("public/materials/walnut_veneer/albedo.jpg");
+  value(await admin.storage.from("product-images").upload(storagePath, texture, { contentType: "image/jpeg" }));
+  const asset = value(await admin.from("product_images").insert({
+    vendor_id: vendorId, product_id: product.id, storage_path: storagePath, public_url: "",
+    asset_type: "seamless_texture", asset_metadata: {
+      textureStatus: "ready", surfaces: ["cabinet"], studioMaterial: { metres: [1.8, 1.8], roughness: 0.56 },
+    },
+  }).select("id").single());
+  const [approved] = await active(page, "?surface=cabinet&productId=" + product.id);
+  const signedTexture = approved.assets.find(({ id }: { id: string }) => id === asset.id);
+  expect(signedTexture.url).toBeTruthy();
+  expect(await (await page.request.get(signedTexture.url)).body()).toEqual(texture);
+
+  await page.getByRole("link", { name: "Design Studio", exact: true }).click();
+  await page.getByRole("link", { name: /^Open / }).first().click();
+  const canvas = page.getByRole("img", { name: "Interactive 3D kitchen" });
+  await expect(canvas).toHaveAttribute("data-render-state", "ready");
+  const before = await canvas.screenshot();
+  const apply = page.getByRole("button", { name: "Apply Corrected sample railing", exact: true });
+  await apply.click();
+  const summary = page.getByRole("region", { name: "Design selection summary" });
+  await expect(summary).toContainText("Corrected sample railing · SKU RAIL-01");
+  await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
+  await page.getByRole("button", { name: "Save design" }).click();
+  await expect(page.getByText("Saved in this browser.")).toBeVisible();
+  const saved = await canvas.screenshot();
+
+  expect((await page.request.post("/api/catalogue", { data: { action: "archive", id: product.id } })).ok()).toBe(true);
+  expect(await active(page, "?surface=cabinet&productId=" + product.id)).toEqual([]);
+  value(await admin.storage.from("product-images").remove([storagePath]));
+  await page.reload();
+  await expect(page.getByText("No matching catalogue products for this surface.")).toBeVisible();
+  await expect(apply).toHaveCount(0);
+  await expect(summary).toContainText("Corrected sample railing · SKU RAIL-01");
+  await expect.poll(async () => (await canvas.screenshot()).equals(saved)).toBe(true);
 });

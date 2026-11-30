@@ -11,8 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useDesigns, saveDesign } from "./design-storage";
-import { cabinetFinishes, designSetupSchema, editorHref, layouts } from "./designs";
-import { KitchenScene } from "./kitchen-scene";
+import { cabinetFinishes } from "@/lib/product-assets/materials";
+import { designSchema, designSetupSchema, editorHref, layouts } from "./designs";
+import { KitchenThumbnail } from "./kitchen-thumbnail";
 
 export function CreateDesign({ workspaceId }: { workspaceId: string }) {
   const router = useRouter();
@@ -30,7 +31,7 @@ export function CreateDesign({ workspaceId }: { workspaceId: string }) {
 
     try {
       const id = crypto.randomUUID();
-      saveDesign(workspaceId, { ...setup.data, id, cabinet: "oak", worktop: "quartz", floor: "limestone" });
+      saveDesign(workspaceId, designSchema.parse({ ...setup.data, id, cabinet: "oak", worktop: "quartz", floor: "limestone" }));
       router.push(editorHref(id));
       setOpen(false);
     } catch {
@@ -81,10 +82,10 @@ export function DesignLibrary({ workspaceId }: { workspaceId: string }) {
         {designs.map((design) => (
           <li key={design.id}>
             <Card className="h-full overflow-hidden">
-              <KitchenScene design={design} thumbnail />
+              <KitchenThumbnail design={design} />
               <CardHeader>
                 <CardTitle className="break-words">{design.name}</CardTitle>
-                <CardDescription>{layouts[design.layout]} · {cabinetFinishes[design.cabinet].label}</CardDescription>
+                <CardDescription>{layouts[design.layout]} · {design.catalogue?.cabinet ? "Catalogue cabinetry" : cabinetFinishes[design.cabinet].label}</CardDescription>
               </CardHeader>
               <CardContent>
                 <Button asChild variant="outline" size="sm">

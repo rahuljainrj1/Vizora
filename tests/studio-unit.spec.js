@@ -1,0 +1,124 @@
+import { expect, test } from "@playwright/test";
+import { BoxGeometry, Texture, TextureLoader } from "three";
+import { catalogueOptions } from "../lib/product-assets/catalogue-materials";
+import { cabinetFinishes, materialAssetSchema, supportsSurface, worktopFinishes } from "../lib/product-assets/materials";
+import { buildKitchen, metricBox } from "../lib/kitchen-rendering/geometry";
+import { acquireMaterial, createAssignments } from "../lib/kitchen-rendering/surface-materials";
+import { designSchema, sampleDesigns, selectFinish } from "../components/design-studio/designs";
+import { approvedProduct, materialId, photographOnly, productId, variantId } from "./studio-fixtures";
+
+test("material validation, metric scale and compatible surfaces", () => {
+  expect(supportsSurface(cabinetFinishes.walnut, "worktop")).toBe(true);
+  expect(supportsSurface(cabinetFinishes.oak, "backsplash")).toBe(false);
+  for (const change of [{ metres: [0, 1] }, { metres: [Infinity, 1] }, { rotation: Infinity }, { roughness: 1.1 }]) {
+    expect(materialAssetSchema.safeParse({ ...cabinetFinishes.oak, ...change }).success).toBe(false);
+  }
+  const box = metricBox(2, 1, 3, 0, [0, 0, 0]);
+  const indices = new BoxGeometry().groups[2];
+  const uv = box.attributes.uv;
+  const vertices = [...new Set(Array.from({ length: indices.count }, (_, i) => box.index.getX(i + indices.start)))];
+  expect(vertices.map((i) => uv.getX(i)).sort()).toEqual([-1, -1, 1, 1]);
+  expect(vertices.map((i) => uv.getY(i)).sort()).toEqual([-1.5, -1.5, 1.5, 1.5]);
+  box.dispose();
+});
+
+test("catalogue approval and variant identity survive persistence and independent assignment", () => {
+  expect(catalogueOptions(photographOnly, "cabinet")).toEqual([]);
+  expect(catalogueOptions({ ...approvedProduct, status: "archived" }, "cabinet")).toEqual([]);
+  expect(catalogueOptions({ ...approvedProduct, assets: [{
+    ...approvedProduct.assets[0],
+    asset_metadata: { ...approvedProduct.assets[0].asset_metadata, textureStatus: "draft" },
+  }] }, "cabinet")).toEqual([]);
+  expect(catalogueOptions(approvedProduct, "worktop")).toEqual([]);
+  const [option] = catalogueOptions(approvedProduct, "cabinet");
+  expect(option.reference).toEqual({ materialId, productId, variantId });
+  expect(materialAssetSchema.safeParse({ ...option.material, tint: "#c0ffee" }).success).toBe(false);
+
+  const legacy = designSchema.parse({ id: "old", name: "Old", layout: "straight", cabinet: "charcoal", worktop: "walnut", floor: "concrete" });
+  expect(legacy).toMatchObject({ cabinet: "charcoal", worktop: "walnut", floor: "concrete", backsplash: "subway", camera: "main", lighting: "daylight" });
+  const saved = { ...sampleDesigns[0], catalogue: { cabinet: option.reference } };
+  const updated = selectFinish(saved, "worktop", "marble");
+  expect(selectFinish(updated, "worktop", "subway")).toBe(updated);
+  expect(designSchema.parse(JSON.parse(JSON.stringify(updated)))).toEqual(updated);
+  expect(updated.catalogue.cabinet).toEqual(option.reference);
+  expect(selectFinish(updated, "cabinet", "oak").catalogue?.cabinet).toBeUndefined();
+});
+
+test("modular geometry, async material isolation, shared maps and cleanup", async () => {
+  const kitchen = buildKitchen("island");
+  const original = TextureLoader.prototype.loadAsync;
+  const disposed = new Set();
+  let loadCount = 0;
+
+  TextureLoader.prototype.loadAsync = async () => {
+    loadCount++;
+    const texture = new Texture();
+    texture.addEventListener("dispose", () => { disposed.add(texture); });
+    return texture;
+  };
+
+  let finish = () => {};
+  const assignments = createAssignments(kitchen.surfaces, kitchen.fallback, 4, () => {}, (state) => {
+    if (state === "ready") finish();
+  });
+  try {
+    expect(kitchen.root.getObjectByName("Island countertop")).toBeTruthy();
+    expect(kitchen.root.getObjectByName("Sink bowl bottom")).toBeTruthy();
+    const door = kitchen.root.getObjectByName("Upper cabinet door");
+    const geometry = door.geometry;
+    const ready = new Promise((resolve) => { finish = resolve; });
+    assignments.assign({ cabinet: cabinetFinishes.oak, worktop: worktopFinishes.marble });
+    await ready;
+    const counter = kitchen.surfaces.worktop[0].material;
+    const oak = door.material;
+    expect(oak.map?.repeat.x).toBeCloseTo(1 / 1.8);
+    expect(oak.map?.colorSpace).toBe("srgb");
+    expect(oak.normalMap?.colorSpace).toBe("");
+    const lease = acquireMaterial(cabinetFinishes.oak, 4);
+    expect(await lease.ready).toBe(oak);
+    expect(loadCount).toBe(7);
+
+    const switched = new Promise((resolve) => { finish = resolve; });
+    assignments.assign({ cabinet: { ...cabinetFinishes.walnut, rotation: Math.PI / 2 } });
+    await switched;
+    expect(door.geometry).toBe(geometry);
+    expect(door.material.map.rotation).toBeCloseTo(Math.PI / 2);
+    expect(kitchen.surfaces.worktop[0].material).toBe(counter);
+    expect(disposed.size).toBe(0);
+    lease.release();
+    expect(disposed.size).toBe(4);
+
+    assignments.assign({ cabinet: null });
+    expect(door.material).toBe(kitchen.fallback);
+    expect(disposed.size).toBe(8);
+  } finally {
+    assignments.dispose();
+    kitchen.dispose();
+    TextureLoader.prototype.loadAsync = original;
+  }
+  expect(disposed.size).toBe(11);
+});
+
+test("superseded loads dispose their late textures", async () => {
+  const original = TextureLoader.prototype.loadAsync;
+  const textures = [];
+  const pending = [];
+  let disposals = 0;
+  TextureLoader.prototype.loadAsync = () => new Promise((resolve) => { pending.push(resolve); });
+  const lease = acquireMaterial(cabinetFinishes.oak, 2);
+  try {
+    lease.release();
+    for (const resolve of pending) {
+      const texture = new Texture();
+      texture.addEventListener("dispose", () => { disposals++; });
+      textures.push(texture);
+      resolve(texture);
+    }
+    const discarded = await lease.ready;
+    expect(discarded.map).toBeNull();
+    expect(disposals).toBe(textures.length);
+    expect(disposals).toBe(4);
+  } finally {
+    TextureLoader.prototype.loadAsync = original;
+  }
+});

@@ -5,6 +5,11 @@ import { catalogueProducts } from "@/lib/catalogue/service";
 
 const query = z.object({
   surface: z.enum(["cabinet", "countertop", "backsplash", "floor", "wall"]).optional(),
+  category: z.uuid().optional(),
+  brand: z.string().trim().max(500).optional(),
+  material: z.string().trim().max(500).optional(),
+  search: z.string().trim().max(120).optional(),
+  productId: z.uuid().optional(),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 });
 

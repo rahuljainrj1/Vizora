@@ -1,103 +1,38 @@
-.viewport {
-  position: relative;
-  container-type: size;
-  height: 100%;
-  min-height: 19rem;
+.viewport,
+.canvas {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 45%, var(--surface-soft), var(--surface-elevated));
 }
 
-.thumbnail {
-  height: 12rem;
-  min-height: 0;
+.viewport {
+  background: #e3ddd2;
 }
 
-.scene {
-  --unit: min(0.155cqw, 0.185cqh, 1.75px);
+.canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.canvas canvas:active {
+  cursor: grabbing;
+}
+
+.status {
   position: absolute;
-  left: 50%;
-  top: 63%;
-  transform-style: preserve-3d;
-  transform: rotateX(-27deg) rotateY(var(--angle));
-  transition: transform 180ms ease-out;
-}
-
-.box {
-  --w: calc(var(--width) * var(--unit));
-  --h: calc(var(--height) * var(--unit));
-  --d: calc(var(--depth) * var(--unit));
-  position: absolute;
-  transform-style: preserve-3d;
-  transform: translate3d(
-    calc(var(--x) * var(--unit)),
-    calc(var(--y) * var(--unit)),
-    calc(var(--z) * var(--unit))
-  );
-}
-
-.box > div {
-  position: absolute;
-  backface-visibility: hidden;
-  background: var(--finish);
-}
-
-.front,
-.back {
-  width: var(--w);
-  height: var(--h);
-}
-
-.front {
-  transform: translate(-50%, -50%) translateZ(calc(var(--d) / 2));
-}
-
-.back {
-  filter: brightness(0.76);
-  transform: translate(-50%, -50%) rotateY(180deg) translateZ(calc(var(--d) / 2));
-}
-
-.left,
-.right {
-  width: var(--d);
-  height: var(--h);
-}
-
-.left {
-  filter: brightness(0.86);
-  transform: translate(-50%, -50%) rotateY(-90deg) translateZ(calc(var(--w) / 2));
-}
-
-.right {
-  filter: brightness(0.9);
-  transform: translate(-50%, -50%) rotateY(90deg) translateZ(calc(var(--w) / 2));
-}
-
-.top,
-.bottom {
-  width: var(--w);
-  height: var(--d);
-}
-
-.top {
-  filter: brightness(1.07);
-  transform: translate(-50%, -50%) rotateX(90deg) translateZ(calc(var(--h) / 2));
-}
-
-.bottom {
-  filter: brightness(0.72);
-  transform: translate(-50%, -50%) rotateX(-90deg) translateZ(calc(var(--h) / 2));
-}
-
-.handle {
-  position: absolute;
-  inset: 14% 36% auto;
-  height: max(1px, calc(2 * var(--unit)));
-  border-radius: 999px;
-  background: #332f29;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .scene {
-    transition: none;
-  }
+  inset-inline-start: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  border: 1px solid var(--hairline);
+  border-radius: 0.5rem;
+  background: var(--surface-soft);
+  padding: 0.65rem 0.9rem;
+  color: var(--ink);
+  font-size: 0.875rem;
+  text-align: center;
 }
