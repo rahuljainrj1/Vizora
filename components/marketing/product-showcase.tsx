@@ -1,170 +1,256 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import * as Tabs from "@radix-ui/react-tabs";
 import Image from "next/image";
-import { ArrowRight, Check, Clock3, MessageSquare } from "lucide-react";
+import { Check, Copy, RotateCcw } from "lucide-react";
 import { sampleSelection } from "@/components/marketing/sample-selection";
-import { SelectionComparisonDemo } from "@/components/marketing/selection-comparison-demo";
 import { Button } from "@/components/ui/button";
 import type { SharedProduct } from "@/lib/types";
 
-const tabClass = "inline-flex min-h-11 items-center justify-center rounded-md px-2 text-[13px]! font-semibold! whitespace-nowrap text-body transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-hover)] data-[state=active]:bg-surface-soft data-[state=active]:text-[var(--accent-hover)] data-[state=active]:shadow-sm sm:px-4 sm:text-sm!";
-const panelClass = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-hover)] data-[state=inactive]:hidden";
 const { products, session, vendor, notesByProduct } = sampleSelection;
+const initialIds = sampleSelection.shortlistedProductIds;
 const pendingReviewId = "olive";
+
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-hover)]";
+
+function primaryImage(product: SharedProduct) {
+  return product.images.find((item) => item.is_primary) ?? product.images[0];
+}
+
+function buildQuoteSummary(list: SharedProduct[]) {
+  const header = `${session.title} - ${session.customer_name}`;
+  const lines = list.map((product) => {
+    const noteLines = (notesByProduct[product.id] ?? []).map((note) => `  Note: ${note}`);
+    return [`${product.sku} | ${product.name} | ${product.finish_color}`, ...noteLines].join("\n");
+  });
+  return [header, "", ...lines].join("\n");
+}
 
 export function ProductShowcase() {
   const id = useId();
-  const [shortlistedIds, setShortlistedIds] = useState(() => sampleSelection.shortlistedProductIds);
-  const [view, setView] = useState("sales");
-  const customerTab = useRef<HTMLButtonElement>(null);
-  const salesTab = useRef<HTMLButtonElement>(null);
-  const readyToPrice = products.filter((product) => shortlistedIds.includes(product.id));
-  const awaitingReview = products.find((product) => product.id === pendingReviewId && !shortlistedIds.includes(product.id));
+  const [shortlistedIds, setShortlistedIds] = useState<string[]>(() => [...initialIds]);
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function viewSales() {
-    setView("sales");
-    salesTab.current?.focus();
+  const readyToPrice = products.filter((product) => shortlistedIds.includes(product.id));
+  const awaitingReview = products.find(
+    (product) => product.id === pendingReviewId && !shortlistedIds.includes(product.id),
+  );
+
+  function toggle(productId: string) {
+    setCopied(false);
+    setShortlistedIds((current) =>
+      current.includes(productId) ? current.filter((item) => item !== productId) : [...current, productId],
+    );
+    setFlashId(productId);
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlashId(null), 1200);
   }
 
-  function viewCustomer() {
-    setView("customer");
-    customerTab.current?.focus();
+  function reset() {
+    setCopied(false);
+    setFlashId(null);
+    setShortlistedIds([...initialIds]);
+  }
+
+  async function copySummary() {
+    try {
+      await navigator.clipboard.writeText(buildQuoteSummary(readyToPrice));
+      setCopied(true);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
   }
 
   return (
-    <Tabs.Root
-      value={view}
-      onValueChange={setView}
-      className="@container min-w-0 overflow-hidden rounded-xl border border-hairline-strong bg-surface-soft text-ink shadow-lg shadow-[color-mix(in_srgb,var(--ink)_16%,transparent)]"
-    >
-      <div className="grid min-w-0 items-center gap-2 border-b border-hairline px-3 py-3 sm:gap-3 sm:px-6 @min-[38rem]:grid-cols-[1fr_auto]">
+    <div className="@container min-w-0 overflow-hidden rounded-panel border border-hairline-strong bg-surface-soft text-ink shadow-panel">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-4 sm:px-6 sm:pt-5">
         <p className="text-sm font-semibold text-ink">{vendor.business_name}</p>
-        <Tabs.List
-          aria-label="Product demo views"
-          className="grid min-w-0 grid-cols-2 gap-1 rounded-lg bg-surface-elevated p-1"
-        >
-          <Tabs.Trigger value="sales" ref={salesTab} className={tabClass}>
-            Sales workspace
-          </Tabs.Trigger>
-          <Tabs.Trigger value="customer" ref={customerTab} className={tabClass}>
-            Customer view
-          </Tabs.Trigger>
-        </Tabs.List>
+        <p className="text-xs font-medium text-body">Sample appointment</p>
       </div>
+      <p className="px-4 pb-4 pt-1 text-sm text-body sm:px-6">
+        Choose a finish on the tablet. The quote list fills in as you go.
+      </p>
 
-      <Tabs.Content value="customer" forceMount className={panelClass}>
-        <SelectionComparisonDemo
-          shortlistedIds={shortlistedIds}
-          onShortlistChange={setShortlistedIds}
-          onViewSales={viewSales}
-        />
-      </Tabs.Content>
+      <div className="grid gap-5 bg-surface-card p-4 sm:gap-6 sm:p-6 @min-[46rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] @min-[46rem]:items-start">
+        {/* Customer tablet */}
+        <section aria-labelledby={`${id}-customer`} className="min-w-0">
+          <h3 id={`${id}-customer`} className="mb-2 text-sm font-semibold text-ink">
+            {session.customer_name} on the tablet
+          </h3>
+          <div className="rounded-[1.75rem] border-[6px] border-[color-mix(in_srgb,var(--ink)_88%,transparent)] bg-surface-soft p-3 shadow-sm sm:p-4">
+            <p className="mb-3 text-base font-semibold leading-tight text-ink">{session.title}</p>
+            <ul className="grid grid-cols-2 gap-2.5" role="list">
+              {products.map((product) => (
+                <li key={product.id} className="min-w-0">
+                  <Swatch
+                    product={product}
+                    chosen={shortlistedIds.includes(product.id)}
+                    onToggle={() => toggle(product.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
 
-      <Tabs.Content value="sales" className={panelClass}>
-        <div className="grid gap-4 bg-surface-card p-3 pt-4 sm:gap-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-            <div>
-              <h3 className="text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">{session.title}</h3>
-              <p className="mt-1 text-sm text-body">{session.customer_name}</p>
+        {/* Salesperson quote list */}
+        <section
+          aria-labelledby={`${id}-quote`}
+          aria-live="polite"
+          className="min-w-0 overflow-hidden rounded-panel border border-hairline-strong bg-surface-soft shadow-panel"
+        >
+          <div className="vizora-stripe h-1" aria-hidden="true" />
+          <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
+            <div className="min-w-0">
+              <h3 id={`${id}-quote`} className="editorial-title text-xl leading-tight text-ink">
+                Ready to price
+              </h3>
+              <p className="mt-0.5 text-xs text-body">Your view, updated live</p>
             </div>
-            <p className="text-xs font-medium text-body">Sample appointment</p>
+            <span className="shrink-0 rounded-badge bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--accent-hover)]">
+              {readyToPrice.length}
+              <span className="sr-only"> finishes ready to price</span>
+            </span>
           </div>
 
-          <div className="grid gap-3 @min-[42rem]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] sm:gap-4">
-            <section aria-labelledby={`${id}-quote`} className="min-w-0 overflow-hidden rounded-xl border border-[color-mix(in_srgb,var(--accent)_45%,var(--hairline))] bg-surface-soft shadow-sm">
-              <div className="flex items-center gap-2.5 border-b border-hairline bg-[var(--accent-soft)] px-3 py-2.5 sm:px-4">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--accent)] text-on-primary">
-                  <Check size={18} aria-hidden="true" />
-                </span>
-                <h4 id={`${id}-quote`} className="text-base font-semibold text-ink">Ready to price</h4>
-                <span className="ml-auto rounded-md bg-surface-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--accent-hover)]">{readyToPrice.length}<span className="sr-only"> selected</span></span>
-              </div>
-              {readyToPrice.length > 0 ? (
-                <ul className="divide-y divide-hairline px-3 sm:px-4" role="list">
-                  {readyToPrice.map((product) => (
-                    <li key={product.id} className="py-3.5">
-                      <FinishDetail product={product} />
-                      <AppointmentNote productId={product.id} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="p-4 text-sm text-body">Select a finish in Customer view to add it to the quote list.</p>
-              )}
-            </section>
+          {readyToPrice.length > 0 ? (
+            <ul className="divide-y divide-hairline border-y border-hairline" role="list">
+              {readyToPrice.map((product) => (
+                <SheetRow key={product.id} product={product} highlight={flashId === product.id} />
+              ))}
+            </ul>
+          ) : (
+            <p className="border-y border-hairline px-4 py-6 text-sm text-body">
+              Nothing chosen yet. Tap a finish on the tablet to add it here.
+            </p>
+          )}
 
-            <section aria-labelledby={`${id}-review`} className="min-w-0 overflow-hidden rounded-xl border border-hairline-strong bg-surface-soft">
-              <div className="flex items-center gap-2.5 border-b border-hairline bg-surface-elevated px-3 py-2.5 sm:px-4">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-hairline-strong bg-surface-soft text-body">
-                  <Clock3 size={17} aria-hidden="true" />
-                </span>
-                <h4 id={`${id}-review`} className="text-base font-semibold text-ink">Awaiting customer input</h4>
-              </div>
-              {awaitingReview ? (
-                <div className="px-3 py-3.5 sm:px-4">
-                  <FinishDetail product={awaitingReview} />
-                  <AppointmentNote productId={awaitingReview.id} />
-                </div>
-              ) : (
-                <p className="p-4 text-sm text-body">The pantry finish is now on the quote list.</p>
-              )}
-            </section>
+          <div className="m-4 overflow-hidden rounded-control border border-dashed border-hairline-strong">
+            <h4 className="bg-surface-elevated px-3 py-2 text-sm font-semibold text-ink">Still needs an answer</h4>
+            {awaitingReview ? (
+              <ul role="list">
+                <SheetRow product={awaitingReview} highlight={flashId === awaitingReview.id} />
+              </ul>
+            ) : (
+              <p className="px-3 py-3 text-sm text-body">Every finish you discussed has an answer.</p>
+            )}
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center gap-2 border-t border-hairline bg-surface-card px-4 py-3">
             <Button
               type="button"
               variant="outline"
-              className="w-full justify-between rounded-lg border-[var(--accent)] bg-[var(--accent)] px-3 text-on-primary hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)] focus-visible:ring-[var(--accent-hover)] focus-visible:ring-offset-2 sm:w-auto"
-              onClick={viewCustomer}
+              disabled={readyToPrice.length === 0}
+              onClick={copySummary}
+              className={`min-h-11 w-full justify-center gap-2 rounded-control border-[var(--accent)] bg-[var(--accent)] px-4 text-on-primary hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)] disabled:opacity-50 sm:w-auto ${focusRing}`}
             >
-              Update customer choices
-              <ArrowRight size={16} aria-hidden="true" />
+              <Copy size={16} aria-hidden="true" />
+              {copied ? "Quote summary copied" : "Copy quote summary"}
             </Button>
+            <button
+              type="button"
+              onClick={reset}
+              className={`inline-flex min-h-11 items-center gap-1.5 rounded-control px-2 text-sm font-medium text-body hover:text-ink ${focusRing}`}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              Reset demo
+            </button>
           </div>
-        </div>
-      </Tabs.Content>
-    </Tabs.Root>
-  );
-}
-
-function FinishDetail({ product }: { product: SharedProduct }) {
-  const image = product.images.find((item) => item.is_primary) ?? product.images[0];
-  return (
-    <div className="flex items-center gap-3">
-      {image && (
-        <Image
-          src={image.public_url}
-          alt=""
-          width={64}
-          height={64}
-          unoptimized
-          className="size-12 shrink-0 rounded-lg border border-hairline object-cover sm:size-16"
-        />
-      )}
-      <div className="min-w-0">
-        <h5 className="text-base font-semibold leading-tight text-ink sm:text-lg">{product.name}</h5>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-body">
-          <code className="rounded-md bg-surface-elevated px-1.5 py-0.5 font-mono font-semibold text-ink">{product.sku}</code>
-          <span>{product.finish_color}</span>
-        </div>
+        </section>
       </div>
     </div>
   );
 }
 
-function AppointmentNote({ productId }: { productId: string }) {
-  const notes = notesByProduct[productId];
-  if (!notes?.length) return null;
-
+function Swatch({
+  product,
+  chosen,
+  onToggle,
+}: {
+  product: SharedProduct;
+  chosen: boolean;
+  onToggle: () => void;
+}) {
+  const image = primaryImage(product);
   return (
-    <blockquote className="mt-3 flex items-start gap-2 rounded-lg bg-surface-card px-3 py-2.5 text-sm leading-5 text-body">
-      <MessageSquare size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-      <div>
-        {notes.map((note, index) => <p key={index}>“{note}”</p>)}
+    <button
+      type="button"
+      aria-pressed={chosen}
+      onClick={onToggle}
+      className={`flex w-full flex-col overflow-hidden rounded-panel border bg-surface-soft text-left transition-[border-color,box-shadow] motion-reduce:transition-none ${focusRing} ${
+        chosen ? "border-[var(--accent)] shadow-sm" : "border-hairline-strong hover:border-[var(--accent)]"
+      }`}
+    >
+      <span className="photo-ratio placeholder-fill relative block w-full">
+        {image && (
+          <Image
+            src={image.public_url}
+            alt=""
+            fill
+            unoptimized
+            sizes="(min-width: 640px) 200px, 45vw"
+            className="object-cover"
+          />
+        )}
+        {chosen && (
+          <span className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-[var(--accent)] text-on-primary shadow">
+            <Check size={16} aria-hidden="true" />
+          </span>
+        )}
+      </span>
+      <span className="grid gap-0.5 p-2.5">
+        <span className="text-sm font-semibold leading-tight text-ink">{product.name}</span>
+        <span className="text-xs text-body">{product.finish_color}</span>
+        <span className={`mt-1 text-xs font-semibold ${chosen ? "text-[var(--accent-hover)]" : "text-body"}`}>
+          {chosen ? "Chosen" : "Tap to choose"}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function SheetRow({ product, highlight }: { product: SharedProduct; highlight: boolean }) {
+  const image = primaryImage(product);
+  const notes = notesByProduct[product.id];
+  return (
+    <li
+      className={`px-4 py-3 transition-colors duration-700 motion-reduce:transition-none ${
+        highlight ? "bg-[var(--accent-soft)]" : "bg-transparent"
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        {image && (
+          <Image
+            src={image.public_url}
+            alt=""
+            width={40}
+            height={40}
+            unoptimized
+            className="size-10 shrink-0 rounded-badge border border-hairline object-cover"
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-ink">{product.name}</p>
+          <p className="text-xs text-body">{product.finish_color}</p>
+        </div>
+        <code className="shrink-0 rounded-badge bg-surface-elevated px-1.5 py-0.5 font-mono text-xs font-semibold text-ink">
+          {product.sku}
+        </code>
       </div>
-    </blockquote>
+      {notes?.length ? (
+        <div className="ml-[3.25rem] mt-2 border-l-2 border-[var(--accent)] pl-3 text-sm leading-5 text-body">
+          <span className="sr-only">Appointment note: </span>
+          {notes.map((note, index) => (
+            <p key={index}>&ldquo;{note}&rdquo;</p>
+          ))}
+        </div>
+      ) : null}
+    </li>
   );
 }

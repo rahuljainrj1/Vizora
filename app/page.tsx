@@ -7,13 +7,35 @@ import { Button } from "@/components/ui/button";
 import { getMarketingOrigin } from "@/lib/marketing-url";
 import { marketingSans } from "./marketing-font";
 import styles from "./marketing.module.css";
+import { ProductPreview } from "@/components/marketing/product-preview";
+import HowItWorks from "@/components/marketing/how-it-works";
+import CostOfLostDetails from "@/components/marketing/cost-of-lost-details";
 
 const title = "Showroom Sales and Product Selection Software";
-const description = "Compare finishes with customers during the showroom visit and take their choices into your quoting tool. Share the selection when a decision needs to wait.";
+const description = "Compare finishes with customers during the showroom visit and keep their choices in one record your team can quote from. Share the selection when a decision needs to wait.";
 const origin = getMarketingOrigin();
 const signup = "/login?mode=signup";
 const container = "mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12";
 const footerLink = "inline-flex min-h-11 items-center rounded-sm text-sm text-on-primary/75 transition-colors hover:text-on-primary hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-on-primary";
+
+
+// Single source of truth for the price. Used in the pricing heading, card and FAQ.
+const price = "$59";
+// TODO: change to match reality. "Planned subscription" reads as "not ready" to buyers.
+const planStatus = "Planned subscription";
+
+// TODO: fill these in once the pages exist. Empty values are hidden from the footer,
+// so nothing links to a 404.
+const privacyHref = "";
+const termsHref = "";
+const contactHref = ""; // e.g. "mailto:you@yourdomain.com"
+const legalCandidates: [string, string][] = [
+  ["Privacy", privacyHref],
+  ["Terms", termsHref],
+  ["Contact", contactHref],
+];
+const legalLinks = legalCandidates.filter(([, href]) => href !== "");
+const year = new Date().getFullYear();
 
 export const metadata: Metadata = {
   title: { absolute: `${title} | Vizora` },
@@ -29,40 +51,48 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: `${title} | Vizora`, description },
 };
 
+const navLink =
+  "inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-body " +
+  "transition-colors duration-150 hover:bg-black/5 hover:text-ink " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] " +
+  "focus-visible:ring-offset-2 motion-reduce:transition-none sm:min-h-10";
+
+const ctaLink =
+  "inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-[var(--accent)] px-4 " +
+  "text-sm font-semibold text-white shadow-sm transition-all duration-150 " +
+  "hover:bg-[var(--accent-hover)] hover:shadow-md active:scale-[0.98] " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] " +
+  "focus-visible:ring-offset-2 motion-reduce:transition-none sm:min-h-10";
+
 const workflow = [
   {
-    name: "Compare the options",
-    body: "Bring the finishes and products you’re discussing into one selection. Compare them side by side without jumping between catalogues and product sheets.",
+    name: "Put the options in front of them together",
+    today: "Flipping between catalogues, product sheets and your phone while the customer waits.",
+    body: "Pull the finishes and products you're discussing into one selection and compare them side by side. The conversation stays on the customer's choice, not on finding the next PDF.",
     image: "compare",
+    alt: "Finishes and products compared side by side in one selection",
   },
   {
-    name: "Confirm what gets quoted",
-    body: "Ask which products and finishes the customer wants priced. Keep the agreed options, SKUs, and notes together for your quoting process.",
+    name: "Pin down exactly what gets quoted",
+    today: "'The grey one, I think' scribbled on a notepad, then guessed at when you quote.",
+    body: "Mark the products and finishes the customer wants priced. The agreed options, SKUs and notes stay together, so your quote is built from what was chosen, not from memory.",
     image: "select",
+    alt: "Confirmed products, SKUs and notes ready for quoting",
   },
   {
-    name: "Keep the conversation going",
-    body: "If a decision needs to wait, share the selection. Your customer can review the options later, and your team has a record of what was discussed.",
+    name: "When they say 'let me think', the sale doesn't go quiet",
+    today: "Photos sent over WhatsApp, buried within a day, with no record of what was discussed.",
+    body: "Send the selection as one link. They review it at home with whoever else decides, and you and your team can see exactly what was discussed when they come back.",
     image: "share",
+    alt: "Shared selection link the customer can review later",
   },
-];
-
-const audiences = [
-  ["Kitchens", "Compare cabinet fronts, worktops, handles, and finishes in the same selection."],
-  ["Bathrooms", "Bring vanities, fixtures, tiles, and finishes together during the appointment."],
-  ["Custom cabinetry", "Narrow down profiles, wood species, materials, and finishes before you price the work."],
-  ["Tiles and flooring", "Compare patterns, colours, and materials across the options your customer is considering."],
 ];
 
 const planIncludes = [
-  ["Product library", "Organise products, photos, SKUs, materials, and finishes."],
-  ["Side-by-side comparison", "Compare up to three products or finishes at a time."],
-  ["Customer selections", "Keep the products discussed, agreed options, and product notes together."],
-  ["Shareable selections", "Send one link so the customer can revisit the options still open."],
-  ["Sales workspace", "Review the shortlist and open the selection to see its notes."],
-  ["Selection activity", "See recorded opens and revisits for shared selections."],
-  ["Account-free customer access", "Customers can open the link and contribute without signing up."],
-  ["Use your existing quoting tool", "Take the products and finishes from Vizora into your quoting process."],
+  ["Send one link, no signup", "Share the shortlist on WhatsApp. Customers open it on their phone with no app or account."],
+  ["Know when to follow up", "See when a customer reopens their shortlist, so you call while they're still deciding."],
+  ["Compare three at a time", "Put products or finishes side by side so the customer decides in the showroom, not a week later."],
+  ["Notes stay with the choice", "What you discussed, what they agreed, what's still open. One place instead of scattered chats."],
 ];
 
 const valueComparisons = [
@@ -73,22 +103,18 @@ const valueComparisons = [
   ["Asking which options the customer wanted", "A record of the customer’s selected options"],
 ];
 
-const setupSteps = [
-  ["Set up your showroom", "Create your account and add your showroom name."],
-  ["Add the products you’ll be showing", "Start with the finishes, materials, and products for your next visit."],
-  ["Build your first selection", "Confirm what the customer wants quoted. Share a link they can open without an account if they need more time."],
-];
-
+// Ordered by objection weight: the questions that block signup come first.
 const questions = [
+  ["Does Vizora generate quotations?", "No. Vizora organises the customer’s product choices. Your team handles measurements, pricing, costing, and the quote in its existing tools."],
+  ["Can I start without a credit card?", "Yes. You can create your account, add products, and build a selection without entering payment details."],
+  // TODO: if Vizora has an export or integration, say so here. Otherwise this answer stands.
+  ["Can I use Vizora with my existing quoting software?", "Yes, alongside it. Vizora doesn’t replace your quoting software. Your team uses the saved product names, SKUs, finishes, and notes to prepare the quote there."],
   ["Do customers need to create an account?", "No. They can open the link in a browser, compare products, save choices, and add notes without signing up."],
-  ["Can I use Vizora with my existing quoting software?", "Yes. Use the saved product names, SKUs, finishes, and notes to prepare the quote in your existing software."],
+  ["What happens when I share a selection?", "The customer gets one link to review the exact products you discussed. Their saved choices and notes stay with the selection, and your team can review recorded opens and revisits."],
+  [`What does the ${price}/month subscription include?`, `The planned subscription is ${price} USD per showroom per month. It includes the product library, comparisons, shareable selections, shared shortlists and notes, and recorded selection activity.`],
   ["Can I upload my existing products and images?", "Yes. Add products individually and upload their photos. You can include the SKU, material, and finish for each product."],
   ["Can customers share a selection with a partner?", "Yes. Anyone with the link can view the selection and contribute to its shared shortlist and product notes."],
   ["Can I use Vizora for more than kitchens and bathrooms?", "Yes. Build selections from the products you sell, including cabinetry, tiles, flooring, and other showroom ranges."],
-  ["What happens when I share a selection?", "The customer gets one link to review the exact products you discussed. Their saved choices and notes stay with the selection, and your team can review recorded opens and revisits."],
-  ["What does the $99/month subscription include?", "The planned subscription is $99 USD per showroom per month. It includes the product library, comparisons, shareable selections, shared shortlists and notes, and recorded selection activity."],
-  ["Can I start without a credit card?", "Yes. You can create your account, add products, and build a selection without entering payment details."],
-  ["Does Vizora generate quotations?", "No. Vizora organises the customer’s product choices. Your team handles measurements, pricing, costing, and the quote in its existing tools."],
   ["Can Vizora guarantee more closed projects?", "No. Vizora reduces the work of confirming and recalling product choices. Sales outcomes depend on your products, prices, sales process, and customer decisions."],
 ];
 
@@ -104,7 +130,7 @@ function Wordmark() {
 function TryButton() {
   return (
     <Button asChild variant="ink" className={`${styles.primary} h-12 rounded-lg px-4 text-sm`}>
-      <Link href={signup}>Set up your showroom <ArrowRight size={16} aria-hidden="true" /></Link>
+      <Link href={signup}>Start free <ArrowRight size={16} aria-hidden="true" /></Link>
     </Button>
   );
 }
@@ -137,7 +163,12 @@ function MarketingFooter() {
           </nav>
         </div>
         <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-4 border-t border-on-primary/20 py-1">
-          <small className="text-xs text-on-primary/75">© Vizora</small>
+          <div className="flex flex-wrap items-center gap-x-5">
+            <small className="text-xs text-on-primary/75">© {year} Vizora</small>
+            {legalLinks.map(([name, href]) => (
+              <Link key={name} href={href} className={footerLink}>{name}</Link>
+            ))}
+          </div>
           <a href="#top" className={`${footerLink} gap-2`}>
             Back to top <ArrowUp size={14} aria-hidden="true" />
           </a>
@@ -163,12 +194,17 @@ export default function HomePage() {
       <header id="top" className={styles.masthead}>
         <div className={`${container} flex min-h-16 items-center justify-between gap-3 sm:min-h-[72px]`}>
           <Wordmark />
-          <nav aria-label="Main navigation" className="flex items-center gap-4 text-sm font-medium text-body sm:gap-8">
-            <a className="hidden min-h-11 items-center hover:text-ink sm:inline-flex" href="#how-it-works">How it works</a>
-            <a className="inline-flex min-h-11 items-center hover:text-ink" href="#demo">Demo</a>
-            <a className="inline-flex min-h-11 items-center hover:text-ink" href="#pricing">Pricing</a>
+
+          <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-2">
+            <a className={`${navLink} hidden sm:inline-flex`} href="#how-it-works">How it works</a>
+            <a className={navLink} href="#demo">Demo</a>
+            <a className={navLink} href="#pricing">Pricing</a>
           </nav>
-          <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg text-sm font-semibold hover:text-[var(--accent-hover)] sm:border sm:border-hairline sm:px-3.5">Sign in</Link>
+
+          <div className="flex items-center gap-1 sm:gap-2">
+            <Link href="/login" className={`${navLink} hidden sm:inline-flex`}>Sign in</Link>
+            <Link href={signup} className={ctaLink}>Start free</Link>
+          </div>
         </div>
       </header>
 
@@ -176,179 +212,132 @@ export default function HomePage() {
         <section className={`${container} ${styles.hero}`}>
           <div className={styles.heroCopy}>
             <p className={styles.heroLabel}>Product selection for independent showrooms</p>
-            <h1 className={styles.heroTitle}>Get to a quote during the showroom visit.</h1>
+            <h1 className={styles.heroTitle}>Leave the showroom visit knowing what to quote.</h1>
             <p className={styles.heroDescription}>
-              Compare finishes with your customer, confirm what they want priced, and leave the appointment with a selection your team can quote from.
+              Compare finishes with your customer and confirm what they want priced, so your team has one selection to quote from. If a decision needs more time, share it and pick up where you left off.
             </p>
-            <p className="mt-3 max-w-[42ch] text-sm leading-6 text-body">
-              When a decision needs more time, share the options and pick up where the conversation left off.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mt-8">
-              <TryButton />
-              <a href="#demo" className={styles.heroLink}>Try the interactive demo <ArrowDown size={15} aria-hidden="true" /></a>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 sm:mt-8">
+              <Button asChild variant="ink" className={`${styles.primary} h-12 rounded-lg px-4 text-sm`}>
+                <a href="#demo">Try the interactive demo <ArrowDown size={16} aria-hidden="true" /></a>
+              </Button>
+              <Link href={signup} className={styles.heroLink}>Start free <ArrowRight size={15} aria-hidden="true" /></Link>
             </div>
             <p className="mt-3 text-sm text-body">No payment required to get started.</p>
           </div>
           <div className={styles.heroPhoto}>
-            <Image
+            {/* <Image
               src="/showroom/workshop-interior.webp"
               alt="Sunlit kitchen showroom with oak cabinets and a honed limestone island"
               fill
               preload
               unoptimized
               className="object-cover"
-            />
+            /> */}
+            <ProductPreview />
           </div>
         </section>
 
+        {/* Paste in place of the existing #demo section. Assumes `container` and `styles` already exist in the page file. */}
         <section id="demo" aria-labelledby="demo-title" className={`${container} scroll-mt-6 max-sm:px-0`}>
           <div className="bg-ink px-4 py-7 sm:rounded-2xl sm:p-8 lg:p-10">
             <div className="mb-6 grid gap-3 sm:mb-8 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:items-end lg:gap-10">
-              <h2 id="demo-title" className={`${styles.display} max-w-[22ch] text-on-primary`}>Know what to quote before the customer leaves.</h2>
+              <h2 id="demo-title" className={`${styles.display} max-w-[22ch] text-on-primary`}>
+                Know what to quote before the customer leaves.
+              </h2>
               <p className="max-w-[43ch] text-sm leading-relaxed text-on-primary/80 sm:text-base lg:justify-self-end">
-                Give the team one record of what the customer chose, the exact SKU and finish, and which choices still need an answer.
+                Hand the customer a tablet or send a link. As they choose, your team gets one record: the exact SKU, the
+                finish, the notes you took, and which choices still need an answer.
               </p>
             </div>
             <ProductShowcase />
           </div>
         </section>
 
-        <section id="how-it-works" aria-labelledby="workflow-title" className={`${container} scroll-mt-6 py-12 sm:py-16 lg:py-20`}>
-          <h2 id="workflow-title" className={styles.display}>From samples to a quote-ready selection</h2>
-          <ol className="mt-6 grid gap-4 md:grid-cols-3 lg:gap-5">
-            {workflow.map(({ name, body, image }, index) => (
-              <li key={name} className="flex min-w-0 flex-col rounded-xl border border-hairline bg-surface-soft p-3 sm:p-4">
-                <div className="relative aspect-[8/5] overflow-hidden rounded-lg bg-surface-card">
-                  <Image
-                    src={`/showroom/demo-${image}.webp`}
-                    alt=""
-                    fill
-                    unoptimized
-                    className="object-contain object-center p-2"
-                  />
-                </div>
-                <div className="px-1 pt-4 pb-2">
-                  <h3 className="flex items-baseline gap-2.5 text-base font-semibold text-ink">
-                    <span className="font-mono text-sm tabular-nums text-[var(--accent-hover)]" aria-hidden="true">0{index + 1}</span>
-                    {name}
-                  </h3>
-                  <p className="mt-2 text-sm leading-6 text-body">{body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
+        
 
-        <section aria-labelledby="comparison-title" className="border-y border-hairline bg-surface-card">
-          <div className={`${container} grid gap-6 py-12 sm:py-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-center lg:gap-12`}>
-            <div>
-              <h2 id="comparison-title" className={styles.display}>Keep the details you need to quote</h2>
-              <table className="mt-6 w-full table-fixed overflow-hidden rounded-xl bg-surface-soft text-left text-sm leading-5">
-                <thead>
-                  <tr>
-                    <th scope="col" className="border-b border-hairline px-3 py-3 text-body sm:px-4">Without Vizora</th>
-                    <th scope="col" className="border-b border-hairline bg-[var(--accent-soft)] px-3 py-3 text-[var(--accent-hover)] sm:px-4">With Vizora</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {valueComparisons.map(([without, withVizora]) => (
-                    <tr key={without} className="not-last:border-b not-last:border-hairline">
-                      <td className="px-3 py-3 align-top text-body sm:px-4">{without}</td>
-                      <td className="px-3 py-3 align-top font-medium text-ink sm:px-4">{withVizora}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+         <HowItWorks containerClassName={container} headingClassName={styles.display} />
+         <CostOfLostDetails container={container} styles={styles} />
+        
+
+      <section id="built-for" aria-labelledby="built-for-title" className={`${container} scroll-mt-6 py-10 sm:py-12`}>
+  <h2 id="built-for-title" className={styles.display}>Customers choose only what you can supply</h2>
+  <p className="mt-3 max-w-[60ch] text-sm leading-6 text-body sm:text-base sm:leading-7">
+    A supplier catalogue shows everything a brand makes. Your showroom carries a fraction of it. Your
+    Vizora library holds only the products you display, stock or are willing to order, so every
+    selection a customer marks is something you can price and deliver.
+  </p>
+
+  <div className="mt-6 grid gap-3 sm:grid-cols-2">
+    <div className="rounded-xl border border-hairline bg-surface-soft p-4">
+      <p className="text-xs font-medium text-body">Supplier catalogue</p>
+      <p className="mt-1 text-sm text-body">Every finish, every size, including items you don’t carry.</p>
+    </div>
+    <div className="rounded-xl border border-hairline-strong bg-[var(--accent-soft)] p-4">
+      <p className="text-xs font-medium text-[var(--accent-hover)]">Your Vizora library</p>
+      <p className="mt-1 text-sm font-medium text-ink">Only your range, so every selection is quotable.</p>
+    </div>
+  </div>
+
+  <ul className="mt-4 flex flex-wrap gap-2" aria-label="Availability status you can set per product">
+    {["On display", "In stock", "Order on request"].map((status) => (
+      <li key={status} className="rounded-full border border-hairline bg-surface-soft px-3 py-1 text-sm text-body">
+        {status}
+      </li>
+    ))}
+  </ul>
+</section>
+
+       <section id="pricing" aria-labelledby="pricing-title" className="scroll-mt-6 border-y border-hairline bg-surface-card">
+  <div className={`${container} py-12 sm:py-16`}>
+    <h2 id="pricing-title" className={styles.display}>
+      Stop losing customers between the showroom visit and the quote
+    </h2>
+    <p className="mt-3 max-w-[60ch] leading-7 text-body">
+      Customers see ten finishes, leave, and forget which three they liked. Vizora gives
+      them one link to their shortlist, and tells you when they open it again.
+    </p>
+
+    <div className="mt-6 grid overflow-hidden rounded-2xl border border-hairline-strong bg-surface-soft shadow-sm lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
+      <div className="flex flex-col border-b border-hairline bg-[var(--accent-soft)] p-5 sm:p-7 lg:border-r lg:border-b-0 lg:p-8">
+        <h3 className="text-base font-semibold text-ink">Showroom plan</h3>
+        <p className="mt-4 inline-flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <span className="text-5xl leading-none font-semibold tracking-tight text-ink sm:text-6xl">{price}</span>
+          <span className="text-sm font-medium text-body">per showroom / month</span>
+        </p>
+        <p className="mt-3 text-sm text-body">{planStatus}</p>
+        <div className="mt-6 lg:mt-auto lg:pt-6">
+          <TryButton />
+          <p className="mt-2.5 text-sm text-body">
+            No payment needed to start. 
+          </p>
+        </div>
+      </div>
+
+      <div className="p-5 sm:p-7 lg:p-8">
+        <h3 className="text-xl font-semibold tracking-tight text-ink">What you get</h3>
+        <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          {planIncludes.map(([name, detail]) => (
+            <div key={name} className="relative pl-6">
+              <Check size={15} className="absolute top-0.5 left-0 text-[var(--accent-hover)]" aria-hidden="true" />
+              <dt className="text-sm font-semibold text-ink">{name}</dt>
+              <dd className="mt-1 text-sm leading-6 text-body">{detail}</dd>
             </div>
-            <figure className="overflow-hidden rounded-xl border border-hairline-strong bg-surface-soft shadow-sm">
-              <Image
-                src="/showroom/demo-sales.webp"
-                alt="Vizora sample Sales workspace showing Natural Oak Shaker, SKU CAB-101, ready to price and a customer note about reviewing Olive Shaker for the pantry."
-                width={848}
-                height={493}
-                unoptimized
-                className="h-auto w-full"
-              />
-              <figcaption className="flex flex-wrap items-center justify-between gap-x-3 border-t border-hairline px-4 py-1 text-sm text-body">
-                <span>Sample Sales workspace</span>
-                <a href="#demo" className={styles.heroLink}>Try the interactive demo <ArrowDown size={15} aria-hidden="true" /></a>
-              </figcaption>
-            </figure>
-          </div>
-        </section>
-
-        <section id="built-for" aria-labelledby="built-for-title" className={`${container} scroll-mt-6 py-12 sm:py-16`}>
-          <h2 id="built-for-title" className={styles.display}>Designed around the products you sell</h2>
-          <p className="mt-3 text-sm leading-6 text-body">Build your library around the products and finishes your showroom carries.</p>
-          <dl className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {audiences.map(([name, detail]) => (
-              <div key={name} className="rounded-lg border border-hairline bg-surface-soft p-4">
-                <dt className="font-semibold text-ink">{name}</dt>
-                <dd className="mt-1 text-sm leading-6 text-body">{detail}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section id="pricing" aria-labelledby="pricing-title" className="scroll-mt-6 border-y border-hairline bg-surface-card">
-          <div className={`${container} py-12 sm:py-16`}>
-            <h2 id="pricing-title" className={styles.display}>Is Vizora worth $99 a month?</h2>
-            <p className="mt-3 max-w-[60ch] leading-7 text-body">
-              Give the sales team one workspace for the products they show, the choices they quote, and the decisions they follow up on.
-            </p>
-
-            <div className="mt-6 grid overflow-hidden rounded-2xl border border-hairline-strong bg-surface-soft shadow-sm lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
-              <div className="flex flex-col border-b border-hairline bg-[var(--accent-soft)] p-5 sm:p-7 lg:border-r lg:border-b-0 lg:p-8">
-                <h3 className="text-base font-semibold text-ink">Showroom workspace</h3>
-                <p className="mt-4 inline-flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                  <span className="text-5xl leading-none font-semibold tracking-tight text-ink sm:text-6xl">$99</span>
-                  <span className="text-sm font-medium text-body">USD per showroom / month</span>
-                </p>
-                <p className="mt-3 text-sm text-body">Planned subscription</p>
-                <div className="mt-6 lg:mt-auto lg:pt-6">
-                  <TryButton />
-                  <p className="mt-2.5 text-sm text-body">No payment required to get started.</p>
-                </div>
-              </div>
-
-              <div className="p-5 sm:p-7 lg:p-8">
-                <h3 className="text-xl font-semibold tracking-tight text-ink">What’s included</h3>
-                <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
-                  {planIncludes.map(([name, detail]) => (
-                    <div key={name} className="relative pl-6">
-                      <Check size={15} className="absolute top-0.5 left-0 text-[var(--accent-hover)]" aria-hidden="true" />
-                      <dt className="text-sm font-semibold text-ink">{name}</dt>
-                      <dd className="mt-1 text-sm leading-6 text-body">{detail}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section aria-labelledby="setup-title" className={`${container} py-12 sm:py-16`}>
-          <h2 id="setup-title" className={styles.display}>Start with your next appointment</h2>
-          <p className="mt-3 text-sm leading-6 text-body">Start free and keep using your existing quoting tool.</p>
-          <ol className="mt-5 grid gap-4 md:grid-cols-3">
-            {setupSteps.map(([name, body], index) => (
-              <li key={name} className="flex items-start gap-3 border-t border-hairline-strong pt-4">
-                <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-md bg-[var(--accent-soft)] font-mono text-xs font-semibold text-[var(--accent-hover)]">{index + 1}</span>
-                <div>
-                  <h3 className="text-sm font-semibold text-ink">{name}</h3>
-                  <p className="mt-1 text-sm leading-6 text-body">{body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
+          ))}
+        </dl>
+        <p className="mt-6 border-t border-hairline pt-4 text-sm leading-6 text-body">
+          Also included: a product library with photos, SKUs, materials and finishes. It
+          works alongside the quoting tool you already use, so there's nothing to switch.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
         <section id="faq" aria-labelledby="faq-title" className={`${container} scroll-mt-6`}>
-          <div className="grid gap-7 border-t border-hairline pt-9 pb-12 sm:pt-12 sm:pb-16 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-16">
+          <div className="grid gap-7 pt-12 pb-12 sm:pt-16 sm:pb-16 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:gap-16">
             <h2 id="faq-title" className={styles.display}>Frequently asked questions</h2>
             <div className="divide-y divide-hairline border-y border-hairline">
-              {questions.map(([question, answer]) => (
-                <details key={question} className="group">
+              {questions.map(([question, answer], index) => (
+                <details key={question} className="group" open={index === 0}>
                   <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-3 font-medium hover:text-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-hover)] [&::-webkit-details-marker]:hidden">
                     {question}
                     <Plus size={17} className="shrink-0 transition-transform group-open:rotate-45 motion-reduce:transition-none" aria-hidden="true" />
@@ -364,7 +353,9 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-hairline bg-[var(--accent-soft)] p-5 sm:p-8 lg:p-10">
             <div>
               <h2 className={`${styles.display} max-w-[24ch]`}>Try Vizora in your next appointment.</h2>
-              <p className="mt-2 text-sm leading-6 text-body">Start free. No payment required.</p>
+              <p className="mt-2 max-w-[48ch] text-sm leading-6 text-body">
+                Add a few products, build a selection, and share the link if the customer needs more time.
+              </p>
             </div>
             <TryButton />
           </div>
