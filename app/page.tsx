@@ -256,7 +256,7 @@ export default function HomePage() {
         
 
          <HowItWorks containerClassName={container} headingClassName={styles.display} />
-         <CostOfLostDetails container={container} styles={styles} />
+         <CostOfLostDetails container={container} headingClassName={styles.display} />
         
 
       <section id="built-for" aria-labelledby="built-for-title" className={`${container} scroll-mt-6 py-10 sm:py-12`}>

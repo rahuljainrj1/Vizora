@@ -29,12 +29,22 @@ const scatteredMessages = [
   { from: "Customer", text: "send the oak ones again pls" },
 ];
 
-export default function CostOfLostDetails({ container, styles }) {
+type CostOfLostDetailsProps = {
+  /** Page wrapper classes (your `container` const). */
+  container?: string;
+  /** Heading classes (your `styles.display`). */
+  headingClassName?: string;
+};
+
+export default function CostOfLostDetails({
+  container = "mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8",
+  headingClassName = "text-3xl font-semibold tracking-tight text-ink sm:text-4xl",
+}: CostOfLostDetailsProps){
   return (
     <section aria-labelledby="comparison-title" className="border-y border-hairline bg-surface-card">
       <div className={`${container} py-12 sm:py-16`}>
         <div className="max-w-2xl">
-          <h2 id="comparison-title" className={styles.display}>
+          <h2 id="comparison-title" className={headingClassName}>
             The sale rarely dies in the showroom. It leaks out afterwards.
           </h2>
           <p className="mt-3 text-body">
@@ -114,7 +124,7 @@ export default function CostOfLostDetails({ container, styles }) {
           </tbody>
         </table>
 
-        <a href="#demo" className={`${styles.heroLink} mt-6 inline-flex items-center gap-1`}>
+        <a href="#demo" className={`mt-6 inline-flex items-center gap-1`}>
           See the same customer in the demo <ArrowDown size={15} aria-hidden="true" />
         </a>
       </div>
