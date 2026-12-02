@@ -15,13 +15,7 @@ export default async function CreateCatalogPage({
   const catalogId = Array.isArray(idParam) ? idParam[0] : idParam;
 
   return (
-    <WorkspacePage
-      eyebrow="Catalog builder"
-      title={catalogId ? "Edit catalog" : "Create catalog"}
-      description="Choose products, arrange the story, and prepare a customer-ready catalog."
-      backHref="/catalog"
-      backLabel="Back to catalog"
-    >
+    <WorkspacePage title={catalogId ? "Edit catalog" : "Create catalog"}>
       <CatalogBuilder catalogId={catalogId} />
     </WorkspacePage>
   );

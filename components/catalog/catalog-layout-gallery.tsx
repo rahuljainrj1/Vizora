@@ -70,22 +70,18 @@ const LAYOUT_OPTIONS: {
 
 export function CatalogLayoutGallery() {
   const [selectedId, setSelectedId] = useState<LayoutId>(LAYOUT_OPTIONS[0].id);
-  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const selected =
     LAYOUT_OPTIONS.find((layout) => layout.id === selectedId) ?? LAYOUT_OPTIONS[0];
   const SelectedIcon = selected.icon;
 
   function selectLayout(id: LayoutId) {
     setSelectedId(id);
-    setMobileDetailOpen(true);
   }
 
   return (
     <WorkspaceSplitView
       listLabel="Catalog layout patterns"
       detailLabel={selected.title}
-      mobileDetailOpen={mobileDetailOpen}
-      onBack={() => setMobileDetailOpen(false)}
       list={
         <div className="p-3 sm:p-4">
           <div className="flex items-center justify-between gap-3 px-1 pb-3">

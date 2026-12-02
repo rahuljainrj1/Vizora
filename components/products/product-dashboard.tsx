@@ -30,7 +30,7 @@ import { useWorkspaceRole } from "@/components/app/workspace-role-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { OptionSelect } from "@/components/ui/option-select";
 import { apiFetch } from "@/lib/client-api";
 import { compressImage } from "@/lib/image-compression";
 import { cn } from "@/lib/utils";
@@ -66,7 +66,6 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
   const [categoryId, setCategoryId] = useState("all");
   const [tag, setTag] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [activeImageId, setActiveImageId] = useState<string | null>(null);
 
   const tags = useMemo(() => {
@@ -127,7 +126,6 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
 
   function selectProduct(productId: string) {
     setSelectedId(productId);
-    setMobileDetailOpen(true);
   }
 
   async function saveProduct(payload: ProductFormPayload, files: File[]) {
@@ -156,7 +154,6 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
       }
 
       setSelectedId(product.id);
-      setMobileDetailOpen(false);
       setDialogOpen(false);
       setEditingProduct(null);
       await invalidateWorkspaceQueries();
@@ -294,8 +291,6 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
       <WorkspaceSplitView
         listLabel="Product list"
         detailLabel={selectedProduct?.name ?? "Product details"}
-        mobileDetailOpen={mobileDetailOpen}
-        onBack={() => setMobileDetailOpen(false)}
         emptyDetail={emptyDetail}
         list={
           <div className="min-h-full">
@@ -334,32 +329,18 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
               </label>
 
               <div className="grid grid-cols-2 gap-2">
-                <Select
-                  aria-label="Filter by category"
+                <OptionSelect
+                  label="Filter by category"
                   value={categoryId}
-                  onChange={(event) => setCategoryId(event.target.value)}
-                  className="min-w-0 px-2 text-xs"
-                >
-                  <option value="all">All categories</option>
-                  {(data?.categories ?? []).map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  aria-label="Filter by tag"
-                  value={tag}
-                  onChange={(event) => setTag(event.target.value)}
-                  className="min-w-0 px-2 text-xs"
-                >
-                  <option value="all">All tags</option>
-                  {tags.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </Select>
+                  onValueChange={setCategoryId}
+                  options={[{ value: "all", label: "All categories" }, ...(data?.categories ?? []).map(category => ({ value: category.id, label: category.name }))]}
+                />
+                <OptionSelect
+                  label="Filter by tag"
+                  value={tag === "all" ? "all" : `tag:${tag}`}
+                  onValueChange={value => setTag(value === "all" ? "all" : value.slice(4))}
+                  options={[{ value: "all", label: "All tags" }, ...tags.map(item => ({ value: `tag:${item}`, label: item }))]}
+                />
               </div>
 
               {isOwner ? (

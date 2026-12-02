@@ -3,7 +3,10 @@
 /* eslint-disable @next/next/no-img-element -- Private signed image URLs are rendered directly. */
 
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -16,7 +19,7 @@ export function catalogueAction(data: object) {
 }
 
 export function ReviewDialog({ candidate, onClose, onChange }: {
-  candidate: ReviewCandidate; onClose: () => void; onChange: () => void;
+  candidate: ReviewCandidate; onClose: () => void; onChange: (notice?: string) => void;
 }) {
   const [fields, setFields] = useState(candidate.fields);
   const [image, setImage] = useState<File | null>(null);
@@ -55,7 +58,14 @@ export function ReviewDialog({ candidate, onClose, onChange }: {
         setVersion(result.updated_at);
       }
       if (action !== "save" && action !== "draft") await catalogueAction({ action, ids: [candidate.id] });
-      onChange();
+      onChange({
+        save: "Corrections saved.",
+        draft: "Product moved to drafts.",
+        approve: "Product added to your library.",
+        reject: "Product rejected.",
+        duplicate: "Product marked as a duplicate.",
+        irrelevant: "Page skipped.",
+      }[action]);
       onClose();
     } catch (failure) {
       setError((failure as Error).message);
@@ -68,7 +78,11 @@ export function ReviewDialog({ candidate, onClose, onChange }: {
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
     <DialogContent className="flex max-h-[94dvh] w-[96vw] max-w-5xl flex-col gap-4 overflow-y-auto p-5 sm:p-6">
       <DialogTitle className="pr-12">{readOnly ? "Rejected product" : "Review product"}</DialogTitle>
-      <DialogDescription>{candidate.documentName} · Page {candidate.source_page} · {candidate.original.confidence} extraction confidence</DialogDescription>
+      <DialogDescription>{candidate.documentName} · Page {candidate.source_page}</DialogDescription>
+      <div className="flex flex-wrap gap-2">
+        {candidate.original.method === "local-ocr" && <Badge variant="outline">Local OCR</Badge>}
+        <Badge variant={candidate.original.confidence === "low" ? "warning" : "outline"}>{candidate.original.confidence} extraction confidence</Badge>
+      </div>
       <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
         <section aria-label="Source evidence" className="space-y-4">
           <div className="border border-hairline bg-surface-card p-3">
@@ -113,13 +127,20 @@ export function ReviewDialog({ candidate, onClose, onChange }: {
           </div>
         </section>
       </div>
-      {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
+      {error ? <p role="alert" className="rounded-control bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
       {readOnly ? null : <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-hairline bg-surface-soft py-3">
-        <Button variant="ghost" size="sm" disabled={busy} onClick={() => void commit("reject")}>Reject</Button>
-        <Button variant="ghost" size="sm" disabled={busy} onClick={() => void commit("duplicate")}>Mark duplicate</Button>
-        <Button variant="ghost" size="sm" disabled={busy} onClick={() => void commit("irrelevant")}>Skip page</Button>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" disabled={busy}>More actions <ChevronDown size={16} aria-hidden="true" /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="z-[70]">
+            <DropdownMenuItem onSelect={() => void commit("draft")}>Save as draft</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void commit("duplicate")}>Mark duplicate</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void commit("irrelevant")}>Skip page</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void commit("reject")}>Reject</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <div className="ml-auto flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => void commit("draft")}>Save as draft</Button>
           <Button variant="outline" size="sm" disabled={busy} onClick={() => void commit("save")}>Save corrections</Button>
           <Button size="sm" disabled={busy || !fields.name?.trim()} onClick={() => void commit("approve")}>Approve product</Button>
         </div>

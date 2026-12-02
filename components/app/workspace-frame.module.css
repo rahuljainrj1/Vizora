@@ -1,0 +1,25 @@
+.frame {
+  --workspace-sidebar-width: 14rem;
+  --workspace-rail-width: 3.5rem;
+  --workspace-current-width: var(--workspace-sidebar-width);
+}
+
+@media (768px <= width < 1280px) {
+  .frame:not([data-override="medium-expanded"]) {
+    --workspace-current-width: var(--workspace-rail-width);
+  }
+
+  .frame:not([data-override="medium-expanded"]) .desktopSidebar .label {
+    display: none;
+  }
+}
+
+@media (width >= 1280px) {
+  .frame[data-override="wide-collapsed"] {
+    --workspace-current-width: var(--workspace-rail-width);
+  }
+
+  .frame[data-override="wide-collapsed"] .desktopSidebar .label {
+    display: none;
+  }
+}

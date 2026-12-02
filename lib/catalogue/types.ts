@@ -54,3 +54,14 @@ export type CatalogueJob = {
     created_at: string; hints: { catalogueName: string | null };
   };
 };
+
+export type SkuBreakdown = { label: string; count: number };
+
+export type ProductOverviewStats = {
+  daily: { date: string; count: number }[];
+  categories: SkuBreakdown[];
+  finishes: SkuBreakdown[];
+  materials: SkuBreakdown[];
+  catalogueCount: number;
+  averageProductsPerCatalogue: number | null;
+};

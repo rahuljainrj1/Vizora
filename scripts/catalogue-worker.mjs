@@ -47,7 +47,7 @@ async function run(job) {
     if (!finished) throw new Error("The processing lease expired.");
   } catch (error) {
     console.error("Catalogue job", job.id, error.message);
-    const message = /^(?:This PDF|Use an unlocked|Split this|AI extraction|The processing lease)/.test(error.message)
+    const message = /^(?:Use an unlocked|Split this|Local OCR|The processing lease)/.test(error.message)
       ? error.message : "Could not process this PDF. Check that it opens and retry.";
     try {
       await update({ status: "failed", error_message: message, completed_at: new Date().toISOString(), lease: null, lease_until: null });

@@ -25,17 +25,17 @@ npm run build
 
 ## Product catalogue digitisation
 
-The sidebar’s **Catalogue** opens the showroom product library at /products. Use **Upload Catalogue** to select one or more searchable PDFs, then provide any optional extraction hints. Open **Uploaded documents** to track progress and **Review queue** to compare each candidate with its source, save corrections, or approve it. Approvals publish to the existing product library. **Add Product** and **Manage products** open the existing manual workflow.
+Open **Catalogue → PDF imports** and choose **Upload Catalogue** to select searchable or scanned PDFs. **Uploaded documents** tracks progress. Use the **Review queue** to compare extracted products with their source pages, correct details, and approve additions to **Products**.
 
-The catalogue migration is `supabase/migrations/20261130090000_catalogue_digitisation.sql`. Apply it after the vendor isolation migration. Run the Next.js app and the catalogue worker as separate processes with access to the same Supabase environment. The worker requires Node.js 22+ and Poppler (`pdfinfo`, `pdftotext`, `pdftoppm`, and `pdfimages`).
+Apply `supabase/migrations/20261130090000_catalogue_digitisation.sql` after the vendor isolation migration. In development, `npm run dev` starts Next.js and the catalogue worker together. Use `npm run dev:app` to start only Next.js. For a deployed app, run the worker separately with access to the same Supabase environment. The worker requires Node.js 22+, Poppler (`pdfinfo`, `pdftotext`, `pdftoppm` and `pdfimages`), and Tesseract with English language data. Install `poppler tesseract` with Homebrew on macOS or `poppler-utils tesseract-ocr tesseract-ocr-eng` with apt on Debian or Ubuntu.
 
 ```bash
 npm run catalogue:worker
 ```
 
-The worker claims jobs in PostgreSQL and processes two jobs at a time. Use a persistent worker host because the app only queues requests. Allow 21 MB request bodies on the app host for 20 MB file uploads and multipart overhead. PDFs can contain up to 300 pages. Open password-protected PDFs and OCR image-only scans before uploading. The built-in parser recognizes labelled product blocks, simple product tables, and common product code/title layouts. It preserves text evidence and attempts image association when a page has a single candidate and a dominant embedded image. The page preview is a separate asset.
+The worker extracts embedded PDF text and uses local OCR on pages with little or no usable text. Rules recognise labelled products, simple tables, product code and title layouts, and slab specifications. The worker processes up to two jobs at a time. Use a persistent worker host and allow 21 MB request bodies for PDFs up to 20 MB plus multipart overhead. Upload unlocked PDFs with up to 300 pages.
 
-For optional text extraction with OpenAI, set `CATALOGUE_OPENAI_API_KEY` on the worker. `CATALOGUE_OPENAI_MODEL` defaults to `gpt-4.1-mini`. Enabling this sends extracted page text and optional hints to OpenAI. Candidate contents and confidence remain subject to review. The worker stores the original PDF and review page previews in the private `catalogue-sources` bucket, and embedded or replacement product photos in the existing private `product-images` bucket. The app authorizes access using the showroom account and generates expiring URLs.
+Extraction runs on the worker host without a cloud AI service. The app stores source PDFs and review previews in the private `catalogue-sources` bucket and product photos in the private `product-images` bucket. Source evidence is preserved for review. Embedded images are suggested only when a single candidate has a dominant image on the page.
 
 Design Studio can read the catalogue via `GET /api/catalogue/active?surface=cabinet&offset=0`. Results contain up to 24 active products, category-based surface compatibility, variant options, material attributes and signed assets. The available surface values are `cabinet`, `countertop`, `backsplash`, `floor` and `wall`. Seamless textures require ready status and compatible asset metadata. The existing 3D scene still uses its POC library.
 

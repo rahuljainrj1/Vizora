@@ -3,20 +3,22 @@
 /* eslint-disable @next/next/no-img-element */
 
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Check,
-  ChevronDown,
+  Eye,
   Copy,
   Link2,
   PackageOpen,
   Save,
   Search,
+  X,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useToast, useCopyToClipboard } from "@/components/app/toast";
 import {
   EmptyState,
@@ -58,33 +60,10 @@ const DEFAULT_COVER_TITLE = "Materials for Review";
 const DEFAULT_CATALOG_DESCRIPTION =
   "Curated finishes, material options, and fabrication details prepared for client review.";
 const BUILDER_STEPS = [
-  {
-    eyebrow: "Catalog brief",
-    title: "Name the edit",
-    label: "Brief",
-    description:
-      "This text becomes the cover and the first message customers see when the link opens.",
-  },
-  {
-    eyebrow: "Products",
-    title: "Choose items",
-    label: "Items",
-    description: "Pick the SKUs that belong in this customer-facing catalog.",
-  },
-  {
-    eyebrow: "Sequence",
-    title: "Arrange the story",
-    label: "Order",
-    description:
-      "Lead with the strongest product images, then group similar materials together.",
-  },
-  {
-    eyebrow: "Share",
-    title: "Send the catalog",
-    label: "Share",
-    description:
-      "Save the working edit, export a printable PDF, or create a mobile link for WhatsApp.",
-  },
+  { label: "Details", title: "Catalogue details" },
+  { label: "Products", title: "Choose products" },
+  { label: "Order", title: "Set the product order" },
+  { label: "Share", title: "Save or share" },
 ] as const;
 const PRODUCT_LAYOUT_OPTIONS = [
   { id: "hero", label: "Hero", description: "Large lead product with strongest image." },
@@ -140,7 +119,6 @@ function CatalogBuilderWorkspace({
   catalogId,
   data,
 }: CatalogBuilderProps & { data: BootstrapData }) {
-  const router = useRouter();
   const invalidateWorkspaceQueries = useInvalidateWorkspaceQueries();
   const { pushToast } = useToast();
   const { copy, copiedKey } = useCopyToClipboard();
@@ -155,7 +133,7 @@ function CatalogBuilderWorkspace({
   const [title, setTitle] = useState(
     initialCatalog
       ? normalizeLegacyTitle(initialCatalog.title, DEFAULT_CATALOG_TITLE)
-      : DEFAULT_CATALOG_TITLE,
+      : "",
   );
   const [coverTitle, setCoverTitle] = useState(
     initialCatalog
@@ -163,11 +141,13 @@ function CatalogBuilderWorkspace({
           initialCatalog.cover_title ?? initialCatalog.title,
           DEFAULT_COVER_TITLE,
         )
-      : DEFAULT_COVER_TITLE,
+      : "",
   );
   const [description, setDescription] = useState(
-    initialCatalog ? getCatalogDescription(initialCatalog) : DEFAULT_CATALOG_DESCRIPTION,
+    initialCatalog ? getCatalogDescription(initialCatalog) : "",
   );
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const stepPanel = useRef<HTMLDivElement>(null);
   const [layoutByProduct, setLayoutByProduct] = useState<Record<string, ProductLayout>>(
     initialCatalog
       ? getCatalogLayoutMap(initialCatalog)
@@ -178,6 +158,7 @@ function CatalogBuilderWorkspace({
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState(0);
+  const [titleTouched, setTitleTouched] = useState(false);
   const [busyAction, setBusyAction] = useState<BusyAction>(null);
 
   const productById = useMemo(
@@ -206,12 +187,15 @@ function CatalogBuilderWorkspace({
   );
 
   const currentStep = BUILDER_STEPS[activeStep];
-  const titleInvalid = activeStep === 0 && !title.trim();
-  const coverTitleInvalid = activeStep === 0 && !coverTitle.trim();
-  const nextStepDisabled =
-    (activeStep === 0 && (titleInvalid || coverTitleInvalid)) ||
-    (activeStep === 1 && !selectedIds.length);
+  const hasTitle = Boolean(title.trim());
+  const titleInvalid = titleTouched && !hasTitle;
+  const displayTitle = coverTitle.trim() || title.trim();
+  const canSave = hasTitle && selectedProducts.length > 0;
   const busy = busyAction !== null;
+
+  function canOpenStep(step: number) {
+    return step <= activeStep || (hasTitle && (step === 1 || selectedProducts.length > 0));
+  }
 
   function toggleProduct(productId: string) {
     const selected = selectedIds.includes(productId);
@@ -248,6 +232,7 @@ function CatalogBuilderWorkspace({
   }
 
   async function persistCatalog() {
+    if (!canSave) return null;
     setActionError(null);
     try {
       const catalog = await apiFetch<Catalog>("/api/catalogs", {
@@ -256,20 +241,20 @@ function CatalogBuilderWorkspace({
         body: JSON.stringify({
           id: activeCatalog?.id,
           title: title.trim(),
-          coverTitle: coverTitle.trim(),
+          coverTitle: displayTitle,
           description: description.trim(),
-          productIds: selectedIds,
-          layoutByProduct: selectedIds.reduce<Record<string, ProductLayout>>(
-            (layouts, productId, index) => ({
+          productIds: selectedProducts.map(product => product.id),
+          layoutByProduct: selectedProducts.reduce<Record<string, ProductLayout>>(
+            (layouts, product, index) => ({
               ...layouts,
-              [productId]: layoutByProduct[productId] ?? (index === 0 ? "hero" : "image"),
+              [product.id]: layoutByProduct[product.id] ?? (index === 0 ? "hero" : "image"),
             }),
             {},
           ),
         }),
       });
       setActiveCatalog(catalog);
-      if (!activeCatalog?.id) router.replace(`/catalog/create-catalog?id=${catalog.id}`);
+      if (!activeCatalog?.id) window.history.replaceState(null, "", `/catalog/create-catalog?id=${catalog.id}`);
       await invalidateWorkspaceQueries();
       return catalog;
     } catch (saveError) {
@@ -326,7 +311,7 @@ function CatalogBuilderWorkspace({
   const preview = (
     <BuilderPreview
       vendor={data.vendor}
-      title={coverTitle || title}
+      title={displayTitle}
       description={description}
       products={selectedProducts}
       layoutByProduct={layoutByProduct}
@@ -334,416 +319,356 @@ function CatalogBuilderWorkspace({
   );
 
   return (
-    <div className="grid min-w-0 gap-5">
-      {actionError ? (
-        <InlineAlert tone="danger" title="Action couldn’t be completed">
-          {actionError}
-        </InlineAlert>
-      ) : null}
+    <div className="mx-auto h-[calc(100dvh-3.5rem)] min-w-0 max-w-[96rem] overflow-hidden bg-canvas px-4 pb-3 pt-3 md:px-6">
+      <div className="@container flex h-full min-h-0 min-w-0 flex-col gap-3">
+        <header className="flex shrink-0 flex-wrap items-end justify-between gap-3">
+          <div>
+            <Link href="/catalogue" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-body hover:text-ink focus-visible:outline-2 focus-visible:outline-focus-ring">
+              <ArrowLeft size={16} aria-hidden="true" /> Saved catalogues
+            </Link>
+            <h2 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{activeCatalog ? "Edit catalogue" : "Create catalogue"}</h2>
+          </div>
+          <Button variant="outline" size="sm" className="@4xl:hidden" onClick={() => setPreviewOpen(true)}>
+            <Eye size={16} aria-hidden="true" /> Preview <Badge variant="outline">{selectedProducts.length}</Badge>
+          </Button>
+        </header>
+        {actionError ? (
+          <InlineAlert tone="danger" title="Action couldn’t be completed">
+            {actionError}
+          </InlineAlert>
+        ) : null}
 
-      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[176px_minmax(0,1fr)_320px]">
-        <BuilderStepRail
+        <BuilderStepBar
           activeStep={activeStep}
-          onStepChange={setActiveStep}
+          onStepChange={step => {
+            setActiveStep(step);
+            stepPanel.current?.scrollTo({ top: 0 });
+          }}
           disabled={busy}
+          canOpenStep={canOpenStep}
+          count={selectedProducts.length}
         />
 
-        <Card className="min-w-0 overflow-hidden">
-          <div className="border-b border-hairline p-5 sm:p-6">
-            <p className="uppercase-label text-muted">{currentStep.eyebrow}</p>
-            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-ink">
-              {currentStep.title}
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
-              {currentStep.description}
-            </p>
-          </div>
+        <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]">
+          <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
+            <header className="shrink-0 border-b border-hairline px-4 py-3 sm:px-6">
+              <h3 id="catalogue-step-title" className="text-xl font-semibold tracking-tight text-ink">{currentStep.title}</h3>
+            </header>
 
-          <div className="min-w-0 p-5 sm:p-6">
-            {activeStep === 0 ? (
-              <div className="grid gap-5">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field
-                    id="catalog-title"
-                    label="Catalog title"
-                    error={titleInvalid ? "Enter a catalog title." : undefined}
-                  >
-                    <Input
-                      id="catalog-title"
-                      value={title}
-                      onChange={(event) => setTitle(event.target.value)}
-                      aria-invalid={titleInvalid || undefined}
-                      aria-describedby={titleInvalid ? "catalog-title-error" : undefined}
-                      placeholder="Client Material Edit"
-                    />
+            <div ref={stepPanel} role="region" aria-labelledby="catalogue-step-title" tabIndex={0}
+              className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 scrollbar-thin focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring sm:p-6">
+              {activeStep === 0 && (
+                <div className="grid gap-5">
+                  <Field id="catalog-title" label="Catalogue name" error={titleInvalid ? "Enter a catalogue name." : undefined}>
+                    <Input id="catalog-title" value={title} onChange={event => setTitle(event.target.value)}
+                      onBlur={() => setTitleTouched(true)} required aria-invalid={titleInvalid || undefined}
+                      aria-describedby={titleInvalid ? "catalog-title-error" : undefined} placeholder="e.g. Kitchen finishes" />
                   </Field>
-                  <Field
-                    id="catalog-cover-title"
-                    label="Client-facing title"
-                    error={coverTitleInvalid ? "Enter a cover title." : undefined}
-                  >
-                    <Input
-                      id="catalog-cover-title"
-                      value={coverTitle}
-                      onChange={(event) => setCoverTitle(event.target.value)}
-                      aria-invalid={coverTitleInvalid || undefined}
-                      aria-describedby={
-                        coverTitleInvalid ? "catalog-cover-title-error" : undefined
-                      }
-                      placeholder="Materials for Review"
-                    />
-                  </Field>
-                  <div className="sm:col-span-2">
-                    <Field
-                      id="catalog-description"
-                      label="Short note"
-                      hint="Optional context shown below the cover title."
-                    >
-                      <Textarea
-                        id="catalog-description"
-                        value={description}
-                        onChange={(event) => setDescription(event.target.value)}
-                        aria-describedby="catalog-description-hint"
-                        className="min-h-28"
-                      />
+                  <section aria-labelledby="builder-cover-heading" className="grid gap-4 border-t border-hairline pt-5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <h4 id="builder-cover-heading" className="text-sm font-semibold text-ink">Customer cover</h4>
+                      <span className="text-xs text-muted">Optional</span>
+                    </div>
+                    <Field id="catalog-cover-title" label="Cover title" hint="Leave blank to use the catalogue name.">
+                      <Input id="catalog-cover-title" value={coverTitle} onChange={event => setCoverTitle(event.target.value)}
+                        aria-describedby="catalog-cover-title-hint" placeholder={title || "Same as catalogue name"} />
                     </Field>
-                  </div>
+                    <Field id="catalog-description" label="Note for the customer">
+                      <Textarea id="catalog-description" value={description} onChange={event => setDescription(event.target.value)} rows={3} />
+                    </Field>
+                  </section>
                 </div>
-                <div className="flex items-center gap-4 rounded-control border border-hairline bg-surface-soft p-4">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-control bg-surface-card text-lg font-semibold tabular-nums text-ink">
-                    {selectedProducts.length}
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-ink">Items selected</p>
-                    <p className="mt-1 text-sm leading-5 text-body">
-                      A focused edit is faster to scan and easier to forward.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : null}
+              )}
 
-            {activeStep === 1 ? (
-              <div className="grid gap-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                  <div className="relative flex-1">
-                    <label htmlFor="catalog-product-search" className="sr-only">
-                      Search products
-                    </label>
-                    <Search
-                      className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted"
-                      aria-hidden="true"
-                    />
-                    <Input
-                      id="catalog-product-search"
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                      placeholder="Search by SKU, product name, or category"
-                      className="pl-11"
-                    />
+              {activeStep === 1 ? (
+                <div className="grid gap-5">
+                  <div className="grid gap-2">
+                    <div className="relative min-w-0">
+                      <label htmlFor="catalog-product-search" className="sr-only">
+                        Search products
+                      </label>
+                      <Search
+                        className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted"
+                        aria-hidden="true"
+                      />
+                      <Input
+                        id="catalog-product-search"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        placeholder="Search by SKU, product name, or category"
+                        className="px-11"
+                      />
+                      {query && <Button size="icon" variant="ghost" className="absolute right-0 top-0" aria-label="Clear product search" onClick={() => setQuery("")}><X size={16} aria-hidden="true" /></Button>}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                      <span>{availableProducts.length} {availableProducts.length === 1 ? "product" : "products"}</span>
+                      {selectedProducts.length === 0 && <span>Select at least one product to continue.</span>}
+                    </div>
                   </div>
-                  <Badge variant="outline">{selectedIds.length} selected</Badge>
-                </div>
 
-                {availableProducts.length ? (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {availableProducts.map((product) => {
-                      const selected = selectedIds.includes(product.id);
-                      const image =
-                        product.images.find((item) => item.is_primary) ?? product.images[0];
-                      return (
-                        <button
-                          type="button"
-                          key={product.id}
-                          onClick={() => toggleProduct(product.id)}
-                          aria-pressed={selected}
-                          className={`grid min-h-20 min-w-0 grid-cols-[64px_1fr_auto] items-center gap-3 rounded-control border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                            selected
-                              ? "border-accent bg-surface-card"
-                              : "border-hairline bg-canvas hover:border-hairline-strong hover:bg-surface-soft"
-                          }`}
-                        >
-                          {image ? (
-                            <img
-                              src={image.public_url}
-                              alt=""
-                              className="h-16 w-16 rounded-md object-cover"
-                            />
-                          ) : (
-                            <span className="grid h-16 w-16 place-items-center rounded-md bg-surface-elevated text-muted">
-                              <PackageOpen className="size-5" aria-hidden="true" />
-                            </span>
-                          )}
-                          <span className="min-w-0">
-                            <span className="uppercase-label block text-muted">
-                              {product.sku}
-                            </span>
-                            <span className="mt-1 block truncate text-sm font-semibold text-ink">
-                              {product.name}
-                            </span>
-                            <span className="mt-1 block truncate text-xs text-body">
-                              {product.category?.name ?? "Uncategorized"}
-                            </span>
-                          </span>
-                          <span
-                            className={`grid size-9 place-items-center rounded-full border ${
+                  {availableProducts.length ? (
+                    <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-2">
+                      {availableProducts.map((product) => {
+                        const selected = selectedIds.includes(product.id);
+                        const image =
+                          product.images.find((item) => item.is_primary) ?? product.images[0];
+                        return (
+                          <button
+                            type="button"
+                            key={product.id}
+                            onClick={() => toggleProduct(product.id)}
+                            aria-pressed={selected}
+                            className={`grid min-h-20 min-w-0 grid-cols-[48px_minmax(0,1fr)_24px] items-center gap-2 rounded-control border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
                               selected
-                                ? "border-accent bg-accent text-on-primary"
-                                : "border-hairline text-muted"
+                                ? "border-accent bg-surface-card"
+                                : "border-hairline bg-canvas hover:border-hairline-strong hover:bg-surface-soft"
                             }`}
-                            aria-hidden="true"
                           >
-                            {selected ? <Check className="size-4" /> : "+"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <EmptyState
-                    title="No matching products"
-                    description="Try a different SKU, product name, or category."
-                    action={
-                      <Button variant="outline" onClick={() => setQuery("")}>
-                        Clear search
-                      </Button>
-                    }
-                  />
-                )}
-              </div>
-            ) : null}
-
-            {activeStep === 2 ? (
-              <div className="grid gap-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-body">Set the order customers will see.</p>
-                  <Badge variant="outline">{selectedProducts.length} selected</Badge>
-                </div>
-                {selectedProducts.length ? (
-                  <ol className="grid gap-3">
-                    {selectedProducts.map((product, index) => {
-                      const activeLayout =
-                        layoutByProduct[product.id] ?? (index === 0 ? "hero" : "image");
-                      const image =
-                        product.images.find((item) => item.is_primary) ?? product.images[0];
-                      return (
-                        <li
-                          key={product.id}
-                          className="grid gap-4 rounded-control border border-hairline bg-canvas p-3 sm:grid-cols-[1fr_180px] sm:items-center"
-                        >
-                          <div className="grid min-w-0 grid-cols-[56px_1fr_auto] items-center gap-3">
                             {image ? (
                               <img
                                 src={image.public_url}
                                 alt=""
-                                className="size-14 rounded-md object-cover"
+                                loading="lazy"
+                                className="size-12 rounded-md object-cover"
                               />
                             ) : (
-                              <span className="size-14 rounded-md bg-surface-elevated" />
+                              <span className="grid size-12 place-items-center rounded-md bg-surface-elevated text-muted">
+                                <PackageOpen className="size-5" aria-hidden="true" />
+                              </span>
                             )}
-                            <div className="min-w-0">
-                              <p className="uppercase-label text-muted">
-                                {index + 1}. {product.sku}
-                              </p>
-                              <p className="mt-1 truncate text-sm font-semibold text-ink">
-                                {product.name}
-                              </p>
-                            </div>
-                            <div className="flex gap-1">
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                disabled={index === 0}
-                                aria-label={`Move ${product.name} up`}
-                                onClick={() => moveSelected(product.id, -1)}
-                              >
-                                <ArrowUp className="size-4" aria-hidden="true" />
-                              </Button>
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                disabled={index === selectedProducts.length - 1}
-                                aria-label={`Move ${product.name} down`}
-                                onClick={() => moveSelected(product.id, 1)}
-                              >
-                                <ArrowDown className="size-4" aria-hidden="true" />
-                              </Button>
-                            </div>
-                          </div>
-                          <Field id={`layout-${product.id}`} label="Display layout">
-                            <Select
-                              id={`layout-${product.id}`}
-                              value={activeLayout}
-                              onChange={(event) =>
-                                setProductLayout(
-                                  product.id,
-                                  event.target.value as ProductLayout,
-                                )
-                              }
+                            <span className="min-w-0">
+                              <span className="line-clamp-2 break-words text-sm font-semibold text-ink">{product.name}</span>
+                              <span className="mt-1 block truncate text-xs text-muted">{product.sku}</span>
+                              {product.category?.name && <span className="mt-0.5 block truncate text-xs text-muted">{product.category.name}</span>}
+                            </span>
+                            <span
+                              className={`grid size-6 place-items-center rounded-full border ${
+                                selected
+                                  ? "border-accent bg-accent text-on-primary"
+                                  : "border-hairline text-muted"
+                              }`}
+                              aria-hidden="true"
                             >
-                              {PRODUCT_LAYOUT_OPTIONS.map((layout) => (
-                                <option key={layout.id} value={layout.id}>
-                                  {layout.label}
-                                </option>
-                              ))}
-                            </Select>
-                          </Field>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                ) : (
-                  <EmptyState
-                    title="No products to arrange"
-                    description="Choose at least one product to set the catalog order."
-                    action={
-                      <Button variant="outline" onClick={() => setActiveStep(1)}>
-                        Choose products
-                      </Button>
-                    }
-                  />
-                )}
-              </div>
-            ) : null}
-
-            {activeStep === 3 ? (
-              <div className="grid gap-5">
-                <div className="rounded-control border border-hairline bg-surface-soft p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-ink">Ready to share</p>
-                      <p className="mt-1 text-sm text-body">
-                        {selectedProducts.length} products in this edit
-                      </p>
-                    </div>
-                    <Badge variant={activeCatalog ? "default" : "outline"}>
-                      {activeCatalog ? "Saved catalog" : "Not saved yet"}
-                    </Badge>
-                  </div>
-                  <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                    <Button
-                      loading={busyAction === "share"}
-                      disabled={busy || !selectedIds.length}
-                      onClick={() => createShareLink()}
-                    >
-                      <Link2 className="size-4" aria-hidden="true" />
-                      Create link
-                    </Button>
-                    <Button
-                      variant="outline"
-                      loading={busyAction === "save"}
-                      disabled={busy || !selectedIds.length}
-                      onClick={saveCurrentCatalog}
-                    >
-                      <Save className="size-4" aria-hidden="true" />
-                      Save edit
-                    </Button>
-                    {data.vendor ? (
-                      <PdfDownloadButton
-                        vendor={data.vendor}
-                        categories={data.categories}
-                        products={selectedProducts}
-                        title={title}
-                        coverTitle={coverTitle}
-                        description={description}
-                        layoutByProduct={layoutByProduct}
-                        variant="outline"
-                      />
-                    ) : null}
-                  </div>
-                  <p className="mt-3 text-xs leading-5 text-muted">
-                    Creating a link saves the latest edit first. PDF export uses the
-                    current product order and layouts.
-                  </p>
-                </div>
-
-                <div className="rounded-control border border-hairline bg-canvas p-4">
-                  <p className="uppercase-label text-muted">Behavior signal</p>
-                  {sessionsForCatalog.length ? (
-                    <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-                      <Metric
-                        label="Opens"
-                        value={String(
-                          sessionsForCatalog.reduce(
-                            (total, session) => total + session.open_count,
-                            0,
-                          ),
-                        )}
-                      />
-                      <Metric
-                        label="Revisits"
-                        value={String(
-                          sessionsForCatalog.reduce(
-                            (total, session) => total + session.revisit_count,
-                            0,
-                          ),
-                        )}
-                      />
-                      <Metric
-                        label="Time"
-                        value={formatSeconds(
-                          sessionsForCatalog.reduce(
-                            (total, session) => total + session.total_time_seconds,
-                            0,
-                          ),
-                        )}
-                      />
+                              {selected ? <Check className="size-4" /> : "+"}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   ) : (
-                    <p className="mt-3 text-sm leading-6 text-body">
-                      {activeCatalog
-                        ? "After sharing, opens, revisits, and time spent will appear here."
-                        : "Save this catalog to start tracking customer engagement."}
-                    </p>
+                    <EmptyState
+                      title="No matching products"
+                      description="Try a different SKU, product name, or category."
+                      action={
+                        <Button variant="outline" onClick={() => setQuery("")}>
+                          Clear search
+                        </Button>
+                      }
+                    />
                   )}
                 </div>
-              </div>
-            ) : null}
-          </div>
+              ) : null}
 
-          <div className="flex flex-col gap-3 border-t border-hairline bg-surface-soft p-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs font-medium text-muted">
-              Step {activeStep + 1} of {BUILDER_STEPS.length}
-            </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button
-                variant="ghost"
-                disabled={activeStep === 0 || busy}
-                onClick={() => setActiveStep((step) => Math.max(0, step - 1))}
-              >
-                <ArrowLeft className="size-4" aria-hidden="true" />
-                Back
-              </Button>
-              {activeStep < BUILDER_STEPS.length - 1 ? (
-                <Button
-                  disabled={nextStepDisabled || busy}
-                  onClick={() =>
-                    setActiveStep((step) =>
-                      Math.min(BUILDER_STEPS.length - 1, step + 1),
-                    )
-                  }
-                >
-                  Continue to {BUILDER_STEPS[activeStep + 1].label}
-                </Button>
-              ) : (
-                <Button variant="outline" asChild>
-                  <a href="/catalog">Back to library</a>
-                </Button>
-              )}
+              {activeStep === 2 ? (
+                <div className="grid gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm text-body">Set the order customers will see.</p>
+                    <Badge variant="outline">{selectedProducts.length} selected</Badge>
+                  </div>
+                  {selectedProducts.length ? (
+                    <ol className="grid gap-3">
+                      {selectedProducts.map((product, index) => {
+                        const activeLayout =
+                          layoutByProduct[product.id] ?? (index === 0 ? "hero" : "image");
+                        const image =
+                          product.images.find((item) => item.is_primary) ?? product.images[0];
+                        return (
+                          <li
+                            key={product.id}
+                            className="grid gap-4 rounded-control border border-hairline bg-canvas p-3 sm:grid-cols-[1fr_180px] sm:items-center"
+                          >
+                            <div className="grid min-w-0 grid-cols-[56px_1fr_auto] items-center gap-3">
+                              {image ? (
+                                <img
+                                  src={image.public_url}
+                                  alt=""
+                                  className="size-14 rounded-md object-cover"
+                                />
+                              ) : (
+                                <span className="size-14 rounded-md bg-surface-elevated" />
+                              )}
+                              <div className="min-w-0">
+                                <p className="uppercase-label text-muted">
+                                  {index + 1}. {product.sku}
+                                </p>
+                                <p className="mt-1 truncate text-sm font-semibold text-ink">
+                                  {product.name}
+                                </p>
+                              </div>
+                              <div className="flex gap-1">
+                                <Button
+                                  variant="outline"
+                                  size="icon"
+                                  disabled={index === 0}
+                                  aria-label={`Move ${product.name} up`}
+                                  onClick={() => moveSelected(product.id, -1)}
+                                >
+                                  <ArrowUp className="size-4" aria-hidden="true" />
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="icon"
+                                  disabled={index === selectedProducts.length - 1}
+                                  aria-label={`Move ${product.name} down`}
+                                  onClick={() => moveSelected(product.id, 1)}
+                                >
+                                  <ArrowDown className="size-4" aria-hidden="true" />
+                                </Button>
+                              </div>
+                            </div>
+                            <Field id={`layout-${product.id}`} label="Display layout">
+                              <Select
+                                id={`layout-${product.id}`}
+                                value={activeLayout}
+                                onChange={(event) =>
+                                  setProductLayout(
+                                    product.id,
+                                    event.target.value as ProductLayout,
+                                  )
+                                }
+                              >
+                                {PRODUCT_LAYOUT_OPTIONS.map((layout) => (
+                                  <option key={layout.id} value={layout.id}>
+                                    {layout.label}
+                                  </option>
+                                ))}
+                              </Select>
+                            </Field>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  ) : (
+                    <EmptyState
+                      title="No products to arrange"
+                      description="Choose at least one product to set the catalog order."
+                      action={
+                        <Button variant="outline" onClick={() => setActiveStep(1)}>
+                          Choose products
+                        </Button>
+                      }
+                    />
+                  )}
+                </div>
+              ) : null}
+
+              {activeStep === 3 ? (
+                <div className="grid gap-5">
+                  <div className="rounded-control border border-hairline bg-surface-soft p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-ink">Ready to share</p>
+                        <p className="mt-1 text-sm text-body">
+                          {selectedProducts.length} products in this edit
+                        </p>
+                      </div>
+                      <Badge variant={activeCatalog ? "default" : "outline"}>
+                        {activeCatalog ? "Saved catalog" : "Not saved yet"}
+                      </Badge>
+                    </div>
+                    <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                      <Button
+                        loading={busyAction === "share"}
+                        disabled={busy || !canSave}
+                        onClick={() => createShareLink()}
+                      >
+                        <Link2 className="size-4" aria-hidden="true" />
+                        Create link
+                      </Button>
+                      <Button
+                        variant="outline"
+                        loading={busyAction === "save"}
+                        disabled={busy || !canSave}
+                        onClick={saveCurrentCatalog}
+                      >
+                        <Save className="size-4" aria-hidden="true" />
+                        Save edit
+                      </Button>
+                      {data.vendor ? (
+                        <PdfDownloadButton
+                          vendor={data.vendor}
+                          categories={data.categories}
+                          products={selectedProducts}
+                          title={title}
+                          coverTitle={displayTitle}
+                          description={description}
+                          layoutByProduct={layoutByProduct}
+                          variant="outline"
+                        />
+                      ) : null}
+                    </div>
+                    <p className="mt-3 text-xs leading-5 text-muted">
+                      Creating a link saves the latest edit first. PDF export uses the
+                      current product order and layouts.
+                    </p>
+                  </div>
+
+                  <div className="rounded-control border border-hairline bg-canvas p-4">
+                    <p className="uppercase-label text-muted">Behavior signal</p>
+                    {sessionsForCatalog.length ? (
+                      <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+                        <Metric
+                          label="Opens"
+                          value={String(
+                            sessionsForCatalog.reduce(
+                              (total, session) => total + session.open_count,
+                              0,
+                            ),
+                          )}
+                        />
+                        <Metric
+                          label="Revisits"
+                          value={String(
+                            sessionsForCatalog.reduce(
+                              (total, session) => total + session.revisit_count,
+                              0,
+                            ),
+                          )}
+                        />
+                        <Metric
+                          label="Time"
+                          value={formatSeconds(
+                            sessionsForCatalog.reduce(
+                              (total, session) => total + session.total_time_seconds,
+                              0,
+                            ),
+                          )}
+                        />
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-sm leading-6 text-body">
+                        {activeCatalog
+                          ? "After sharing, opens, revisits, and time spent will appear here."
+                          : "Save this catalog to start tracking customer engagement."}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : null}
             </div>
-          </div>
-        </Card>
 
-        <aside className="hidden min-w-0 xl:sticky xl:top-6 xl:block">{preview}</aside>
+          </Card>
+
+          <aside aria-label="Customer preview" className="hidden min-h-0 min-w-0 @4xl:block">{preview}</aside>
+        </div>
       </div>
 
-      <details className="overflow-hidden rounded-panel border border-hairline bg-surface-soft shadow-xs xl:hidden">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring [&::-webkit-details-marker]:hidden">
-          Customer preview
-          <ChevronDown className="size-4 text-muted" aria-hidden="true" />
-        </summary>
-        <div className="border-t border-hairline p-3 sm:p-4">{preview}</div>
-      </details>
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="flex max-w-lg flex-col overflow-hidden">
+          <DialogHeader className="shrink-0"><DialogTitle>Customer preview</DialogTitle><DialogDescription>Cover and products in customer order.</DialogDescription></DialogHeader>
+          <div className="min-h-0 flex-1 overflow-hidden p-4">{preview}</div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
         <DialogContent className="max-w-xl">
@@ -792,18 +717,23 @@ function CatalogBuilderWorkspace({
   );
 }
 
-function BuilderStepRail({
+function BuilderStepBar({
   activeStep,
   onStepChange,
   disabled,
+  canOpenStep,
+  count,
 }: {
   activeStep: number;
   onStepChange: (step: number) => void;
   disabled: boolean;
+  canOpenStep: (step: number) => boolean;
+  count: number;
 }) {
+  const lastStep = activeStep === BUILDER_STEPS.length - 1;
   return (
-    <nav aria-label="Catalog builder steps" className="min-w-0">
-      <ol className="grid grid-cols-4 gap-2 lg:grid-cols-1">
+    <nav aria-label="Catalogue builder steps" className="grid min-w-0 shrink-0 gap-2 rounded-panel border border-hairline bg-surface-soft p-2 shadow-xs @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center">
+      <ol className="grid grid-cols-4 gap-1">
         {BUILDER_STEPS.map((step, index) => {
           const isActive = index === activeStep;
           const isComplete = index < activeStep;
@@ -811,17 +741,17 @@ function BuilderStepRail({
             <li key={step.label} className="min-w-0">
               <button
                 type="button"
-                disabled={disabled}
+                disabled={disabled || !canOpenStep(index)}
                 onClick={() => onStepChange(index)}
                 aria-current={isActive ? "step" : undefined}
-                className={`grid min-h-14 w-full min-w-0 grid-cols-[auto_1fr] items-center gap-3 rounded-control border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50 lg:min-h-20 lg:grid-cols-[36px_1fr] lg:items-start ${
+                className={`flex min-h-14 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-control border px-0.5 py-1 text-center sm:min-h-11 sm:flex-row sm:gap-2 sm:px-2 sm:text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:opacity-50 ${
                   isActive
                     ? "border-accent bg-surface-card shadow-xs"
                     : "border-transparent text-body hover:border-hairline hover:bg-surface-soft"
                 }`}
               >
                 <span
-                  className={`grid size-8 place-items-center rounded-full text-xs font-semibold ${
+                  className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${
                     isActive
                       ? "bg-accent text-on-primary"
                       : isComplete
@@ -832,23 +762,23 @@ function BuilderStepRail({
                 >
                   {isComplete ? <Check className="size-4" /> : index + 1}
                 </span>
-                <span className="min-w-0">
-                  <span
-                    className={`block truncate text-xs font-semibold lg:text-sm ${
-                      isActive ? "text-ink" : "text-body"
-                    }`}
-                  >
-                    {step.label}
-                  </span>
-                  <span className="mt-1 hidden text-xs leading-5 text-muted lg:block">
-                    {step.title}
-                  </span>
-                </span>
+                <span className="min-w-0 break-words text-xs font-semibold">{step.label}</span>
               </button>
             </li>
           );
         })}
       </ol>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2 @3xl:border-t-0 @3xl:pt-0">
+        <Badge variant="outline">{count} selected</Badge>
+        <div className="flex flex-wrap gap-1">
+          {activeStep > 0 && <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onStepChange(activeStep - 1)}>
+            <ArrowLeft size={16} aria-hidden="true" /> Back
+          </Button>}
+          {!lastStep && <Button size="sm" disabled={disabled || !canOpenStep(activeStep + 1)} onClick={() => onStepChange(activeStep + 1)}>
+              Next <ArrowRight size={16} aria-hidden="true" />
+            </Button>}
+        </div>
+      </div>
     </nav>
   );
 }
@@ -867,15 +797,13 @@ function BuilderPreview({
   layoutByProduct: Record<string, ProductLayout>;
 }) {
   return (
-    <Card className="overflow-hidden">
-      <div className="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
-        <div>
-          <p className="text-sm font-semibold text-ink">Customer preview</p>
-          <p className="mt-0.5 text-xs text-muted">Live catalog cover and product order</p>
-        </div>
+    <Card className="flex h-full min-h-0 flex-col overflow-hidden bg-surface-card">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-4 py-3">
+        <h3 className="text-sm font-semibold text-ink">Customer preview</h3>
         <Badge variant="outline">{products.length} items</Badge>
       </div>
-      <div className="max-h-[calc(100dvh-16rem)] overflow-y-auto p-4 scrollbar-thin">
+      <div role="region" aria-label="Preview cover and products" tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface-soft p-4 scrollbar-thin focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring">
         <div className="flex items-center justify-between gap-3">
           {vendor.logo_url ? (
             <img
@@ -893,14 +821,10 @@ function BuilderPreview({
           </span>
         </div>
         <div className="mt-6">
-          <p className="uppercase-label text-muted">Materials edit</p>
           <h3 className="mt-2 break-words text-2xl font-semibold leading-tight tracking-tight text-ink">
             {title || "Untitled catalog"}
           </h3>
-          <p className="mt-3 whitespace-pre-line text-sm leading-6 text-body">
-            {description || "Add a short note to introduce this catalog."}
-          </p>
-          <div className="vizora-stripe mt-5 h-1 w-28" />
+          {description && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-body">{description}</p>}
         </div>
         <div className="mt-5 grid gap-4">
           {products.map((product, index) => (
@@ -1060,7 +984,7 @@ function getCatalogDescription(catalog: Catalog) {
   const options = catalog.options;
   if (options && typeof options === "object" && !Array.isArray(options)) {
     const descriptionValue = (options as Record<string, unknown>).description;
-    if (typeof descriptionValue === "string" && descriptionValue.trim()) {
+    if (typeof descriptionValue === "string") {
       return descriptionValue;
     }
   }

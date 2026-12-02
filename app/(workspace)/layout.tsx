@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
-import { WorkspaceFrame } from "@/components/app/admin-nav";
+import { WorkspaceFrame } from "@/components/app/workspace-frame";
 import { WorkspaceRoleProvider } from "@/components/app/workspace-role-context";
 import { requireVendorPage } from "@/lib/supabase/auth";
 import { normalizeWorkspaceRole, workspaceRoleCookie } from "@/lib/workspace-role";
@@ -13,10 +13,10 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   return (
     <WorkspaceRoleProvider initialRole={role}>
       <div className="workspace-shell min-h-screen bg-surface-soft text-ink">
-        <a href="#workspace-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-control focus:border focus:border-hairline focus:bg-surface-soft focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ink">
+        <a href="#workspace-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-hairline focus:bg-surface-soft focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ink">
           Skip to workspace content
         </a>
-        <WorkspaceFrame businessName={vendor.business_name || "My showroom"} initialDark={theme?.value === "dark"} initialSidebarOpen={cookieStore.get("sidebar_state")?.value !== "false"}>
+        <WorkspaceFrame businessName={vendor.business_name || "My showroom"} initialDark={theme?.value === "dark"}>
           {children}
         </WorkspaceFrame>
       </div>

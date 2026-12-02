@@ -3,10 +3,19 @@ import { fail, ok, parseRouteError } from "@/lib/api";
 import { requireVendor, VendorAccessError, type VendorContext } from "@/lib/supabase/auth";
 import { signStorageObjects } from "@/lib/supabase/server";
 import { catalogueProducts, checked, pageSize } from "@/lib/catalogue/service";
+import { productOverview } from "@/lib/catalogue/overview";
 import { fieldsSchema, hintsSchema, maxPdfBytes, pdfError } from "@/lib/catalogue/model.mjs";
 
 const uuid = z.string().uuid();
 const offset = z.coerce.number().int().min(0).max(1_000_000).default(0);
+const timeZone = z.string().max(100).refine(value => {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}, "Invalid time zone").default("UTC");
 const querySchema = z.discriminatedUnion("view", [
   z.object({ view: z.literal("products"), offset, status: z.enum(["active", "archived"]).optional(),
     category: uuid.optional(), brand: z.string().max(500).optional(), material: z.string().max(500).optional(), search: z.string().max(120).optional() }),
@@ -14,6 +23,7 @@ const querySchema = z.discriminatedUnion("view", [
   z.object({ view: z.literal("review"), offset, document: uuid.optional(),
     status: z.enum(["draft", "pending_review", "rejected"]).default("pending_review") }),
   z.object({ view: z.literal("metrics") }),
+  z.object({ view: z.literal("overview"), timeZone }),
 ]);
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("retry"), id: uuid }),
@@ -29,6 +39,7 @@ export async function GET(request: Request) {
     const { client, vendor } = context;
     const query = querySchema.parse(Object.fromEntries(new URL(request.url).searchParams));
     if (query.view === "products") return ok(await catalogueProducts(context, query));
+    if (query.view === "overview") return ok(await productOverview(context, query.timeZone));
     if (query.view === "metrics") {
       const products = () => client.from("products").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id);
       const candidates = () => client.from("catalogue_candidates").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id);

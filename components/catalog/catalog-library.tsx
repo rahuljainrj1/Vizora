@@ -1,32 +1,30 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   BookOpen,
   Check,
   Clock3,
   Copy,
-  ExternalLink,
   Eye,
+  FileText,
   Link2,
-  Package,
   Pencil,
   Plus,
   RotateCcw,
   Search,
-  X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useCopyToClipboard, useToast } from "@/components/app/toast";
 import {
   EmptyState,
   ErrorState,
-  WorkspaceLoading,
 } from "@/components/app/workspace-feedback";
-import { WorkspaceSplitView } from "@/components/app/workspace-split-view";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CatalogueBrowser, CatalogueImage } from "./catalogue-browser";
 import { useWorkspaceRole } from "@/components/app/workspace-role-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,9 +39,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { apiFetch } from "@/lib/client-api";
 import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
-import { cn, formatSeconds } from "@/lib/utils";
+import { formatSeconds } from "@/lib/utils";
 import type {
-  BootstrapData,
   Catalog,
   CatalogSession,
   ProductWithImages,
@@ -70,7 +67,7 @@ const sortOptions = [
   { value: "items", label: "Most items" },
 ];
 
-type CatalogLibraryItem = {
+export type CatalogLibraryItem = {
   catalog: Catalog;
   products: ProductWithImages[];
   stats: ReturnType<typeof getSessionTotals>;
@@ -95,11 +92,11 @@ export function CatalogLibrary() {
   const [shareUrl, setShareUrl] = useState("");
   const [shareTitle, setShareTitle] = useState("");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [isSelectionLink, setIsSelectionLink] = useState(false);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortBy, setSortBy] = useState("updated");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const selectedId = useSearchParams().get("catalog");
 
   const productById = useMemo(
     () => new Map(data?.products.map((product) => [product.id, product]) ?? []),
@@ -168,12 +165,8 @@ export function CatalogLibrary() {
       });
   }, [catalogItems, query, sortBy, statusFilter]);
 
-  const selectedItem =
-    filteredItems.find((item) => item.catalog.id === selectedId) ??
-    filteredItems[0] ??
-    null;
-  const hasActiveFilters =
-    Boolean(query.trim()) || statusFilter !== "all" || sortBy !== "updated";
+  const selectedItem = catalogItems.find(item => item.catalog.id === selectedId);
+  const hasActiveFilters = Boolean(query.trim()) || statusFilter !== "all" || sortBy !== "updated";
 
   function clearFilters() {
     setQuery("");
@@ -181,13 +174,9 @@ export function CatalogLibrary() {
     setSortBy("updated");
   }
 
-  function selectCatalog(catalogId: string) {
-    setSelectedId(catalogId);
-    setMobileDetailOpen(true);
-  }
-
   async function createShareLink(catalog: Catalog) {
     setBusyCatalogId(catalog.id);
+    setIsSelectionLink(false);
     try {
       const result = await apiFetch<{ session: CatalogSession; url: string }>(
         "/api/catalog-sessions",
@@ -218,498 +207,150 @@ export function CatalogLibrary() {
     }
   }
 
-  if (isLoading) return <WorkspaceLoading />;
-
-  if (loadError && !data) {
-    return (
-      <ErrorState
-        title="Couldn’t load catalogs"
-        description={
-          loadError instanceof Error ? loadError.message : "Please try again."
-        }
-        onRetry={() => void refetch()}
-      />
-    );
+  async function shareSelection(catalog: Catalog, productIds: string[]) {
+    setBusyCatalogId(catalog.id);
+    try {
+      const title = `${getCatalogDisplayTitle(catalog)} selection`;
+      const result = await apiFetch<{ url: string }>("/api/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ catalogId: catalog.id, title, productIds }),
+      });
+      setIsSelectionLink(true);
+      setShareTitle(title);
+      setShareUrl(result.url);
+      setShareDialogOpen(true);
+      void invalidateWorkspaceQueries();
+      return true;
+    } catch (error) {
+      pushToast({ tone: "error", title: "Couldn’t share selection", description: (error as Error).message });
+      return false;
+    } finally {
+      setBusyCatalogId(null);
+    }
   }
 
-  const emptyDetail = (
-    <EmptyState
-      icon={<BookOpen className="size-5" aria-hidden="true" />}
-      title={filteredItems.length ? "Select a catalog" : "No catalogs in this view"}
-      description={
-        filteredItems.length
-          ? "Choose a catalog to review its products, engagement, and sharing actions."
-          : hasActiveFilters
-            ? "Try a different search or filter to find a saved catalog."
-            : isOwner
-              ? "Create a curated product selection to share with your customers."
-              : "Catalogs created by the workspace owner will appear here."
-      }
-      action={
-        hasActiveFilters ? (
-          <Button variant="outline" onClick={clearFilters}>
-            Clear filters
-          </Button>
-        ) : isOwner ? (
-          <Button asChild>
-            <Link href="/catalog/create-catalog">
-              <Plus className="size-4" aria-hidden="true" />
-              Create catalog
-            </Link>
-          </Button>
-        ) : undefined
-      }
-    />
-  );
+  if (isLoading) return <div role="status" className="grid grid-cols-2 gap-4 p-4 md:grid-cols-3 md:p-6 xl:grid-cols-4">
+    <span className="sr-only">Loading saved catalogues</span>
+    {Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="aspect-[4/5] bg-surface-card motion-reduce:animate-none" />)}
+  </div>;
+
+  if (loadError && !data) return <ErrorState title="Couldn’t load catalogues" description={loadError.message} onRetry={() => void refetch()} />;
 
   return (
-    <div className="grid gap-4">
-      <WorkspaceSplitView
-        listLabel="Catalog list"
-        detailLabel={selectedItem?.coverTitle ?? "Catalog details"}
-        mobileDetailOpen={mobileDetailOpen}
-        onBack={() => setMobileDetailOpen(false)}
-        emptyDetail={emptyDetail}
-        list={
-          <div className="min-h-full">
-            <div className="sticky top-0 z-10 space-y-3 border-b border-hairline bg-surface-soft/95 p-4 backdrop-blur-md">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-semibold text-ink">
-                    {filteredItems.length}{" "}
-                    {filteredItems.length === 1 ? "catalog" : "catalogs"}
-                  </p>
-                  {!isOwner ? <Badge variant="outline">Read-only</Badge> : null}
-                </div>
-                {hasActiveFilters ? (
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-xs font-semibold text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                  >
-                    <X className="size-3.5" aria-hidden="true" />
-                    Clear
-                  </button>
-                ) : null}
-              </div>
-
-              <label className="relative block">
-                <span className="sr-only">Search catalogs</span>
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
-                  aria-hidden="true"
-                />
-                <Input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search title, description, or SKU"
-                  className="pl-10"
-                />
-              </label>
-
-              <div className="grid grid-cols-2 gap-2">
-                <label className="min-w-0">
-                  <span className="sr-only">Filter catalogs</span>
-                  <Select
-                    value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value)}
-                    className="px-2 text-xs"
-                  >
-                    {statusOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-                <label className="min-w-0">
-                  <span className="sr-only">Sort catalogs</span>
-                  <Select
-                    value={sortBy}
-                    onChange={(event) => setSortBy(event.target.value)}
-                    className="px-2 text-xs"
-                  >
-                    {sortOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-              </div>
-            </div>
-
-            {filteredItems.length ? (
-              <div className="divide-y divide-hairline" role="list">
-                {filteredItems.map((item) => (
-                  <CatalogRow
-                    key={item.catalog.id}
-                    item={item}
-                    selected={item.catalog.id === selectedItem?.catalog.id}
-                    onSelect={() => selectCatalog(item.catalog.id)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="p-4">
-                <EmptyState
-                  icon={<Search className="size-5" aria-hidden="true" />}
-                  title={catalogItems.length ? "No matching catalogs" : "No catalogs yet"}
-                  description={
-                    catalogItems.length
-                      ? "Clear the current filters to return to the full library."
-                      : isOwner
-                        ? "Build your first catalog from the product library."
-                        : "Saved catalogs will appear here when they are available."
-                  }
-                  action={
-                    catalogItems.length ? (
-                      <Button variant="outline" onClick={clearFilters}>
-                        Clear filters
-                      </Button>
-                    ) : isOwner ? (
-                      <Button asChild>
-                        <Link href="/catalog/create-catalog">
-                          <Plus className="size-4" aria-hidden="true" />
-                          Create catalog
-                        </Link>
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              </div>
-            )}
-          </div>
-        }
-        detail={
-          selectedItem ? (
-            <CatalogDetail
-              item={selectedItem}
-              data={data}
-              isOwner={isOwner}
-              busy={busyCatalogId === selectedItem.catalog.id}
-              onCreateShareLink={() => void createShareLink(selectedItem.catalog)}
-              copiedKey={copiedKey}
-              onCopy={(text, key, title) => copy(text, key, title)}
-            />
-          ) : null
-        }
-      />
-
-      {isOwner ? (
-        <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
-          <DialogContent className="max-w-xl">
-            <DialogHeader>
-              <DialogTitle>{shareTitle || "Catalog link ready"}</DialogTitle>
-              <DialogDescription>
-                Copy this customer-ready link for WhatsApp, or open it to review the
-                read-only catalog experience.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-5 px-5 pb-6 sm:px-7 sm:pb-7">
-              <div className="rounded-control border border-hairline bg-surface-card p-4">
-                <p className="text-xs font-semibold text-muted">Catalog URL</p>
-                <a
-                  href={shareUrl}
-                  className="mt-2 block break-all text-sm leading-6 text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {shareUrl}
-                </a>
-              </div>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Button
-                  className="flex-1"
-                  onClick={() =>
-                    void copy(shareUrl, "catalog-share-link", "Share link copied")
-                  }
-                >
-                  {copiedKey === "catalog-share-link" ? (
-                    <Check className="size-4" aria-hidden="true" />
-                  ) : (
-                    <Copy className="size-4" aria-hidden="true" />
-                  )}
-                  {copiedKey === "catalog-share-link" ? "Copied" : "Copy link"}
-                </Button>
-                <Button variant="outline" className="flex-1" asChild>
-                  <a href={shareUrl} target="_blank" rel="noreferrer">
-                    <ExternalLink className="size-4" aria-hidden="true" />
-                    Open catalog
-                  </a>
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      ) : null}
-    </div>
-  );
-}
-
-function CatalogRow({
-  item,
-  selected,
-  onSelect,
-}: {
-  item: CatalogLibraryItem;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const image = item.thumbnails[0];
-
-  return (
-    <button
-      type="button"
-      role="listitem"
-      aria-current={selected ? "true" : undefined}
-      onClick={onSelect}
-      className={cn(
-        "grid w-full grid-cols-[64px_minmax(0,1fr)] items-center gap-3 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring",
-        selected ? "bg-accent-soft/60" : "hover:bg-surface-card",
-      )}
-    >
-      {image ? (
-        <img
-          src={image.public_url}
-          alt=""
-          className="size-16 rounded-control border border-hairline bg-surface-card object-cover"
+    <>
+      {selectedItem ? (
+        <CatalogueBrowser key={selectedItem.catalog.id} item={selectedItem} busy={busyCatalogId === selectedItem.catalog.id}
+          onShare={ids => shareSelection(selectedItem.catalog, ids)}
+          actions={<>
+            {isOwner && <Button size="sm" variant="outline" asChild><Link href={`/catalog/create-catalog?id=${selectedItem.catalog.id}`}>
+              <Pencil size={16} aria-hidden="true" /> Edit catalogue
+            </Link></Button>}
+            {data?.vendor && <PdfDownloadButton vendor={data.vendor} categories={data.categories} products={selectedItem.products}
+              title={selectedItem.catalog.title} coverTitle={selectedItem.coverTitle} description={selectedItem.description}
+              layoutByProduct={selectedItem.layoutByProduct} variant="outline" />}
+            {isOwner && <Button size="sm" variant="outline" loading={busyCatalogId === selectedItem.catalog.id} disabled={!selectedItem.products.length} onClick={() => void createShareLink(selectedItem.catalog)}>
+              <Link2 size={16} aria-hidden="true" /> Share full catalogue
+            </Button>}
+          </>}
+          engagement={<>
+            <Metric icon={<Eye />} label="Opens" value={String(selectedItem.stats.opens)} />
+            <Metric icon={<RotateCcw />} label="Revisits" value={String(selectedItem.stats.revisits)} />
+            <Metric icon={<Clock3 />} label="Time spent" value={formatSeconds(selectedItem.stats.time)} />
+            <Metric icon={<Link2 />} label="Share links" value={String(selectedItem.stats.links)} />
+          </>}
         />
       ) : (
-        <span className="grid size-16 place-items-center rounded-control border border-hairline bg-surface-card text-muted">
-          <BookOpen className="size-5" aria-hidden="true" />
-        </span>
-      )}
-      <span className="min-w-0">
-        <span className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline">{item.products.length} items</Badge>
-          {item.stats.links ? (
-            <Badge variant="accent">{item.stats.links} links</Badge>
-          ) : null}
-        </span>
-        <span className="mt-2 block truncate text-sm font-semibold text-ink">
-          {item.coverTitle}
-        </span>
-        <span className="mt-1 block truncate text-xs leading-5 text-muted">
-          Updated {formatDate(item.catalog.updated_at)}
-        </span>
-      </span>
-    </button>
-  );
-}
-
-function CatalogDetail({
-  item,
-  data,
-  isOwner,
-  busy,
-  onCreateShareLink,
-  copiedKey,
-  onCopy,
-}: {
-  item: CatalogLibraryItem;
-  data: BootstrapData | null;
-  isOwner: boolean;
-  busy: boolean;
-  onCreateShareLink: () => void;
-  copiedKey: string | null;
-  onCopy: (text: string, key: string, title: string) => Promise<boolean>;
-}) {
-  return (
-    <article className="grid gap-6">
-      <CatalogCover item={item} />
-
-      <header className="grid gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">{item.products.length} products</Badge>
-          <Badge variant={item.stats.links ? "accent" : "outline"}>
-            {item.stats.links} {item.stats.links === 1 ? "link" : "links"}
-          </Badge>
-          {!isOwner ? <Badge variant="outline">Read-only</Badge> : null}
-        </div>
-        <div>
-          <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink">
-            {item.coverTitle}
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
-            {item.description}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted">
-          <span>Created {formatDate(item.catalog.created_at)}</span>
-          <span>Updated {formatDate(item.catalog.updated_at)}</span>
-          <span>
-            {item.stats.lastOpened
-              ? `Last opened ${formatDate(item.stats.lastOpened)}`
-              : "Not opened yet"}
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          {isOwner ? (
-            <Button variant="outline" asChild>
-              <Link href={`/catalog/create-catalog?id=${item.catalog.id}`}>
-                <Pencil className="size-4" aria-hidden="true" />
-                Edit catalog
-              </Link>
-            </Button>
-          ) : null}
-          {data?.vendor ? (
-            <PdfDownloadButton
-              vendor={data.vendor}
-              categories={data.categories}
-              products={item.products}
-              title={item.catalog.title}
-              coverTitle={item.coverTitle}
-              description={item.description}
-              layoutByProduct={item.layoutByProduct}
-              variant="outline"
-              className="flex-1 sm:flex-none"
-            />
-          ) : null}
-          {isOwner ? (
-            <Button
-              loading={busy}
-              disabled={!item.products.length}
-              onClick={onCreateShareLink}
-            >
-              <Link2 className="size-4" aria-hidden="true" />
-              {busy ? "Creating link…" : "Create share link"}
-            </Button>
-          ) : null}
-        </div>
-      </header>
-
-      <section aria-labelledby="catalog-engagement-heading" className="grid gap-3">
-        <h3
-          id="catalog-engagement-heading"
-          className="text-sm font-semibold text-ink"
-        >
-          Engagement
-        </h3>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Metric icon={<Eye />} label="Opens" value={String(item.stats.opens)} />
-          <Metric
-            icon={<RotateCcw />}
-            label="Revisits"
-            value={String(item.stats.revisits)}
-          />
-          <Metric
-            icon={<Clock3 />}
-            label="Time spent"
-            value={formatSeconds(item.stats.time)}
-          />
-          <Metric
-            icon={<Link2 />}
-            label="Share links"
-            value={String(item.stats.links)}
-          />
-        </div>
-      </section>
-
-      <section aria-labelledby="catalog-products-heading" className="grid gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <h3 id="catalog-products-heading" className="text-sm font-semibold text-ink">
-            Included products
-          </h3>
-          {isOwner ? (
-            <Button variant="ghost" size="sm" asChild>
-              <Link href={`/catalog/create-catalog?id=${item.catalog.id}`}>
-                Manage order
-              </Link>
-            </Button>
-          ) : null}
-        </div>
-        {item.products.length ? (
-          <div className="overflow-hidden rounded-panel border border-hairline bg-surface-soft">
-            {item.products.map((product, index) => {
-              const image =
-                product.images.find((productImage) => productImage.is_primary) ??
-                product.images[0];
-              return (
-                <div
-                  key={product.id}
-                  className="flex items-center gap-3 border-b border-hairline p-3 last:border-b-0"
-                >
-                  <span className="w-5 shrink-0 text-xs font-semibold text-muted">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                  {image ? (
-                    <img
-                      src={image.public_url}
-                      alt=""
-                      className="size-14 shrink-0 rounded-control border border-hairline bg-surface-card object-cover"
-                    />
-                  ) : (
-                    <span className="grid size-14 shrink-0 place-items-center rounded-control border border-hairline bg-surface-card text-muted">
-                      <Package className="size-5" aria-hidden="true" />
-                    </span>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-ink">
-                      {product.name}
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                      <span>{product.sku}</span>
-                      <span>{product.category?.name ?? "Uncategorized"}</span>
-                      {item.layoutByProduct[product.id] ? (
-                        <span className="capitalize">
-                          {item.layoutByProduct[product.id]} layout
-                        </span>
-                      ) : null}
-                    </div>
+        <section aria-labelledby="saved-catalogues-heading" className="mx-auto grid max-w-[100rem] gap-5 bg-canvas px-4 py-5 md:px-6 md:py-6">
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="saved-catalogues-heading" className="text-2xl font-semibold tracking-tight">Saved catalogues</h2>
+              <p className="mt-1 text-sm text-muted">{catalogItems.length} {catalogItems.length === 1 ? "catalogue" : "catalogues"}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="secondary"><Link href="/catalogue?tab=documents"><FileText size={16} aria-hidden="true" /> PDF imports</Link></Button>
+              {isOwner && <Button asChild><Link href="/catalog/create-catalog"><Plus size={16} aria-hidden="true" /> Create catalogue</Link></Button>}
+            </div>
+          </header>
+          {selectedId && <p role="status" className="rounded-control border border-hairline bg-surface-card p-3 text-sm">This saved catalogue is unavailable.</p>}
+          {loadError && <p role="status" className="rounded-control border border-hairline bg-surface-card p-3 text-sm">Showing the last loaded catalogues. <button className="underline" onClick={() => void refetch()}>Retry</button></p>}
+          {catalogItems.length > 0 && <Card className="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+            <label className="relative block">
+              <span className="sr-only">Search saved catalogues</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              <Input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search saved catalogues…" className="pl-10" />
+            </label>
+            <Select aria-label="Filter saved catalogues" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
+              {statusOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </Select>
+            <Select aria-label="Sort saved catalogues" value={sortBy} onChange={event => setSortBy(event.target.value)}>
+              {sortOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </Select>
+          </Card>}
+          {filteredItems.length ? <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+            {filteredItems.map(item => <li key={item.catalog.id} className="min-w-0">
+              <Card className="h-full overflow-hidden">
+                <Link href={`/catalogue?catalog=${item.catalog.id}`} className="group block h-full rounded-panel focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring">
+                  <CatalogueImage image={item.thumbnails[0]} className="aspect-[4/3]" />
+                  <div className="grid gap-2 p-3 sm:p-4">
+                    <h3 className="truncate text-sm font-semibold group-hover:underline sm:text-base" title={item.coverTitle}>{item.coverTitle}</h3>
+                    <p className="text-xs text-muted">{item.products.length} {item.products.length === 1 ? "product" : "products"}</p>
+                    <p className="text-xs text-muted">Updated {formatDate(item.catalog.updated_at)}</p>
+                    {item.stats.links > 0 && <Badge className="w-fit" variant="outline">{item.stats.links} {item.stats.links === 1 ? "share link" : "share links"}</Badge>}
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Copy SKU ${product.sku}`}
-                    onClick={() =>
-                      void onCopy(product.sku, product.id, "SKU copied")
-                    }
-                  >
-                    {copiedKey === product.id ? (
-                      <Check className="size-4" aria-hidden="true" />
-                    ) : (
-                      <Copy className="size-4" aria-hidden="true" />
-                    )}
-                  </Button>
-                </div>
-              );
-            })}
+                </Link>
+              </Card>
+            </li>)}
+          </ul> : <EmptyState icon={<BookOpen size={20} aria-hidden="true" />}
+            title={catalogItems.length ? "No matching catalogues" : "No saved catalogues yet"}
+            description={catalogItems.length ? (query ? `No results for “${query}”.` : "Try a different filter.") : isOwner ? "Build a catalogue from the products in your library." : "Catalogues created by your workspace owner will appear here."}
+            action={hasActiveFilters ? <Button variant="outline" onClick={clearFilters}>Clear filters</Button> : undefined} />}
+        </section>
+      )}
+      <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{shareTitle || "Link ready"}</DialogTitle>
+            <DialogDescription>
+              {isSelectionLink ? "The customer can view these products, shortlist items, and add their own notes." : "Anyone with the link can view this catalogue."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-5 px-5 pb-6 sm:px-7 sm:pb-7">
+            <div className="rounded-control border border-hairline bg-surface-card p-4">
+              <p className="text-xs font-semibold text-muted">Share link</p>
+              <a
+                href={shareUrl}
+                className="mt-2 block break-all text-sm leading-6 text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {shareUrl}
+              </a>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Button
+                className="flex-1"
+                onClick={() =>
+                  void copy(shareUrl, shareUrl, "Share link copied")
+                }
+              >
+                {copiedKey === shareUrl ? (
+                  <Check className="size-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="size-4" aria-hidden="true" />
+                )}
+                {copiedKey === shareUrl ? "Copied" : "Copy link"}
+              </Button>
+              <Button variant="outline" className="flex-1" asChild>
+                <a href={`https://wa.me/?text=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer">
+                  Share on WhatsApp
+                </a>
+              </Button>
+            </div>
           </div>
-        ) : (
-          <div className="rounded-control border border-dashed border-hairline-strong bg-surface-soft p-5 text-sm leading-6 text-muted">
-            This catalog has no available products. Edit it to add products before
-            downloading or sharing.
-          </div>
-        )}
-      </section>
-    </article>
-  );
-}
-
-function CatalogCover({ item }: { item: CatalogLibraryItem }) {
-  return (
-    <div className="grid aspect-[16/9] grid-cols-3 gap-px overflow-hidden rounded-panel border border-hairline bg-hairline">
-      {[0, 1, 2].map((index) => {
-        const image = item.thumbnails[index];
-        return image ? (
-          <img
-            key={image.id}
-            src={image.public_url}
-            alt={image.alt_text ?? item.coverTitle}
-            className="h-full w-full bg-surface-card object-cover"
-          />
-        ) : (
-          <div
-            key={index}
-            className="grid place-items-center bg-surface-card text-muted"
-          >
-            <BookOpen className="size-6" aria-hidden="true" />
-          </div>
-        );
-      })}
-    </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -806,12 +447,6 @@ function getSessionTotals(catalogId: string, sessions: CatalogSession[]) {
       (sum, session) => sum + session.total_time_seconds,
       0,
     ),
-    lastOpened:
-      matchingSessions
-        .map((session) => session.last_opened_at)
-        .filter((value): value is string => Boolean(value))
-        .sort()
-        .at(-1) ?? null,
   };
 }
 

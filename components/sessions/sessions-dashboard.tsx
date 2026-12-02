@@ -71,7 +71,11 @@ const activityLabels: Record<SessionEvent["event_type"], string> = {
   revisit: "Customer returned",
 };
 
-export function SessionsDashboard({ appUrl }: { appUrl: string }) {
+export function SessionsDashboard({ appUrl, initialStatus = "active", initialSessionId }: {
+  appUrl: string;
+  initialStatus?: "active" | "all";
+  initialSessionId?: string;
+}) {
   const {
     data = null,
     error: loadError,
@@ -82,9 +86,8 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
   const { pushToast } = useToast();
   const { copy, copiedKey } = useCopyToClipboard();
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("active");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const [status, setStatus] = useState<string>(initialStatus);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSessionId ?? null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [archiveTarget, setArchiveTarget] =
     useState<CustomerSessionSummary | null>(null);
@@ -116,7 +119,6 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
 
   const selectedSession =
     filteredSessions.find((session) => session.id === selectedId) ??
-    filteredSessions[0] ??
     null;
   const hasActiveFilters = Boolean(query.trim()) || status !== "active";
 
@@ -126,8 +128,7 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
   }
 
   function selectSession(sessionId: string) {
-    setSelectedId(sessionId);
-    setMobileDetailOpen(true);
+    setSelectedId(current => current === sessionId ? null : sessionId);
   }
 
   function sessionUrl(session: CustomerSessionSummary) {
@@ -184,7 +185,6 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
       setSelectedId(result.session.id);
       setStatus("active");
       setQuery("");
-      setMobileDetailOpen(false);
       pushToast({
         tone: "success",
         title: "Session duplicated",
@@ -261,9 +261,19 @@ export function SessionsDashboard({ appUrl }: { appUrl: string }) {
       <WorkspaceSplitView
         listLabel="Customer session list"
         detailLabel={selectedSession?.title ?? "Session details"}
-        mobileDetailOpen={mobileDetailOpen}
-        onBack={() => setMobileDetailOpen(false)}
-        emptyDetail={emptyDetail}
+        listHidden={!data?.sessions?.length}
+        emptyDetail={
+          data?.sessions?.length ? (
+            <div className="space-y-4">
+              <h2 className="text-lg font-semibold">Customer sessions overview</h2>
+              <dl className="rounded-control border border-hairline bg-surface-soft p-4">
+                <dt className="text-sm text-muted">Customer sessions</dt>
+                <dd className="mt-1 text-2xl font-semibold tabular-nums">{data?.sessions.length ?? 0}</dd>
+              </dl>
+              {emptyDetail}
+            </div>
+          ) : emptyDetail
+        }
         list={
           <div className="min-h-full">
             <div className="sticky top-0 z-10 space-y-3 border-b border-hairline bg-surface-soft/95 p-4 backdrop-blur-md">

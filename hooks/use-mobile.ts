@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-const mobileQuery = "(width < 48rem)";
+const mobileQuery = "(width < 768px)";
 
 function subscribe(listener: () => void) {
   const query = window.matchMedia(mobileQuery);

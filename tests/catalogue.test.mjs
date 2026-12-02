@@ -1,8 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
+import { promisify } from "node:util";
+import { createElement } from "react";
+import { Document, Image, Page, Text, renderToFile } from "@react-pdf/renderer";
 import { categorySurfaces, extractPage, fieldsSchema, maxPdfBytes, pdfError } from "../lib/catalogue/model.mjs";
 import { extractPdf } from "../scripts/catalogue-extractor.mjs";
 
@@ -45,6 +49,16 @@ test("labelled products and product tables produce separate candidates", () => {
   assert.deepEqual(extractPage("Contact us\nShowroom brochure 2026"), []);
 });
 
+test("slab spec blocks extract product titles and sizes without inventing SKUs", () => {
+  const text = "Onyx Thunder\n—\nSurface - Polish\nSize - 79x26Ocm\nThickness - 15mm\nType - Color body";
+  const [product] = extractPage(text);
+  assert.deepEqual(product.fields, {
+    name: "Onyx Thunder", dimensions: "79x260cm", finish: "Polish", thickness: "15mm", material: "Color body",
+  });
+  assert.match(product.evidence, /79x26Ocm/);
+  assert.deepEqual(extractPage("Cutout Design\nSize - 79x260cm\nThickness - 15mm"), []);
+});
+
 test("real manufacturer-style PDF yields a product, source preview and embedded image", async () => {
   const work = await mkdtemp(join(tmpdir(), "catalogue-test-"));
   const assets = [];
@@ -54,7 +68,7 @@ test("real manufacturer-style PDF yields a product, source preview and embedded 
       async (kind, name, bytes, mime) => {
         assets.push({ kind, name, length: bytes.length, mime });
         return kind + "/" + name;
-      }, async value => { progress.push(value); }, { ai: false });
+      }, async value => { progress.push(value); });
     assert.equal(pages, 3);
     assert.deepEqual(progress, [33, 66, 99]);
     assert.equal(candidates.length, 1);
@@ -70,6 +84,33 @@ test("real manufacturer-style PDF yields a product, source preview and embedded 
     assert.ok(candidate.image);
     assert.deepEqual(assets.map(asset => asset.mime), ["image/jpeg", "image/png"]);
     assert.ok(assets.every(asset => asset.length > 1000));
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});
+
+test("local OCR reads specs from an image-only PDF", async () => {
+  const work = await mkdtemp(join(tmpdir(), "catalogue-ocr-test-"));
+  const source = join(work, "source.pdf");
+  const raster = join(work, "raster");
+  const input = join(work, "scan.pdf");
+  const run = promisify(execFile);
+  try {
+    const lines = ["Quartz Sample", "Size - 79x300cm", "Surface - Polish", "Thickness - 15mm", "Type - Color body"];
+    await renderToFile(createElement(Document, null,
+      createElement(Page, { size: "A5", style: { padding: 32 } },
+        ...lines.map(line => createElement(Text, { key: line, style: { fontSize: 16 } }, line)))), source);
+    await run("pdftoppm", ["-scale-to", "1100", "-png", "-singlefile", source, raster]);
+    await renderToFile(createElement(Document, null,
+      createElement(Page, { size: "A5" },
+        createElement(Image, { src: raster + ".png", style: { width: "100%" } }))), input);
+    assert.equal((await run("pdftotext", [input, "-"])).stdout.trim(), "");
+
+    const { candidates } = await extractPdf(input, work, {}, async (kind, name) => kind + "/" + name, async () => {});
+    assert.equal(candidates.length, 1);
+    assert.equal(candidates[0].fields.name, "Quartz Sample");
+    assert.equal(candidates[0].fields.dimensions, "79x300cm");
+    assert.equal(candidates[0].original.method, "local-ocr");
   } finally {
     await rm(work, { recursive: true, force: true });
   }

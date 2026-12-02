@@ -326,7 +326,7 @@ export default function HomePage() {
         </dl>
         <p className="mt-6 border-t border-hairline pt-4 text-sm leading-6 text-body">
           Also included: a product library with photos, SKUs, materials and finishes. It
-          works alongside the quoting tool you already use, so there's nothing to switch.
+          works alongside the quoting tool you already use, so there&apos;s nothing to switch.
         </p>
       </div>
     </div>

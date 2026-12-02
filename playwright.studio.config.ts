@@ -18,7 +18,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: `npm run dev -- --webpack --hostname 127.0.0.1 --port ${port}`,
+    command: `npm run dev:app -- --webpack --hostname 127.0.0.1 --port ${port}`,
     url: `${baseURL}/studio-test`,
     env: { VIZORA_STUDIO_TEST: "1" },
     timeout: 90_000,

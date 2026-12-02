@@ -1,0 +1,50 @@
+"use client";
+
+import * as Select from "@radix-ui/react-select";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+type Option = { value: string; label: string };
+
+export function OptionSelect({ label, value, onValueChange, options, className }: {
+  label: string;
+  value: string;
+  onValueChange: (value: string) => void;
+  options: readonly Option[];
+  className?: string;
+}) {
+  return (
+    <Select.Root value={value} onValueChange={onValueChange}>
+      <Select.Trigger
+        aria-label={label}
+        className={cn(
+          "flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-hairline bg-surface-soft px-3 text-left text-sm text-ink hover:border-hairline-strong focus-visible:outline-2 focus-visible:outline-focus-ring data-[state=open]:border-hairline-strong [&>span:first-child]:truncate",
+          className,
+        )}
+      >
+        <Select.Value />
+        <Select.Icon asChild><ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted" /></Select.Icon>
+      </Select.Trigger>
+      <Select.Portal>
+        <Select.Content
+          position="popper"
+          align="start"
+          sideOffset={5}
+          collisionPadding={12}
+          className="z-[70] max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-control border border-hairline bg-surface-soft text-ink shadow-lg"
+        >
+          <Select.ScrollUpButton className="grid h-6 place-items-center"><ChevronUp className="size-4" /></Select.ScrollUpButton>
+          <Select.Viewport className="p-1">
+            {options.map(option => (
+              <Select.Item key={option.value} value={option.value} className="relative flex min-h-9 cursor-default items-center rounded-control py-1.5 pr-8 pl-2.5 text-sm outline-none data-highlighted:bg-accent-soft">
+                <Select.ItemText>{option.label}</Select.ItemText>
+                <Select.ItemIndicator className="absolute right-2.5"><Check aria-hidden="true" className="size-4 text-accent" /></Select.ItemIndicator>
+              </Select.Item>
+            ))}
+          </Select.Viewport>
+          <Select.ScrollDownButton className="grid h-6 place-items-center"><ChevronDown className="size-4" /></Select.ScrollDownButton>
+        </Select.Content>
+      </Select.Portal>
+    </Select.Root>
+  );
+}

@@ -74,6 +74,9 @@ export type Product = {
 };
 
 export type ProductWithImages = Product & {
+  brand?: string | null;
+  manufacturer?: string | null;
+  catalogue_attributes?: Json;
   category?: Category | null;
   images: ProductImage[];
   options: ProductOption[];

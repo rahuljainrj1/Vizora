@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowLeft, Columns2, RotateCcw } from "lucide-react";
+import { Columns2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +13,7 @@ import { captureSelection } from "./material-snapshots";
 import { CatalogueFinishes } from "./catalogue-finishes";
 import {
   cameraPresets, cameraSchema, defaultFinishes, designSchema, finishFields, finishGroups, layouts,
-  lightingPresets, lightingSchema, selectFinish, studioHref, type FinishField, type KitchenDesign,
+  lightingPresets, lightingSchema, selectFinish, type FinishField, type KitchenDesign,
 } from "./designs";
 
 const KitchenViewport = dynamic(() => import("./kitchen-viewport"), {
@@ -29,7 +28,7 @@ export function DesignEditor({ workspaceId, id }: { workspaceId: string; id: str
   if (!loading && design) return <KitchenEditor initialDesign={design} workspaceId={workspaceId} />;
 
   return (
-    <section className="grid min-h-[calc(100dvh-7rem)] place-content-center gap-4 bg-canvas p-6 text-center text-ink">
+    <section className="grid min-h-[calc(100dvh-3.5rem)] place-content-center gap-4 bg-canvas p-6 text-center text-ink">
       <h1 className="text-2xl font-semibold">
         {loading ? "Loading design…" : "Design unavailable"}
       </h1>
@@ -38,9 +37,6 @@ export function DesignEditor({ workspaceId, id }: { workspaceId: string; id: str
           {error ? "Browser storage couldn’t be read." : "This design isn’t saved in this browser."}
         </p>
       )}
-      <Button asChild variant="outline" className="justify-self-center">
-        <Link href={studioHref}>Back to Design Studio</Link>
-      </Button>
     </section>
   );
 }
@@ -103,20 +99,11 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
   }
 
   return (
-    <section className="flex min-h-[calc(100dvh-7rem)] flex-col bg-canvas text-ink lg:h-[calc(100dvh-7rem)]">
-      <header className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-hairline bg-surface-soft px-4 py-3 sm:px-6">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
-          <Button asChild variant="outline" size="sm">
-            <Link href={studioHref}><ArrowLeft className="size-4" aria-hidden="true" /> Design Studio</Link>
-          </Button>
-          <h1 className="text-lg font-semibold tracking-tight">Kitchen editor</h1>
-        </div>
-        <Button form="kitchen-design" type="submit" disabled={applying || showOriginal}>Save design</Button>
-      </header>
-
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+    <section className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-canvas text-ink sm:h-[calc(100dvh-3.5rem)]">
+      <h1 className="sr-only">Kitchen editor</h1>
+      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
         <section aria-label="Kitchen preview" className="relative flex min-w-0 flex-1 flex-col bg-[#e3ddd2]">
-          <div className="relative min-h-[max(19rem,48dvh)] flex-1 lg:min-h-[24rem]">
+          <div className="relative min-h-[max(19rem,48dvh)] flex-1 sm:min-h-0">
             <KitchenViewport workspaceId={workspaceId} reset={reset} design={showOriginal && comparison
               ? { ...comparison, layout: design.layout, camera: design.camera, lighting: design.lighting } : design} />
             {comparison && <span className="absolute left-3 top-3 rounded-control bg-surface-soft px-2.5 py-1 text-xs">
@@ -156,7 +143,8 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
           </div>
         </section>
 
-        <form id="kitchen-design" onSubmit={save} className="flex shrink-0 flex-col gap-5 border-t border-hairline bg-surface-soft p-5 lg:w-80 lg:overflow-y-auto lg:border-l lg:border-t-0">
+        <form id="kitchen-design" onSubmit={save} className="flex shrink-0 flex-col gap-5 border-t border-hairline bg-surface-soft p-5 sm:w-[min(40%,20rem)] sm:overflow-y-auto sm:border-l sm:border-t-0">
+          <Button type="submit" className="self-start" disabled={applying || showOriginal}>Save design</Button>
           <div className="grid gap-2">
             <Label htmlFor="kitchen-name">Design name</Label>
             <Input id="kitchen-name" required maxLength={80} value={design.name} onChange={(event) => updateDesign({ name: event.target.value })} />
@@ -179,7 +167,7 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
                 </Button>
               ))}
             </div>
-            <div className="flex gap-1.5" role="group" aria-label="Material source">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Material source">
               <Button type="button" size="sm" variant="outline" aria-pressed={!showCatalogue} onClick={() => setShowCatalogue(false)}>Demo finishes</Button>
               <Button type="button" size="sm" variant="outline" aria-pressed={showCatalogue} onClick={() => setShowCatalogue(true)}>Catalogue</Button>
             </div>

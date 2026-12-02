@@ -3,13 +3,7 @@ import { CatalogLayoutGallery } from "@/components/catalog/catalog-layout-galler
 
 export default function CatalogLayoutsPage() {
   return (
-    <WorkspacePage
-      eyebrow="Display system"
-      title="Premium product layouts"
-      description="Five reusable catalog presentation patterns for fabrication, interior, and architectural product evaluation."
-      backHref="/catalog"
-      backLabel="Back to catalog"
-    >
+    <WorkspacePage title="Premium product layouts">
       <CatalogLayoutGallery />
     </WorkspacePage>
   );

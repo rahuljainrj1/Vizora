@@ -3,8 +3,9 @@
 import { useRef, useState } from "react";
 import { FileUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { pdfError } from "@/lib/catalogue/model.mjs";
 
 type Entry = { id: string; file: File; progress: number; state: "ready" | "sending" | "queued" | "failed"; error?: string };
@@ -15,8 +16,11 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
   const [issues, setIssues] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [hints, setHints] = useState<Record<string, string>>({});
   const upload = useRef<XMLHttpRequest | null>(null);
   const cancelled = useRef(false);
+  const queuedCount = files.filter(file => file.state === "queued").length;
+  const allQueued = files.length > 0 && queuedCount === files.length;
 
   function add(incoming: FileList) {
     const errors: string[] = [];
@@ -70,11 +74,16 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
   return (
     <Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}>
       <DialogContent className="max-h-[90dvh] max-w-xl gap-4 overflow-y-auto p-5 sm:p-6">
-        <DialogTitle className="pr-12">Upload Catalogue</DialogTitle>
-        <DialogDescription>{step === 1 ? "Choose manufacturer catalogues, brochures or specification PDFs." : "Add any details you know, then queue the documents for extraction."}</DialogDescription>
+        <DialogHeader className="space-y-2 px-0 pt-0 pb-4">
+          <Badge variant="outline">{step === 1 ? "1 of 2 · Select PDFs" : "2 of 2 · Import details"}</Badge>
+          <DialogTitle>Upload Catalogue</DialogTitle>
+          <DialogDescription>{step === 1
+            ? "Choose searchable or scanned product PDFs."
+            : "Optional details apply to all files in this upload."}</DialogDescription>
+        </DialogHeader>
         {step === 1 ? <>
           <label
-            className={`grid cursor-pointer justify-items-center gap-2 border border-dashed p-8 text-center ${dragging ? "border-accent bg-accent-soft" : "border-hairline-strong bg-surface-card"}`}
+            className={`grid cursor-pointer justify-items-center gap-2 rounded-panel border border-dashed p-8 text-center focus-within:ring-2 focus-within:ring-focus-ring ${dragging ? "border-accent bg-accent-soft" : "border-hairline-strong bg-surface-card"}`}
             onDragOver={event => { event.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
             onDrop={event => { event.preventDefault(); setDragging(false); add(event.dataTransfer.files); }}
@@ -87,8 +96,8 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
           </label>
           {issues.length ? <ul role="alert" className="text-sm text-red-700">{issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul> : null}
         </> : null}
-        <ul aria-live="polite" className="max-h-52 divide-y divide-hairline overflow-y-auto">
-          {files.map(entry => <li key={entry.id} className="py-2">
+        {files.length > 0 && <ul aria-label="Selected PDFs" className="max-h-52 divide-y divide-hairline overflow-y-auto rounded-panel border border-hairline">
+          {files.map(entry => <li key={entry.id} className="p-3">
             <div className="flex items-center justify-between gap-3"><div className="min-w-0">
               <p className="break-all text-sm font-medium">{entry.file.name}</p>
               <p className="text-xs text-muted">{Math.max(1, Math.round(entry.file.size / 1024))} KB · {entry.state === "sending" ? (entry.progress === 100 ? "Saving and queuing" : `Uploading ${entry.progress}%`) : entry.state === "ready" ? "Ready" : entry.state === "queued" ? "Uploaded · Queued" : "Failed"}</p>
@@ -96,22 +105,26 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
               {!busy && entry.state !== "queued" ? <Button size="icon" variant="ghost" aria-label={`Remove ${entry.file.name}`} onClick={() => setFiles(previous => previous.filter(file => file.id !== entry.id))}><X size={16} /></Button> : null}
             </div>
             {entry.state === "sending" ? <progress aria-label={`Upload progress for ${entry.file.name}`} className="w-full" max={100} value={entry.progress} /> : null}
-            {entry.error ? <p className="text-sm text-red-700">{entry.error}</p> : null}
+            {entry.error ? <p role="alert" className="text-sm text-danger">{entry.error}</p> : null}
           </li>)}
-        </ul>
+        </ul>}
         {step === 1 ? <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button disabled={!files.length} onClick={() => setStep(2)}>Continue</Button>
-        </div> : <form onSubmit={event => { event.preventDefault(); void send(new FormData(event.currentTarget)); }}>
-          <div className="grid gap-3 sm:grid-cols-2">
+        </div> : <form onSubmit={event => { event.preventDefault(); if (!busy && files.length > queuedCount) void send(new FormData(event.currentTarget)); }}>
+          {queuedCount > 0 && <p role="status" className="mb-4 rounded-control border border-success/20 bg-success-soft p-3 text-sm text-success">
+            {queuedCount === 1 ? "1 PDF queued." : `${queuedCount} PDFs queued.`} Track extraction in Uploaded documents.
+          </p>}
+          {!allQueued && <div className="grid gap-3 sm:grid-cols-2">
             {Object.entries(hintFields).map(([key, label]) => <label key={key} className="grid gap-1 text-sm font-medium">
-              {label}<Input name={key} maxLength={500} disabled={busy} placeholder="Optional" />
+              {label}<Input name={key} value={hints[key] ?? ""} onChange={event => setHints(previous => ({ ...previous, [key]: event.target.value }))} maxLength={500} disabled={busy} placeholder="Optional" />
             </label>)}
-          </div>
+          </div>}
           <div className="mt-5 flex flex-wrap justify-end gap-2">
             {busy ? <Button type="button" variant="outline" onClick={() => { cancelled.current = true; upload.current?.abort(); }}>Cancel remaining uploads</Button> : <>
-              <Button type="button" variant="outline" onClick={onClose}>Done</Button>
-              {files.some(file => file.state !== "queued") ? <Button type="submit">Upload and process</Button> : null}
+              {queuedCount === 0 && <Button type="button" variant="outline" onClick={() => setStep(1)}>Back</Button>}
+              {queuedCount > 0 && <Button type="button" variant={allQueued ? "default" : "outline"} onClick={onClose}>View uploads</Button>}
+              {!allQueued && <Button type="submit" disabled={!files.length}>{files.some(file => file.state === "failed") ? "Retry remaining uploads" : "Upload and process"}</Button>}
             </>}
           </div>
         </form>}

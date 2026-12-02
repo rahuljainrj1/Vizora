@@ -95,7 +95,6 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
   const { pushToast } = useToast();
   const [vendor, setVendor] = useState<Vendor>(initialVendor);
   const [activeSection, setActiveSection] = useState<SettingsSection>("business");
-  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -117,7 +116,6 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
 
   function selectSection(section: SettingsSection) {
     setActiveSection(section);
-    setMobileDetailOpen(true);
   }
 
   async function save(values: VendorInput) {
@@ -194,8 +192,6 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
     <WorkspaceSplitView
       listLabel="Settings sections"
       detailLabel={selectedSection.title}
-      mobileDetailOpen={mobileDetailOpen}
-      onBack={() => setMobileDetailOpen(false)}
       list={
         <div className="divide-y divide-hairline">
           {sections.map((section, index) => {
