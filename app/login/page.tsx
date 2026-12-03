@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Check, CircleAlert, MailCheck } from "lucide-react";
-import { vendorDestination } from "@/lib/supabase/auth";
+import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { accessCookie, requireVendor, VendorAccessError, vendorDestination } from "@/lib/supabase/auth";
 import { marketingSans } from "../marketing-font";
 import { WorkspaceAuthForm } from "./workspace-auth-form";
 import styles from "./login.module.css";
@@ -92,6 +94,13 @@ export default async function LoginPage({ searchParams }: AuthPageProps) {
   const { mode, notice: noticeCode, next } = await searchParams;
   const signup = mode === "signup";
   const destination = vendorDestination(next);
+  if (!noticeCode && (await cookies()).get(accessCookie)?.value) {
+    const signedIn = await requireVendor().then(() => true, error => {
+      if (error instanceof VendorAccessError) return false;
+      throw error;
+    });
+    if (signedIn) redirect(destination);
+  }
   const signInHref = `/login?${new URLSearchParams({ next: destination })}`;
   const signupHref = `/login?${new URLSearchParams({ mode: "signup", next: destination })}`;
   const confirmation = noticeCode === "confirm";

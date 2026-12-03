@@ -94,3 +94,71 @@ begin
   end;
 end $$;
 rollback;
+
+begin;
+do $$
+declare
+  tenant uuid := gen_random_uuid();
+  other uuid := gen_random_uuid();
+  doc uuid := gen_random_uuid();
+  job_id uuid;
+  claim public.ingestion_jobs;
+  first_id uuid;
+  second_id uuid;
+  version timestamptz;
+  root_id uuid;
+  child_id uuid;
+  item_id uuid;
+begin
+  insert into public.vendors(id) values (tenant), (other);
+  job_id := public.catalogue_enqueue(tenant,doc,'test.pdf',tenant::text || '/test.pdf',100,'{}');
+  select * into claim from public.catalogue_claim();
+  if public.catalogue_checkpoint(job_id,gen_random_uuid(),'test',1,'[]',33)
+    then raise exception 'Stale lease wrote a checkpoint'; end if;
+  if not public.catalogue_checkpoint(job_id,claim.lease,'test',1,'[]',33)
+    then raise exception 'Checkpoint was not stored'; end if;
+  update public.ingestion_jobs set lease_until = now() - interval '1 second' where id = job_id;
+  perform public.catalogue_claim();
+  update public.ingestion_jobs set status = 'queued' where id = job_id;
+  select * into claim from public.catalogue_claim();
+  if claim.extraction_checkpoint #> '{pages,1}' is distinct from '[]'::jsonb
+    then raise exception 'Retry lost completed page'; end if;
+  if not public.catalogue_finish(job_id,claim.lease,3,
+    '[{"page":2,"ordinal":0,"original":{"evidence":"Page 2"},"fields":{"name":"First"},"asset":{}},
+      {"page":3,"ordinal":0,"original":{"evidence":"Page 3"},"fields":{"name":"Second"},"asset":{}}]')
+    then raise exception 'Could not finish a resumed job'; end if;
+  if (select extraction_checkpoint from public.ingestion_jobs where id = job_id) <> '{}'
+    then raise exception 'Completed job kept checkpoint'; end if;
+  select id,updated_at into first_id,version from public.catalogue_candidates where document_id = doc and source_page = 2;
+  select id into second_id from public.catalogue_candidates where document_id = doc and source_page = 3;
+  if public.catalogue_revise(other, first_id, version, 'merge',array[second_id],'{}','{}')
+    then raise exception 'Cross-tenant merge succeeded'; end if;
+  if public.catalogue_revise(tenant, first_id, version - interval '1 second', 'split','{}','{}','{"name":"New"}')
+    then raise exception 'Stale split succeeded'; end if;
+  if not public.catalogue_revise(tenant, first_id, version, 'merge',array[second_id],
+    '{"name":"First","category":"Hardware","subcategory":"Hinges","tags":"Steel, Steel, Nickel",
+    "variants":"SKU-01 | Nickel\nSKU-02 | Bronze"}','{}')
+    then raise exception 'Merge failed'; end if;
+  if (select jsonb_array_length(original->'sources') from public.catalogue_candidates where id = first_id) <> 2
+    then raise exception 'Merge lost source evidence'; end if;
+  select updated_at into version from public.catalogue_candidates where id = first_id;
+  if not public.catalogue_revise(tenant, first_id, version, 'split','{}',
+    (select fields from public.catalogue_candidates where id = first_id),'{"name":"Separated"}')
+    then raise exception 'Split failed'; end if;
+  select id,updated_at into second_id,version from public.catalogue_candidates
+    where document_id = doc and source_index = 1 and status = 'pending_review';
+  if not public.catalogue_revise(tenant, second_id, version, 'ignore','{}','{}','{}')
+    then raise exception 'Could not ignore a single candidate'; end if;
+  if public.catalogue_decide(tenant,array[first_id],'approve') <> 1 then raise exception 'Approval failed'; end if;
+  select id,category_id,subcategory_id into item_id,root_id,child_id from public.products
+    where source_document_id = doc and tags = array['Nickel','Steel'];
+  if item_id is null or not exists (select from public.categories where id = child_id and parent_id = root_id and name = 'Hinges') then
+    raise exception 'Approval did not preserve hierarchical classification and tags';
+  end if;
+  if (select count(*) from public.product_options where product_id = item_id and sku in ('SKU-01','SKU-02')) <> 2
+    then raise exception 'Approval did not preserve variant SKUs'; end if;
+  if has_function_privilege('authenticated','public.catalogue_checkpoint(uuid,uuid,text,integer,jsonb,integer)','EXECUTE') or
+    has_function_privilege('anon','public.catalogue_revise(uuid,uuid,timestamptz,text,uuid[],jsonb,jsonb)','EXECUTE')
+    then raise exception 'Browser role can call worker or review functions'; end if;
+end $$;
+rollback;

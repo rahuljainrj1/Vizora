@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { createElement } from "react";
 import { Document, Image, Page, Text, renderToFile } from "@react-pdf/renderer";
 import { categorySurfaces, extractPage, fieldsSchema, maxPdfBytes, pdfError } from "../lib/catalogue/model.mjs";
+import { captionedAccessories, railingHeader, railingSheet } from "../lib/catalogue/identification.mjs";
 import { extractPdf } from "../scripts/catalogue-extractor.mjs";
 
 test("PDF validation rejects unsupported types and sizes", () => {
@@ -79,7 +80,7 @@ test("slab spec blocks extract product titles and sizes without inventing SKUs",
   assert.deepEqual(extractPage("Cutout Design\nSize - 79x260cm\nThickness - 15mm"), []);
 });
 
-test("real manufacturer-style PDF yields a product, source preview and embedded image", async () => {
+test("sample PDF yields a product, source preview and unverified embedded image", async () => {
   const work = await mkdtemp(join(tmpdir(), "catalogue-test-"));
   const assets = [];
   const progress = [];
@@ -101,7 +102,8 @@ test("real manufacturer-style PDF yields a product, source preview and embedded 
     assert.equal(candidate.original.fields.brand, null);
     assert.equal(candidate.original.method, "pdf-text");
     assert.ok(candidate.preview);
-    assert.ok(candidate.image);
+    assert.equal(candidate.image, null);
+    assert.ok(candidate.original.sources[0].image);
     assert.deepEqual(assets.map(asset => asset.mime), ["image/jpeg", "image/png"]);
     assert.ok(assets.every(asset => asset.length > 1000));
   } finally {
@@ -155,6 +157,82 @@ test("local OCR reads specs from an image-only PDF", async () => {
     assert.equal(candidates[0].fields.name, "Quartz Sample");
     assert.equal(candidates[0].fields.dimensions, "79x300cm");
     assert.equal(candidates[0].original.method, "local-ocr");
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});
+
+test("a resumed extraction skips completed pages and retains their candidate evidence", async () => {
+  const work = await mkdtemp(join(tmpdir(), "catalogue-resume-test-"));
+  const checkpoints = {};
+  const uploads = [];
+  const persist = async (kind, name) => { uploads.push(name); return kind + "/" + name; };
+  const input = resolve("tmp/pdfs/vizora-catalog-sample.pdf");
+  try {
+    await assert.rejects(extractPdf(input, work, {}, persist, async () => {}, {
+      savePage: async (page, entries) => {
+        checkpoints[page] = entries;
+        if (page === 3) throw new Error("Worker stopped after checkpoint");
+      },
+    }), /Worker stopped after checkpoint/);
+    assert.equal(uploads.length, 2);
+    uploads.length = 0;
+    const resumed = await extractPdf(input, work, {}, persist, async () => {}, { checkpoints });
+    assert.deepEqual(uploads, []);
+    assert.equal(resumed.candidates[0].original.sources[0].page, 3);
+    assert.ok(resumed.candidates[0].original.sources[0].image);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});
+
+test("scanned railing sheets require product specifications and retain the printed SKU format", () => {
+  const scan = [
+    "| BRCV 85141 (B)", "TRUE LINE", "® Top Mounted Bracket System with continuous cover profile.",
+    "@ Suitable for 12mm to 17.52mm Glass Thickness.", "® This Product can support glass height upto 1100 mm.",
+    "® Available Finish : Shot Blast / Anodize / PVDF", "Aluminium 6063 T6", "BR 85141",
+  ].join("\n");
+  const sheet = railingSheet(scan);
+  assert.equal(sheet.fields.name, "Top Mounted Bracket System with continuous cover profile");
+  assert.equal(sheet.fields.material, "Aluminium 6063 T6");
+  assert.equal(railingHeader("| BRCV 85141 (B)"), "BRCV 85141 (B)");
+  assert.equal(railingHeader("SP2"), "SP 2");
+  assert.equal(railingHeader("2026"), null);
+  assert.equal(railingSheet("CPT 45121\nContinue Profile Top Mounted Fitting System.\nSuitable for 12mm Glass Thickness.")
+    ?.fields.name, "Continue Profile Top Mounted Fitting System");
+  assert.equal(railingSheet("INDEX\nBRCV 85141 (B)\nTop Mounted Bracket System\n12"), null);
+});
+
+test("scanned accessory grids extract separate products from labelled captions", () => {
+  const grid = captionedAccessories("BATHROOM\nDOUBLE SOAP DISH - SD 212\nTOOTHBRUSH HOLDER - TH 204");
+  assert.deepEqual(grid.map(record => record.fields.sku), ["SD 212", "TH 204"]);
+  assert.deepEqual(captionedAccessories("AVAILABLE FINISHES\nSILVER BLAST - SB 212\nWOOD - WD 214"), []);
+});
+
+test("image-only railing sheet yields a review candidate from the heading and specs", async () => {
+  const work = await mkdtemp(join(tmpdir(), "catalogue-railing-test-"));
+  const source = join(work, "source.pdf");
+  const raster = join(work, "raster");
+  const input = join(work, "scan.pdf");
+  try {
+    await renderToFile(createElement(Document, null,
+      createElement(Page, { size: "A5", style: { paddingLeft: 23, paddingTop: 15 } },
+        createElement(Text, { style: { fontSize: 16, marginBottom: 110 } }, "RB 4012 (B)"),
+        createElement(Text, { style: { fontSize: 13 } },
+          "Top Mounted Bracket System\nSuitable for 12 mm Glass Thickness.\nAluminium 6063 T6"),
+      )), source);
+    await promisify(execFile)("pdftoppm", ["-scale-to", "1500", "-png", "-singlefile", source, raster]);
+    await renderToFile(createElement(Document, null,
+      createElement(Page, { size: "A5" },
+        createElement(Image, { src: raster + ".png", style: { width: "100%" } }))), input);
+    const result = await extractPdf(input, work, {}, async (kind, name) => kind + "/" + name, async () => {});
+    assert.deepEqual(result.issues, []);
+    assert.equal(result.candidates.length, 1);
+    const [candidate] = result.candidates;
+    assert.equal(candidate.fields.sku, "RB 4012 (B)");
+    assert.equal(candidate.fields.subcategory, "Railings");
+    assert.equal(candidate.original.method, "local-ocr");
+    assert.match(candidate.fields.specifications, /12 mm Glass Thickness/i);
   } finally {
     await rm(work, { recursive: true, force: true });
   }

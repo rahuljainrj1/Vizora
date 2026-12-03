@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
+import { QueryProvider } from "@/components/app/query-provider";
 import { WorkspaceFrame } from "@/components/app/workspace-frame";
 import { WorkspaceRoleProvider } from "@/components/app/workspace-role-context";
 import { requireVendorPage } from "@/lib/supabase/auth";
@@ -11,15 +12,17 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   const theme = cookieStore.get("vizora-workspace-theme") ?? cookieStore.get("vizora-product-theme");
 
   return (
-    <WorkspaceRoleProvider initialRole={role}>
-      <div className="workspace-shell min-h-screen bg-surface-soft text-ink">
-        <a href="#workspace-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-hairline focus:bg-surface-soft focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ink">
-          Skip to workspace content
-        </a>
-        <WorkspaceFrame businessName={vendor.business_name || "My showroom"} initialDark={theme?.value === "dark"}>
-          {children}
-        </WorkspaceFrame>
-      </div>
-    </WorkspaceRoleProvider>
+    <QueryProvider key={vendor.id} scope={vendor.id}>
+      <WorkspaceRoleProvider initialRole={role}>
+        <div className="workspace-shell min-h-screen bg-surface-soft text-ink">
+          <a href="#workspace-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-hairline focus:bg-surface-soft focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ink">
+            Skip to workspace content
+          </a>
+          <WorkspaceFrame businessName={vendor.business_name || "My showroom"} initialDark={theme?.value === "dark"}>
+            {children}
+          </WorkspaceFrame>
+        </div>
+      </WorkspaceRoleProvider>
+    </QueryProvider>
   );
 }

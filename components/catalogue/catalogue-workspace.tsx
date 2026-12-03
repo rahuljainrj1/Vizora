@@ -17,7 +17,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useWorkspaceRole } from "@/components/app/workspace-role-context";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { apiFetch } from "@/lib/client-api";
+import { workspaceFetch } from "@/lib/client-api";
+import { useWorkspaceScope } from "@/components/app/query-provider";
 import { readProductColour } from "@/lib/product-colour";
 import { cn } from "@/lib/utils";
 import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
@@ -36,10 +37,13 @@ const statusLabel = (status: string) => status.replaceAll("_", " ").replace(/^./
 type Metrics = { total: number; active: number; draft: number; pending: number };
 
 function useCatalogue<T>(view: string, params: Record<string, string> = {}, enabled = true) {
+  const scope = useWorkspaceScope();
   const query = new URLSearchParams({ view, ...Object.fromEntries(Object.entries(params).filter(([, value]) => value)) });
   return useQuery({
     queryKey: ["product-catalogue", query.toString()],
-    queryFn: ({ signal }) => apiFetch<T>(endpoint + "?" + query, { signal }),
+    queryFn: ({ signal }) => workspaceFetch<T>(scope, endpoint + "?" + query, { signal }),
+    meta: { persist: true },
+    gcTime: 30 * 60_000,
     refetchInterval: view === "jobs" || view === "metrics" ? 4000 : false,
     enabled,
   });
@@ -81,13 +85,15 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [actionError, setActionError] = useState("");
-  const metrics = useCatalogue<Metrics>("metrics");
+  const metrics = useCatalogue<Metrics>("metrics", {}, tab !== "review");
   const products = useCatalogue<ProductPage>("products", { search, category, status: status === "all" ? "" : status, offset: String(offset) }, tab === "products");
   const jobs = useCatalogue<{ jobs: CatalogueJob[]; count: number }>("jobs", { offset: String(tab === "documents" ? offset : 0) }, !isProducts);
   const review = useCatalogue<{ candidates: ReviewCandidate[]; count: number }>("review",
     { document: documentId, status: reviewStatus, offset: String(offset) }, tab === "review");
-  const detailQuery = useCatalogue<ProductPage>("products", { productId: activeProductId ?? "" }, isProducts && !!activeProductId);
-  const activeProduct = detailQuery.data?.products[0] ?? products.data?.products.find(product => product.id === activeProductId);
+  const listedProduct = products.data?.products.find(product => product.id === activeProductId);
+  const detailQuery = useCatalogue<ProductPage>("products", { productId: activeProductId ?? "" },
+    isProducts && !!activeProductId && !listedProduct && !products.isLoading);
+  const activeProduct = listedProduct ?? detailQuery.data?.products[0];
   const editData = useBootstrapQuery(isOwner && !!editProductId);
   const editableProduct = editData.data?.products.find(product => product.id === editProductId);
   const current = tab === "products" ? products : tab === "documents" ? jobs : review;
@@ -244,7 +250,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
         </div>
       </div>
       {feedback}
-      {current.isPending && <div role="status" className="grid gap-3">
+      {current.isPaused && !current.data ? <p className="text-sm text-muted">This view has no offline data yet.</p> : current.isPending && <div role="status" className="grid gap-3">
         <span className="sr-only">Loading {tab === "review" ? "review queue" : "documents"}</span>
         {[0, 1, 2].map(index => <Skeleton key={index} className="h-24 rounded-panel bg-surface-card motion-reduce:animate-none" />)}
       </div>}
@@ -268,7 +274,10 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
             {documentId && <Button variant="outline" className="max-w-full" aria-label={`Clear document filter for ${documentName}`} onClick={() => go("review")}>
               <span className="truncate">{documentName}</span><X size={16} className="shrink-0" aria-hidden="true" />
             </Button>}
-            {selected.length > 0 && <Button className="sm:ml-auto" loading={busy} onClick={() => void act({ action: "approve", ids: selected }, "Selected products approved.")}>Approve selected ({selected.length})</Button>}
+            {selected.length > 0 && <div className="flex flex-wrap gap-2 sm:ml-auto">
+              <Button variant="outline" loading={busy} onClick={() => void act({ action: "reject", ids: selected }, "Selected products rejected.")}>Reject selected</Button>
+              <Button loading={busy} onClick={() => void act({ action: "approve", ids: selected }, "Selected products approved.")}>Approve selected ({selected.length})</Button>
+            </div>}
           </Card>
           {review.data && <p role="status" className="text-sm text-muted">{review.data.count} {review.data.count === 1 ? "candidate" : "candidates"}</p>}
           {review.data && !review.data.candidates.length && <Empty title="No products in this queue"><p>{documentId ? "There are no products for this document and status." : "Extracted candidates appear here when a document is ready for review."}</p></Empty>}
@@ -280,6 +289,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
               <div className="min-w-0 flex-1 basis-32">
                 <p className="break-words text-sm font-semibold">{candidate.fields.name || "Unnamed product"}</p>
                 <p className="break-words text-xs text-muted">{candidate.fields.sku ? `${candidate.fields.sku} · ` : ""}{candidate.documentName} · Page {candidate.source_page}</p>
+                {candidate.original.confidence === "low" && candidate.status !== "rejected" && <Badge variant="warning" className="mt-1 mr-1">Low confidence</Badge>}
                 {candidate.duplicates.length > 0 && <Badge variant="warning" className="mt-1">Possible duplicate</Badge>}
                 {candidate.decision && <p className="mt-1 text-xs text-muted">{statusLabel(candidate.decision)}</p>}
               </div>
@@ -290,13 +300,16 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
       )}
       {pagination}
       {uploading && <UploadDialog onClose={() => setUploading(false)} onQueued={() => { go("documents"); invalidate(); }} />}
-      {reviewing && <ReviewDialog candidate={reviewing} onClose={() => setReviewing(null)} onChange={notice => { setSelected([]); if (notice) setMessage(notice); invalidate(true); }} />}
+      {reviewing && <ReviewDialog candidate={reviewing}
+        mergeCandidates={review.data?.candidates.filter(candidate => candidate.id !== reviewing.id &&
+          candidate.document_id === reviewing.document_id && selected.includes(candidate.id)) ?? []}
+        onClose={() => setReviewing(null)} onChange={notice => { setSelected([]); if (notice) setMessage(notice); invalidate(true); }} />}
     </section>
   );
 
   const overviewContent = <ProductOverview active={metrics.data?.active}
     archived={metrics.data && metrics.data.total - metrics.data.draft - metrics.data.pending - metrics.data.active}
-    stats={overview.data} loading={overview.isPending} error={!!overview.error} retry={() => void overview.refetch()} />;
+    stats={overview.data} loading={overview.isPending && !overview.isPaused} error={!!overview.error} retry={() => void overview.refetch()} />;
   const detail = activeProduct ? <ProductDetails key={activeProduct.id} product={activeProduct} close={isMobile ? undefined : closeDetails}
     busy={busy} onStatusChange={isOwner ? () => changeProduct(activeProduct) : undefined}
     openingEditor={editProductId === activeProduct.id && editData.isFetching && !editableProduct}
@@ -368,7 +381,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
                 setActiveProductId(currentId => currentId === id ? null : id);
               }} />
           </> : null}
-          {current.isPending && <div role="status" className={cn("grid gap-3", layout === "grid" && "grid-cols-2")}>
+          {current.isPaused && !current.data ? <p className="text-sm text-muted">This view has no offline data yet.</p> : current.isPending && <div role="status" className={cn("grid gap-3", layout === "grid" && "grid-cols-2")}>
             <span className="sr-only">Loading products</span>
             {[0, 1, 2, 3].map(index => <Skeleton key={index} className={cn("bg-surface-card motion-reduce:animate-none", layout === "grid" ? "aspect-square" : "h-20")} />)}
           </div>}
@@ -437,11 +450,11 @@ function DocumentDetails({ job, busy, retry, openReview }: {
   const status = {
     queued: { label: "Queued", variant: "outline", detail: "Waiting for the catalogue worker." },
     processing: { label: "Processing", variant: "accent", detail: "Reading product information locally." },
-    review_required: { label: "Ready for review", variant: "warning", detail: null },
+    review_required: { label: "Ready for review", variant: "warning", detail: job.error_message },
     completed: {
       label: emptyImport ? "No products found" : "Completed",
       variant: emptyImport ? "warning" : "success",
-      detail: emptyImport ? "Retry this import using the original PDF." : null,
+      detail: emptyImport ? "Retry this import using the original PDF." : job.error_message,
     },
     failed: { label: "Failed", variant: "danger", detail: job.error_message || "Extraction failed." },
   } as const;
@@ -593,14 +606,15 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
     ] },
     { name: "Product information", fields: [
       ["Brand", product.brand], ["Manufacturer", product.manufacturer],
-      ["Collection", product.collection], ["Updated", date(product.updated_at)],
+      ["Collection", product.collection], ["Model", attributes.model],
+      ["Product type", attributes.productType], ["Updated", date(product.updated_at)],
     ] },
   ];
 
   return <aside id="catalogue-product-details" aria-label="Product details" className="@container grid min-w-0 content-start gap-5">
     <header className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        {product.category && <p className="mb-1 text-xs font-medium text-muted">{product.category}</p>}
+        {product.category && <p className="mb-1 text-xs font-medium text-muted">{[product.category, attributes.subcategory].filter(Boolean).join(" / ")}</p>}
         <h2 className="break-words text-2xl font-semibold leading-tight tracking-tight @lg:text-3xl">{product.name}</h2>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <p className="break-all text-sm tabular-nums text-muted">{product.sku}</p>
@@ -636,6 +650,15 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
       <p className="whitespace-pre-wrap break-words text-sm leading-6 text-body">{product.description}</p>
     </section>}
 
+    {product.variants.length > 0 && <section className="grid gap-2">
+      <h3 className="text-sm font-semibold">Variants</h3>
+      <ul className="divide-y divide-hairline rounded-control border border-hairline">
+        {product.variants.map(variant => <li key={variant.id} className="grid gap-1 break-words p-2 text-sm">
+          <span>{variant.label}</span>
+          {variant.sku && <span className="text-xs tabular-nums text-muted">{variant.sku}</span>}
+        </li>)}
+      </ul>
+    </section>}
     <Card className="divide-y divide-hairline">
       {groups.map(group => {
         const fields = group.fields.filter(([, value]) => Boolean(value?.trim()));

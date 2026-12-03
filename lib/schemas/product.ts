@@ -4,6 +4,7 @@ import { productHexPattern } from "@/lib/product-colour";
 const productOptionSchema = z.object({
   id: z.string().uuid().optional(),
   label: z.string().trim().optional(),
+  sku: z.string().trim().max(500).optional(),
   finishColor: z.string().trim().optional(),
   imageId: z.string().uuid().nullable().optional(),
   linkedProductId: z.string().uuid().nullable().optional(),

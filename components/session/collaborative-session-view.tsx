@@ -29,6 +29,7 @@ import type {
   SharedProduct,
 } from "@/lib/types";
 
+const MAX_COMPARE_PRODUCTS = 3;
 const VISITOR_KEY = "vizora_visitor_key";
 const productToggle = "gap-1 rounded-[4px] border-hairline-strong px-1 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-on-primary sm:gap-2 sm:px-2";
 
@@ -67,13 +68,27 @@ export function CollaborativeSessionView({
   );
   const [notesByProduct, setNotesByProduct] = useState(bundle.notesByProduct);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
-  const [compareMode, setCompareMode] = useState(false);
+  const [shortlistOnly, setShortlistOnly] = useState(false);
+  const [openCompareIds, setOpenCompareIds] = useState<string[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [zoomProduct, setZoomProduct] = useState<SharedProduct | null>(null);
+  const productList = useRef<HTMLElement>(null);
+  const viewedProducts = useRef(new Set<string>());
   const dialogTrigger = useRef<HTMLButtonElement | null>(null);
-  const grouped = groupProducts(categories, products);
+  const shortlistedProducts = products.filter((product) => favoriteIds.has(product.id));
+  const visibleProducts = shortlistOnly ? shortlistedProducts : products;
+  const canCompareShortlist = shortlistedProducts.length >= 2 && shortlistedProducts.length <= MAX_COMPARE_PRODUCTS;
+  const grouped = groupProducts(categories, visibleProducts);
+  const compareFull = compareIds.length >= MAX_COMPARE_PRODUCTS;
+  const compareHint = compareFull
+    ? "Compare is full. Deselect an option to add another."
+    : compareIds.length === 1
+      ? "Select one more product to compare."
+      : compareIds.length === 2
+        ? "Ready to compare. You can add one more."
+        : "Select 2–3 products to compare.";
   const phoneDigits = vendor.phone?.replace(/\D/g, "");
-  const compareProducts = compareIds
+  const compareProducts = openCompareIds
     .map((productId) => products.find((product) => product.id === productId))
     .filter((product): product is SharedProduct => Boolean(product));
 
@@ -110,27 +125,26 @@ export function CollaborativeSessionView({
 
   useEffect(() => {
     if (demoPath) return;
-    const viewed = new Set<string>();
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
           const productId = (entry.target as HTMLElement).dataset.productId;
-          if (!productId || viewed.has(productId)) return;
-          viewed.add(productId);
+          if (!productId || viewedProducts.current.has(productId)) return;
+          viewedProducts.current.add(productId);
           void recordEvent("product_viewed", productId);
         });
       },
       { threshold: 0.55 },
     );
 
-    document
-      .querySelectorAll<HTMLElement>("[data-product-id]")
+    productList.current
+      ?.querySelectorAll<HTMLElement>("[data-product-id]")
       .forEach((element) => observer.observe(element));
 
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [demoPath, products.length]);
+  }, [demoPath, products.length, shortlistOnly]);
 
   function toggleFavorite(productId: string) {
     const next = new Set(favoriteIds);
@@ -152,7 +166,7 @@ export function CollaborativeSessionView({
   function toggleCompare(productId: string) {
     const next = compareIds.includes(productId)
       ? compareIds.filter((id) => id !== productId)
-      : [...compareIds, productId].slice(-3);
+      : compareFull ? compareIds : [...compareIds, productId];
     setCompareIds(next);
   }
 
@@ -167,6 +181,12 @@ export function CollaborativeSessionView({
     void recordEvent("note_added", productId, { note });
   }
 
+  function openComparison(event: MouseEvent<HTMLButtonElement>, ids: string[]) {
+    dialogTrigger.current = event.currentTarget;
+    setOpenCompareIds(ids);
+    void recordEvent("compare_opened", undefined, { compareIds: ids });
+  }
+
   function restoreDialogFocus(event: Event) {
     if (dialogTrigger.current?.isConnected) {
       event.preventDefault();
@@ -175,7 +195,7 @@ export function CollaborativeSessionView({
   }
 
   return (
-    <Container className={cn("bg-surface-card text-ink", !embedded && "customer-selection min-h-screen pb-24")}>
+    <Container className={cn("bg-surface-card text-ink", !embedded && "customer-selection min-h-screen pb-40 sm:pb-28")}>
       <section className={cn("border-b border-hairline bg-surface-soft", embedded ? "px-3.5 py-3.5 sm:px-7 sm:py-4" : "px-4 py-5 sm:py-6")}>
         <div className={cn(!embedded && "mx-auto max-w-5xl")}>
           <div className="flex items-start justify-between gap-3">
@@ -191,15 +211,49 @@ export function CollaborativeSessionView({
             <ShareSelectionButton path={demoPath} />
           </div>
 
-          <dl className={cn("flex flex-wrap gap-x-4 gap-y-1 text-sm", embedded ? "mt-2" : "mt-4 border-t border-hairline pt-3")}>
-            <SessionStat label="Products" value={products.length} />
-            <SessionStat label="Shortlist" value={favoriteIds.size} />
-            {!embedded && <SessionStat label="Discussed" value={discussedIds.size} />}
-          </dl>
+          {embedded && (
+            <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <SessionStat label="Products" value={products.length} />
+              <SessionStat label="Shortlist" value={favoriteIds.size} />
+            </dl>
+          )}
         </div>
       </section>
 
-      <section className={cn("grid min-w-0 gap-7", embedded ? "px-3.5 py-3.5 sm:px-7 sm:py-4" : "mx-auto max-w-5xl px-4 py-5")}>
+      <section ref={productList} className={cn("grid min-w-0 gap-7", embedded ? "px-3.5 py-3.5 sm:px-7 sm:py-4" : "mx-auto max-w-5xl px-4 py-5")}>
+        {!embedded && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
+            <div role="group" aria-label="Filter products" className="flex flex-wrap gap-2">
+              <Button variant={shortlistOnly ? "outline" : "ink"} aria-pressed={!shortlistOnly} onClick={() => setShortlistOnly(false)}>
+                All products ({products.length})
+              </Button>
+              <Button variant="outline" aria-pressed={shortlistOnly} className="aria-pressed:border-accent aria-pressed:bg-accent-soft" onClick={() => setShortlistOnly(true)}>
+                <Heart className="size-4" aria-hidden="true" />
+                Shortlist ({shortlistedProducts.length})
+              </Button>
+            </div>
+            {shortlistOnly && canCompareShortlist && (
+              <Button
+                aria-haspopup="dialog"
+                onClick={(event) => openComparison(event, shortlistedProducts.map((product) => product.id))}
+              >
+                <Scale className="size-4" aria-hidden="true" />
+                Compare shortlist
+              </Button>
+            )}
+          </div>
+        )}
+        {grouped.length === 0 && (
+          <div className="rounded-panel border border-hairline bg-surface-soft px-5 py-8 text-center">
+            <p className="font-semibold">{shortlistOnly ? "Your shortlist is empty" : "No products in this selection"}</p>
+            {shortlistOnly && (
+              <>
+                <p className="mt-2 text-sm text-body">Save products to review them together here.</p>
+                <Button variant="outline" className="mt-4" onClick={() => setShortlistOnly(false)}>Browse products</Button>
+              </>
+            )}
+          </div>
+        )}
         {grouped.map((group) => (
           <div key={group.name} className={cn("grid min-w-0", embedded ? "gap-2.5" : "gap-4")}>
             <CategoryTitle className={cn("font-semibold leading-snug", embedded ? "text-sm" : "text-lg sm:text-xl")}>{group.name}</CategoryTitle>
@@ -208,7 +262,7 @@ export function CollaborativeSessionView({
                 "grid min-w-0",
                 embedded
                   ? "auto-cols-[minmax(14rem,86%)] grid-flow-col snap-x snap-mandatory gap-2.5 overflow-x-auto pb-2 @min-[33rem]:auto-cols-[44%] @min-[40rem]:auto-cols-auto @min-[40rem]:grid-flow-row @min-[40rem]:grid-cols-3 @min-[40rem]:gap-3 @min-[40rem]:overflow-visible @min-[40rem]:pb-0"
-                  : "gap-4 sm:grid-cols-2 lg:grid-cols-3",
+                  : "gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
               )}
             >
               {group.products.map((product) => (
@@ -220,6 +274,7 @@ export function CollaborativeSessionView({
                   favorite={favoriteIds.has(product.id)}
                   discussed={discussedIds.has(product.id)}
                   inCompare={compareIds.includes(product.id)}
+                  compareFull={compareFull}
                   notes={notesByProduct[product.id] ?? []}
                   noteDraft={noteDrafts[product.id] ?? ""}
                   onNoteDraftChange={(value) =>
@@ -244,27 +299,21 @@ export function CollaborativeSessionView({
         "border-t border-hairline-strong bg-surface-soft",
         embedded ? "px-3.5 py-2 sm:px-7" : "fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]",
       )}>
-        <div className={cn("flex items-center justify-between gap-3", !embedded && "mx-auto max-w-5xl")}>
-          {phoneDigits ? (
+        <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", !embedded && "mx-auto max-w-5xl")}>
+          <p role="status" className="basis-full text-sm text-body sm:basis-auto sm:flex-1">{compareHint}</p>
+          {phoneDigits && (
             <Button asChild variant="outline" className="rounded-[4px] border-hairline-strong px-3">
               <a href={`https://wa.me/${phoneDigits}`}>
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 Ask showroom
               </a>
             </Button>
-          ) : (
-            <p className="self-center text-sm text-body">{embedded ? "Pick two or three finishes to compare." : "Select two or three products to compare."}</p>
           )}
           <Button
-            variant="ink"
-            className="shrink-0 px-3 sm:px-4"
+            className="ml-auto shrink-0 px-3 sm:ml-0 sm:px-4"
             disabled={compareIds.length < 2}
             aria-haspopup="dialog"
-            onClick={(event) => {
-              dialogTrigger.current = event.currentTarget;
-              setCompareMode(true);
-              void recordEvent("compare_opened", undefined, { compareIds });
-            }}
+            onClick={(event) => openComparison(event, compareIds)}
           >
             <Scale className="h-4 w-4" />
             Compare {compareIds.length ? `(${compareIds.length})` : ""}
@@ -285,7 +334,7 @@ export function CollaborativeSessionView({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={compareMode && compareProducts.length > 0} onOpenChange={setCompareMode}>
+      <Dialog open={compareProducts.length >= 2} onOpenChange={(open) => { if (!open) setOpenCompareIds([]); }}>
         <DialogContent className="max-w-5xl" onCloseAutoFocus={restoreDialogFocus}>
           <DialogHeader>
             <DialogTitle>Compare products</DialogTitle>
@@ -297,25 +346,42 @@ export function CollaborativeSessionView({
             role="region"
             aria-label="Side-by-side products"
             tabIndex={0}
-            className="grid auto-cols-[minmax(8rem,1fr)] grid-flow-col gap-2 overflow-x-auto p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:gap-4 sm:p-5"
+            className="overflow-x-auto p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:p-5"
           >
-            {compareProducts.map((product) => (
-              <div key={product.id} className="min-w-0 border border-hairline p-2 sm:p-3">
-                {getProductImage(product) ? (
-                  <img
-                    src={getProductImage(product)?.public_url}
-                    alt={getProductImage(product)?.alt_text ?? product.name}
-                    className="aspect-[4/3] w-full object-cover"
-                  />
-                ) : null}
-                <p className="uppercase-label mt-3 text-muted">{product.sku}</p>
-                <h3 className="mt-1 font-semibold">{product.name}</h3>
-                <div className="mt-3 grid gap-2 text-sm text-body">
-                  <ComparisonLine label="Material" value={product.material_type} />
-                  <ComparisonLine label="Finish" value={product.finish_color} />
-                </div>
-              </div>
-            ))}
+            <table className="w-full table-fixed border-collapse text-left text-sm">
+              <thead>
+                <tr className="align-top">
+                  <td className="w-20 sm:w-28" />
+                  {compareProducts.map((product) => {
+                    const image = getProductImage(product);
+                    return (
+                      <th key={product.id} scope="col" className="w-28 p-2 align-bottom sm:w-auto sm:p-3">
+                        {image ? (
+                          <img src={image.public_url} alt={image.alt_text ?? ""} className="aspect-[4/3] w-full rounded-control object-cover" />
+                        ) : (
+                          <div className="aspect-[4/3] rounded-control bg-surface-card" />
+                        )}
+                        <span className="mt-2 block break-words">{product.name}</span>
+                        {product.sku && <span className="mt-1 block break-all text-xs font-normal text-body">{product.sku}</span>}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {([
+                  ["Material", "material_type"],
+                  ["Finish", "finish_color"],
+                ] as const).map(([label, field]) => (
+                  <tr key={field} className="border-t border-hairline align-top even:bg-surface-card">
+                    <th scope="row" className="px-2 py-3 font-semibold sm:px-3">{label}</th>
+                    {compareProducts.map((product) => (
+                      <td key={product.id} className="break-words px-2 py-3 text-body sm:px-3">{product[field] || "On request"}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </DialogContent>
       </Dialog>
@@ -330,6 +396,7 @@ function SessionProductCard({
   favorite,
   discussed,
   inCompare,
+  compareFull,
   notes,
   noteDraft,
   onNoteDraftChange,
@@ -345,6 +412,7 @@ function SessionProductCard({
   favorite: boolean;
   discussed: boolean;
   inCompare: boolean;
+  compareFull: boolean;
   notes: string[];
   noteDraft: string;
   onNoteDraftChange: (value: string) => void;
@@ -360,7 +428,7 @@ function SessionProductCard({
   return (
     <article
       data-product-id={product.id}
-      className={cn("min-w-0 border border-hairline bg-surface-soft", compact && "@container grid snap-start grid-rows-[auto_1fr] overflow-hidden rounded-[5px]")}
+      className={cn("grid min-w-0 grid-rows-[auto_1fr] overflow-hidden border bg-surface-soft", favorite ? "border-accent-border" : "border-hairline", compact ? "@container snap-start rounded-[5px]" : "rounded-panel shadow-xs")}
     >
       <div className="relative bg-surface-card">
         {image ? (
@@ -391,7 +459,7 @@ function SessionProductCard({
         )}
       </div>
 
-      <div className={cn("grid gap-3", compact ? "grid-rows-[1fr_auto] p-2.5 sm:p-3" : "p-3 sm:p-4")}>
+      <div className={cn("grid gap-3", compact ? "grid-rows-[1fr_auto] p-2.5 sm:p-3" : "grid-rows-[1fr_auto_auto] p-3 sm:p-4")}>
         <div>
           <div className="flex items-center justify-between gap-3">
             <p className="uppercase-label text-body">{product.sku}</p>
@@ -405,14 +473,11 @@ function SessionProductCard({
           <ProductTitle className={cn("mt-1.5 font-semibold leading-snug break-words", compact ? "text-base" : "text-lg")}>
             {product.name}
           </ProductTitle>
-          {product.description && !compact ? (
-            <p className="mt-2 text-sm leading-6 text-body">{product.description}</p>
-          ) : null}
           <div className={cn("grid grid-cols-2 gap-2", compact ? "mt-2" : "mt-3 border-t border-hairline pt-3")}>
             <ComparisonLine label="Material" value={product.material_type} />
             <ComparisonLine label="Finish" value={product.finish_color} />
           </div>
-          {product.tags.length > 0 && (
+          {compact && product.tags.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
               {product.tags.map((tag) => (
                 <Badge key={tag} variant="outline">{tag}</Badge>
@@ -421,44 +486,44 @@ function SessionProductCard({
           )}
         </div>
 
-        <div className={cn("grid gap-2", compact ? "grid-cols-2" : "grid-cols-3")}>
+        <div className="grid grid-cols-2 gap-2">
           <Button
             variant="outline"
             aria-pressed={favorite}
-            className={productToggle}
+            className={cn(productToggle, "aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-ink")}
             onClick={onFavorite}
           >
             <Heart className={cn("h-4 w-4", favorite && "fill-current", compact && "hidden @min-[14rem]:block")} aria-hidden="true" />
-            Save
+            {favorite ? "Saved" : "Save"}
           </Button>
           <Button
             variant="outline"
             aria-pressed={inCompare}
-            className={productToggle}
+            aria-disabled={compareFull && !inCompare}
+            className={cn(productToggle, "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}
             onClick={onCompare}
           >
-            <Scale className={cn("h-4 w-4", compact && "hidden @min-[14rem]:block")} aria-hidden="true" />
+            <Scale className={cn("h-4 w-4", compact ? "hidden @min-[14rem]:block" : "hidden")} aria-hidden="true" />
             Compare
           </Button>
-          {!compact && (
-            <Button
-              variant="outline"
-              aria-pressed={discussed}
-              className={productToggle}
-              onClick={onDiscussed}
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              Discussed
-            </Button>
-          )}
         </div>
 
         {!compact && (
           <details className="border-t border-hairline">
             <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-body hover:text-ink">
-              Notes{notes.length > 0 ? ` (${notes.length})` : ""}
+              Details and notes{notes.length > 0 ? ` (${notes.length})` : ""}
             </summary>
             <div className="grid gap-3 pb-1">
+              {product.description && <p className="text-sm leading-6 text-body">{product.description}</p>}
+              {product.tags.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {product.tags.map((tag) => <Badge key={tag} variant="outline">{tag}</Badge>)}
+                </div>
+              )}
+              <Button variant="outline" aria-pressed={discussed} className={cn(productToggle, "justify-self-start px-3")} onClick={onDiscussed}>
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+                Discussed
+              </Button>
               {notes.slice(-2).map((note, index) => (
                 <p key={`${note}-${index}`} className="text-sm leading-6 break-words text-body">{note}</p>
               ))}

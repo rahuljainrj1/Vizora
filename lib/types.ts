@@ -48,6 +48,7 @@ export type ProductOption = {
   vendor_id: string;
   product_id: string;
   label: string;
+  sku?: string | null;
   finish_color: string | null;
   image_id: string | null;
   linked_product_id: string | null;

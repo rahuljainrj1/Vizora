@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
-import { extractPdf } from "./catalogue-extractor.mjs";
+import { confidenceThresholds, extractPdf } from "./catalogue-extractor.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -33,14 +34,34 @@ async function run(job) {
       .eq("vendor_id", job.vendor_id).eq("id", job.document_id).single());
     const pdf = result(await client.storage.from("catalogue-sources").download(document.file_path));
     const input = join(work, "input.pdf");
-    await writeFile(input, Buffer.from(await pdf.arrayBuffer()));
+    const bytes = Buffer.from(await pdf.arrayBuffer());
+    await writeFile(input, bytes);
+    const signature = createHash("sha256").update(bytes)
+      .update(JSON.stringify({ version: 2, hints: document.hints, thresholds: confidenceThresholds() })).digest("hex");
+    const checkpoint = job.extraction_checkpoint;
+    const checkpoints = checkpoint?.signature === signature ? checkpoint.pages : {};
     const extraction = await extractPdf(input, work, document.hints, async (kind, name, bytes, contentType) => {
       const bucket = kind === "source" ? "catalogue-sources" : "product-images";
       const path = [job.vendor_id, job.document_id, job.lease, name].join("/");
       result(await client.storage.from(bucket).upload(path, bytes, { contentType }));
       objects.push({ bucket, path });
       return path;
-    }, progress => update({ progress, lease_until: new Date(Date.now() + 300_000).toISOString() }));
+    }, progress => update({ progress, lease_until: new Date(Date.now() + 300_000).toISOString() }),
+    {
+      checkpoints,
+      onIssue: issue => console.warn("Catalogue extraction", job.id, issue),
+      savePage: async (page, entries, percentage) => {
+        const saved = result(await client.rpc("catalogue_checkpoint", {
+          job: job.id, token: job.lease, signature, page, entries, percentage,
+        }));
+        if (!saved) throw new Error("The processing lease expired.");
+      },
+    });
+    if (extraction.issues.length) {
+      if (!extraction.candidates.length) throw new Error(extraction.issues[0].reason);
+      const pages = [...new Set(extraction.issues.map(issue => issue.page))];
+      await update({ error_message: `Some extraction steps failed on pages ${pages.join(", ")}. Check those pages against the original PDF.` });
+    }
     if (!extraction.candidates.length) {
       throw new Error("No products found in this PDF. Try a catalogue with readable product names or specifications.");
     }
@@ -54,8 +75,12 @@ async function run(job) {
       ? error.message : "Could not process this PDF. Check that it opens and retry.";
     try {
       await update({ status: "failed", error_message: message, completed_at: new Date().toISOString(), lease: null, lease_until: null });
+      const current = result(await client.from("ingestion_jobs").select("extraction_checkpoint")
+        .eq("vendor_id", job.vendor_id).eq("id", job.id).single());
+      const savedPaths = new Set(Object.values(current.extraction_checkpoint?.pages ?? {}).flat()
+        .flatMap(candidate => [candidate.preview, candidate.image, ...candidate.original.sources.map(source => source.image)]));
       for (const bucket of ["catalogue-sources", "product-images"]) {
-        const paths = objects.filter(object => object.bucket === bucket).map(object => object.path);
+        const paths = objects.filter(object => object.bucket === bucket && !savedPaths.has(object.path)).map(object => object.path);
         for (let index = 0; index < paths.length; index += 100) {
           result(await client.storage.from(bucket).remove(paths.slice(index, index + 100)));
         }

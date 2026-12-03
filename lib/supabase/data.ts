@@ -86,7 +86,7 @@ export async function getBootstrapData({ client, vendor }: VendorContext): Promi
   return getVendorBootstrap(client, vendor);
 }
 
-async function getVendorBootstrap(client: SupabaseAdmin, vendor: Vendor): Promise<BootstrapData> {
+async function getVendorBootstrap(client: SupabaseAdmin, vendor: Vendor, includeCatalogs = true): Promise<BootstrapData> {
   const [
     categoriesResult,
     productsResult,
@@ -99,6 +99,7 @@ async function getVendorBootstrap(client: SupabaseAdmin, vendor: Vendor): Promis
       .from("categories")
       .select("*")
       .eq("vendor_id", vendor.id)
+      .is("parent_id", null)
       .order("sort_order", { ascending: true })
       .order("name", { ascending: true }),
     client
@@ -119,16 +120,16 @@ async function getVendorBootstrap(client: SupabaseAdmin, vendor: Vendor): Promis
       .eq("vendor_id", vendor.id)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
-    client
+    includeCatalogs ? client
       .from("catalogs")
       .select("*")
       .eq("vendor_id", vendor.id)
-      .order("updated_at", { ascending: false }),
-    client
+      .order("updated_at", { ascending: false }) : { data: [], error: null },
+    includeCatalogs ? client
       .from("catalog_sessions")
       .select("*")
       .eq("vendor_id", vendor.id)
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false }) : { data: [], error: null },
   ]);
 
   assertNoError(categoriesResult.error);
@@ -148,7 +149,7 @@ async function getVendorBootstrap(client: SupabaseAdmin, vendor: Vendor): Promis
   const images = asImages(imagesResult.data);
   const [imageUrls, logoUrl] = await Promise.all([
     signStorageObjects(client, "product-images", vendor.id, images.map((image) => image.storage_path)),
-    getVendorLogo(client, vendor.id, vendor.logo_path),
+    includeCatalogs ? getVendorLogo(client, vendor.id, vendor.logo_path) : null,
   ]);
   const productOptions = productOptionsResult.error
     ? []
@@ -363,6 +364,7 @@ async function syncProductOptions(
   const normalizedOptions = options
     .map((option) => ({
       label: (option.label || option.finishColor || "").trim(),
+      ...(option.sku === undefined ? {} : { sku: option.sku || null }),
       finish_color: option.finishColor?.trim() || null,
       image_id: option.imageId || null,
       linked_product_id:
@@ -394,6 +396,7 @@ async function syncProductOptions(
       vendor_id: vendorId,
       product_id: productId,
       label: option.label,
+      ...("sku" in option ? { sku: option.sku } : {}),
       finish_color: option.finish_color,
       image_id: option.image_id,
       linked_product_id: option.linked_product_id,
@@ -421,8 +424,10 @@ export async function reorderProducts({ client, vendor }: VendorContext, product
 }
 
 export async function saveCatalog({ client, vendor }: VendorContext, input: CatalogInput) {
-  await assertVendorRows(client, vendor.id, "products", input.productIds);
-  if (input.id) await assertVendorRows(client, vendor.id, "catalogs", [input.id]);
+  await Promise.all([
+    assertVendorRows(client, vendor.id, "products", input.productIds),
+    input.id && assertVendorRows(client, vendor.id, "catalogs", [input.id]),
+  ]);
 
   const contactSnapshot = {
     businessName: vendor.business_name,
@@ -489,9 +494,8 @@ export async function createCatalogSession({ client, vendor }: VendorContext, ca
 }
 
 export async function getCustomerSessionSummaries({ client, vendor }: VendorContext) {
-  const bootstrap = await getVendorBootstrap(client, vendor);
-
-  const [sessionsResult, sessionProductsResult, eventsResult] = await Promise.all([
+  const [bootstrap, sessionsResult, sessionProductsResult, eventsResult] = await Promise.all([
+    getVendorBootstrap(client, vendor, false),
     client
       .from("sessions")
       .select("*")
@@ -510,13 +514,18 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
   assertNoError(eventsResult.error);
 
   const sessions = asCustomerSessions(sessionsResult.data);
-  const sessionIds = new Set(sessions.map((session) => session.id));
-  const sessionProducts = asSessionProducts(sessionProductsResult.data).filter(
-    (item) => sessionIds.has(item.session_id),
-  );
-  const events = asSessionEvents(eventsResult.data).filter((event) =>
-    sessionIds.has(event.session_id),
-  );
+  const productsBySession = new Map<string, SessionProduct[]>();
+  const eventsBySession = new Map<string, SessionEvent[]>();
+  for (const item of asSessionProducts(sessionProductsResult.data)) {
+    const products = productsBySession.get(item.session_id);
+    if (products) products.push(item);
+    else productsBySession.set(item.session_id, [item]);
+  }
+  for (const event of asSessionEvents(eventsResult.data)) {
+    const events = eventsBySession.get(event.session_id);
+    if (events) events.push(event);
+    else eventsBySession.set(event.session_id, [event]);
+  }
   const productById = new Map(
     bootstrap.products.map((product) => [product.id, product]),
   );
@@ -524,12 +533,10 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
   return {
     vendor,
     sessions: sessions.map((session): CustomerSessionSummary => {
-      const products = sessionProducts
-        .filter((item) => item.session_id === session.id)
-        .sort((first, second) => first.sort_order - second.sort_order)
+      const products = (productsBySession.get(session.id) ?? [])
         .map((item) => productById.get(item.product_id))
         .filter((product): product is ProductWithImages => Boolean(product));
-      const sessionEvents = events.filter((event) => event.session_id === session.id);
+      const sessionEvents = eventsBySession.get(session.id) ?? [];
       // Replay oldest first so the latest customer choice wins.
       const state = getSessionInteractionState(sessionEvents.slice().reverse());
 
@@ -603,16 +610,23 @@ export async function updateCustomerSessionStatus(
   sessionId: string,
   input: SessionStatusInput,
 ) {
-  await assertVendorRows(client, vendor.id, "sessions", [sessionId]);
-  const { data, error } = await client
-    .from("sessions")
+  if (!isUuid(sessionId)) throw new VendorAccessError("Session not found.", 404);
+  const target = client.from("sessions")
     .update({ status: input.status })
     .eq("vendor_id", vendor.id)
-    .eq("id", sessionId)
-    .select("*")
-    .single();
+    .eq("id", sessionId);
+  if (input.expectedUpdatedAt) target.eq("updated_at", input.expectedUpdatedAt);
+
+  const { data, error } = await target.select("*").maybeSingle();
   assertNoError(error);
-  return data as CustomerSession;
+  if (data) return data as CustomerSession;
+
+  const { data: current, error: readError } = await client.from("sessions")
+    .select("*").eq("vendor_id", vendor.id).eq("id", sessionId).maybeSingle();
+  assertNoError(readError);
+  if (!current) throw new VendorAccessError("Session no longer exists in this workspace.", 404);
+  if (input.expectedUpdatedAt && current.status === input.status) return current as CustomerSession;
+  throw new VendorAccessError("Session changed since it was loaded. Review the latest status before trying again.", 409);
 }
 
 export async function duplicateCustomerSession({ client, vendor }: VendorContext, sessionId: string) {
@@ -654,13 +668,15 @@ async function getSharedProducts(client: SupabaseAdmin, vendorId: string, produc
   assertNoError(productsResult.error);
   assertNoError(imagesResult.error);
 
-  const imageUrls = await signStorageObjects(client, "product-images", vendorId,
-    (imagesResult.data ?? []).map((image) => image.storage_path));
   const products = productsResult.data ?? [];
   const categoryIds = [...new Set(products.flatMap(({ category_id }) => category_id ?? []))];
-  const categoriesResult = categoryIds.length
-    ? await client.from("categories").select("id,name").eq("vendor_id", vendorId).in("id", categoryIds)
-    : { data: [], error: null };
+  const [imageUrls, categoriesResult] = await Promise.all([
+    signStorageObjects(client, "product-images", vendorId,
+      (imagesResult.data ?? []).map((image) => image.storage_path)),
+    categoryIds.length
+      ? client.from("categories").select("id,name").eq("vendor_id", vendorId).in("id", categoryIds)
+      : { data: [], error: null },
+  ]);
   assertNoError(categoriesResult.error);
 
   const productsById = new Map(products.map((product) => [product.id, product]));
@@ -680,7 +696,7 @@ async function getSharedProducts(client: SupabaseAdmin, vendorId: string, produc
   };
 }
 
-async function getVendorLogo(client: SupabaseAdmin, vendorId: string, path: string | null) {
+export async function getVendorLogo(client: SupabaseAdmin, vendorId: string, path: string | null) {
   if (!path) return null;
   const urls = await signStorageObjects(client, "catalog-assets", vendorId, [path]);
   return urls.get(path) ?? null;

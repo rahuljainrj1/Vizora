@@ -1,28 +1,107 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile, readdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { extractPage, fieldsSchema } from "../lib/catalogue/model.mjs";
 
+import { captionedAccessories, classifyProduct, confidenceBand, defaultThresholds, groupProductVariants, groupRepeatedProducts, railingHeader, railingSheet, technicalAccessories, technicalSheet } from "../lib/catalogue/identification.mjs";
+
 const execute = promisify(execFile);
+
+export function confidenceThresholds(environment = process.env) {
+  const medium = Number(environment.CATALOGUE_CONFIDENCE_MEDIUM ?? defaultThresholds.medium);
+  const high = Number(environment.CATALOGUE_CONFIDENCE_HIGH ?? defaultThresholds.high);
+  if (!(0 < medium && medium < high && high <= 1)) throw new Error("Invalid catalogue confidence thresholds.");
+  return { medium, high };
+}
+
+function positionedElements(xml, tag) {
+  return [...xml.matchAll(new RegExp(`<${tag} ([^>]+)>`, "g"))].map(match => {
+    const attributes = Object.fromEntries([...match[1].matchAll(/(\w+)="([^"]*)"/g)].map(([, key, value]) => [key, value]));
+    return { ...attributes, top: +attributes.top, left: +attributes.left,
+      width: +attributes.width, height: +attributes.height, end: match.index + match[0].length };
+  });
+}
+
+async function matchedImages(input, work, page, matches) {
+  // Avoid decoding scanned full-page images or pages with unusually large assets.
+  const listed = await poppler("pdfimages", ["-f", String(page), "-l", String(page), "-list", input]);
+  const rows = listed.trim().split("\n").slice(2).map(line => line.trim().split(/\s+/));
+  const pixels = rows.map(row => +row[3] * +row[4]);
+  if (!rows.length || rows.length > 150 || pixels.some(area => area > 12_000_000) ||
+    pixels.reduce((total, area) => total + area, 0) > 24_000_000) return new Map();
+  const prefix = "layout-" + page;
+  const xmlFile = join(work, prefix + ".xml");
+  await poppler("pdftohtml", ["-q", "-xml", "-zoom", "1", "-f", String(page), "-l", String(page), input, xmlFile]);
+  const xml = await readFile(xmlFile, "utf8");
+  const bounds = positionedElements(xml, "page")[0];
+  if (!bounds) return new Map();
+  const images = positionedElements(xml, "image").filter(image => image.width >= 45 && image.height >= 45 &&
+    image.width * image.height < bounds.width * bounds.height * 0.6 && image.src);
+  const text = positionedElements(xml, "text").map(box => ({
+    ...box, content: xml.slice(box.end, xml.indexOf("</text>", box.end)).replace(/<[^>]*>/g, "")
+      .replace(/&amp;/g, "&").replace(/&apos;/g, "'").replace(/&quot;/g, '"').trim().toLowerCase(),
+  })).filter(box => box.content);
+  // Poppler can split a heading or SKU into adjacent font runs.
+  const combined = text.flatMap((box, index) => {
+    const next = text[index + 1];
+    if (!next || Math.abs(box.top - next.top) > 6 || Math.abs(next.left - box.left - box.width) > 10) return [];
+    return [" ", ""].map(separator => ({ ...box, width: next.left + next.width - box.left,
+      content: box.content + separator + next.content }));
+  });
+  const anchors = matches.map(({ fields }) => [...text, ...combined].filter(box =>
+    [fields.sku, fields.name, fields.sku && `${fields.name} ${fields.sku}`,
+      fields.model && fields.productType && fields.name?.split(" - ")[0]].filter(Boolean).some(value =>
+      box.content === value.toLowerCase() || box.content.endsWith(": " + value.toLowerCase()))));
+  // Ambiguous text anchors or competing nearby images need manual review.
+  const proposals = anchors.map(boxes => {
+    const ranked = images.flatMap(image => {
+      const distances = boxes.flatMap(box => {
+        const overlap = Math.min(image.left + image.width, box.left + box.width) - Math.max(image.left, box.left);
+        const gap = Math.max(box.top - image.top - image.height, image.top - box.top - box.height);
+        if (overlap > 0 && gap >= 0 && gap <= Math.min(65, bounds.height * 0.09)) return [gap];
+        const right = image.left - (box.left + box.width);
+        const offset = image.top - box.top;
+        if (right >= 0 && right < bounds.width * 0.18 && offset >= -10 && offset <= 45) {
+          return [Math.abs(offset) + right * 0.25];
+        }
+        return [];
+      });
+      return distances.length ? [{ image, distance: Math.min(...distances) }] : [];
+    }).sort((left, right) => left.distance - right.distance);
+    const [best, alternative] = ranked;
+    return best && (!alternative || alternative.distance - best.distance >= 8) ? best.image : null;
+  });
+  return new Map(proposals.flatMap((image, index) => {
+    if (!image || proposals.indexOf(image) !== proposals.lastIndexOf(image)) return [];
+    const file = basename(image.src);
+    const format = /\.jpe?g$/i.test(file) ? "jpeg" : /\.png$/i.test(file) ? "png" : null;
+    return format && file.startsWith(prefix + "-")
+      ? [[index, { file: join(work, file), score: 0.69, metadata: { format, textureStatus: "unprepared" } }]] : [];
+  }));
+}
+
 async function poppler(binary, args) {
   const { stdout } = await execute(binary, args, { maxBuffer: 12 * 1024 * 1024, timeout: 60_000 });
   return stdout;
 }
 
-async function readScannedPage(input, work, page, crop = []) {
+async function readScannedPage(input, work, page, crop = [], mode = "11") {
   const prefix = join(work, "ocr-" + page);
   const image = prefix + ".png";
   try {
     await poppler("pdftoppm", ["-f", String(page), "-l", String(page), "-scale-to", "2800",
       ...crop, "-gray", "-png", "-singlefile", input, prefix]);
     try {
-      const { stdout } = await execute("tesseract", [image, "stdout", "-l", "eng", "--psm", "11"], {
+      const { stdout } = await execute("tesseract", [basename(image), "stdout", "-l", "eng", "--psm", mode], {
+        cwd: work,
         timeout: 45_000,
         maxBuffer: 1024 * 1024,
         env: { ...process.env, OMP_THREAD_LIMIT: "1" },
       });
-      return stdout;
+      if (crop.length) return { text: stdout };
+      const png = await readFile(image);
+      return { text: stdout, width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
     } catch (error) {
       if (error.code === "ENOENT" || /Error opening data file|Failed loading language/.test(error.stderr ?? "")) {
         throw new Error("Local OCR requires Tesseract and its English language data on the catalogue worker.");
@@ -84,7 +163,7 @@ function catalogueSections(pageTexts) {
   return results;
 }
 
-export async function extractPdf(input, work, hints, persist, progress) {
+export async function extractPdf(input, work, hints, persist, progress, { onIssue, checkpoints = {}, savePage } = {}) {
   const info = await poppler("pdfinfo", [input]);
   const pages = Number(info.match(/^Pages:\s+(\d+)/m)?.[1]);
   if (!pages || pages > 300) throw new Error("Use an unlocked PDF with 1–300 pages.");
@@ -95,42 +174,132 @@ export async function extractPdf(input, work, hints, persist, progress) {
   const pageTexts = text.split("\f");
   const sections = catalogueSections(pageTexts);
   const candidates = [];
+  const issues = [];
+  const thresholds = confidenceThresholds();
+  const report = issue => {
+    issues.push(issue);
+    onIssue?.(issue);
+  };
   for (let index = 0; index < pages; index++) {
     const page = index + 1;
-    const pageText = pageTexts[index] ?? "";
-    let method = "pdf-text";
-    let matches = extractPage(pageText);
-    if (!matches.length && sections.has(index)) matches = [sections.get(index)];
-    if (!matches.length && pageText.trim().length < 200) {
-      method = "local-ocr";
-      matches = extractPage(await readScannedPage(input, work, page));
-      // Isolate the spec column when nearby illustrations interfere with OCR.
-      if (!matches.length) {
-        matches = extractPage(await readScannedPage(input, work, page, ["-W", "1150"]));
-      }
+    const percent = Math.min(99, Math.floor(100 * page / pages));
+    if (Object.hasOwn(checkpoints, page)) {
+      candidates.push(...checkpoints[page]);
+      if (candidates.length > 2000) throw new Error("Split this catalogue into smaller PDFs before processing.");
+      continue;
     }
-    if (matches.length) {
-      const prefix = join(work, "preview-" + page);
-      await poppler("pdftoppm", ["-f", String(page), "-l", String(page), "-scale-to", "1100", "-jpeg", "-singlefile", input, prefix]);
-      const preview = await persist("source", "page-" + page + ".jpg", await readFile(prefix + ".jpg"), "image/jpeg");
-      let image = null;
-      let asset = {};
-      const embedded = matches.length === 1 && !matches[0].brochure
-        ? await pageImage(input, work, page).catch(() => null) : null;
-      if (embedded) {
-        image = await persist("image", "page-" + page + ".png", await readFile(embedded.file), "image/png");
-        asset = { ...embedded.metadata, associationConfidence: "low" };
+    const start = candidates.length;
+    const issuesBeforePage = issues.length;
+    try {
+      const pageText = pageTexts[index] ?? "";
+      let method = "pdf-text";
+      let matches = extractPage(pageText);
+      const sheet = !matches.length && technicalSheet(pageText, pageTexts[index + 1]);
+      if (sheet) matches = [sheet];
+      if (!matches.length && index > 0 && technicalSheet(pageTexts[index - 1], pageText)?.continuation) {
+        matches = technicalAccessories(pageText);
       }
-      for (const [ordinal, match] of matches.entries()) {
-        const original = fieldsSchema.parse(match.fields);
-        const fields = { ...original };
-        for (const key of ["brand", "category", "collection"]) fields[key] ??= hints[key] ?? null;
-        candidates.push({ page, ordinal, preview, image, asset, fields,
-          original: { fields: original, evidence: match.evidence, confidence: "low", method } });
+      if (!matches.length && sections.has(index)) matches = [sections.get(index)];
+      if (!matches.length && pageText.trim().length < 200) {
+        method = "local-ocr";
+        const scan = await readScannedPage(input, work, page);
+        matches = extractPage(scan.text);
+        if (!matches.length) {
+          const railing = railingSheet(scan.text);
+          if (railing) {
+            const header = await readScannedPage(input, work, page, [
+              "-x", String(Math.floor(scan.width * 0.042)), "-y", String(Math.floor(scan.height * 0.02)),
+              "-W", String(Math.floor(scan.width * 0.64)), "-H", String(Math.floor(scan.height * 0.039)),
+            ], "7");
+            const sku = railingHeader(header.text);
+            if (sku) {
+              railing.fields.sku = sku;
+              railing.evidence = header.text.trim() + "\n" + railing.evidence;
+            }
+            matches = [railing];
+          } else {
+            matches = captionedAccessories(scan.text);
+          }
+        }
+        // Isolate the spec column when nearby illustrations interfere with OCR.
+        if (!matches.length) {
+          const column = await readScannedPage(input, work, page, ["-W", "1150"]);
+          matches = extractPage(column.text);
+        }
       }
+      if (matches.length) {
+        const prefix = join(work, "preview-" + page);
+        await poppler("pdftoppm", ["-f", String(page), "-l", String(page), "-scale-to", "1100", "-jpeg", "-singlefile", input, prefix]);
+        const preview = await persist("source", "page-" + page + ".jpg", await readFile(prefix + ".jpg"), "image/jpeg");
+        const images = (matches.length > 1 || sheet) && method === "pdf-text"
+          ? await matchedImages(input, work, page, matches).catch(() => new Map()) : new Map();
+        if (matches.length === 1 && !images.has(0) && !matches[0].brochure && method === "pdf-text") {
+          const embedded = await pageImage(input, work, page).catch(() => null);
+          if (embedded) images.set(0, { ...embedded, score: 0.35 });
+        }
+        for (const [ordinal, match] of matches.entries()) {
+          const parsed = fieldsSchema.safeParse(match.fields);
+          if (!parsed.success) {
+            report({ page, ordinal, reason: "Product fields exceed their supported limits." });
+            continue;
+          }
+          const original = parsed.data;
+          const fields = { ...original };
+          const category = classifyProduct(original);
+          const categoryScore = category?.score ?? (original.category ? 0.45 : 0);
+          const identification = match.brochure ? 0.4 : original.name && original.sku ? 0.93 : 0.65;
+          const textScore = method === "local-ocr" ? 0.65 : 0.9;
+          fields.brand ??= hints.brand ?? null;
+          fields.collection ??= hints.collection ?? null;
+          if (category && categoryScore >= thresholds.medium) {
+            fields.category = category.category;
+            fields.subcategory = category.subcategory;
+            fields.productType ??= category.subcategory;
+          } else {
+            fields.category = null;
+          }
+          fields.tags ??= [...new Set([fields.material, fields.finish, fields.colour].filter(Boolean))].join(", ").slice(0, 500) || null;
+          let image = null;
+          let asset = {};
+          let imageScore = 0;
+          const embedded = images.get(ordinal);
+          if (embedded) {
+            const format = embedded.metadata.format;
+            try {
+              image = await persist("image", `page-${page}-${ordinal}.${format}`, await readFile(embedded.file), "image/" + format);
+              imageScore = embedded.score;
+              asset = { ...embedded.metadata, sourcePage: page, associationConfidence: confidenceBand(imageScore, thresholds) };
+            } catch {
+              report({ page, ordinal, reason: "Product image could not be saved." });
+            }
+          }
+          const fieldScores = Object.fromEntries(Object.entries(fields).map(([key, value]) =>
+            [key, !value ? 0 : value === original[key] ? textScore : key === "category" || key === "subcategory" ? categoryScore : 0.45]));
+          const scores = {
+            identification: method === "local-ocr" ? Math.min(identification, textScore) : identification,
+            category: categoryScore, name: original.name ? Math.min(identification, textScore) : 0,
+            sku: original.sku ? textScore : 0, image: imageScore,
+            attributes: Object.entries(original).some(([key, value]) => !["name", "sku", "category", "subcategory"].includes(key) && value) ? textScore : 0,
+          };
+          const confidence = confidenceBand(Math.min(scores.identification, scores.category, scores.name, scores.sku, scores.image, scores.attributes), thresholds);
+          const associatedImage = (matches.length > 1 || sheet) && imageScore >= thresholds.medium ? image : null;
+          candidates.push({ page, ordinal, preview, image: associatedImage, asset: associatedImage ? asset : {}, fields,
+            original: { fields: original, evidence: match.evidence, confidence, method, scores, fieldScores, thresholds,
+              reviewPriority: confidence === "low" ? 0 : confidence === "medium" ? 1 : 2,
+              sources: [{ page, ordinal, method, evidence: match.evidence, image },
+                ...(match.continuation ? [{ page: page + 1, ordinal: 0, method: "pdf-text", evidence: match.continuation }] : [])],
+              categoryHint: hints.category ?? null } });
+        }
+      }
+    } catch (error) {
+      report({ page, reason: error.message.startsWith("Local OCR") ? error.message : "Page extraction or preview failed." });
     }
     if (candidates.length > 2000) throw new Error("Split this catalogue into smaller PDFs before processing.");
-    await progress(Math.min(99, Math.floor(100 * page / pages)));
+    if (savePage && issues.length === issuesBeforePage) {
+      await savePage(page, candidates.slice(start), percent);
+    } else {
+      await progress(percent);
+    }
   }
-  return { pages, candidates };
+  return { pages, candidates: groupProductVariants(groupRepeatedProducts(candidates)), issues };
 }

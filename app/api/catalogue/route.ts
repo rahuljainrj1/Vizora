@@ -30,6 +30,13 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), id: uuid, version: z.string(), fields: fieldsSchema,
     draft: z.boolean().optional(), removeImage: z.boolean().optional() }),
   z.object({ action: z.enum(["approve", "reject", "duplicate", "irrelevant"]), ids: z.array(uuid).min(1).max(pageSize) }),
+  z.object({ action: z.literal("merge"), id: uuid, version: z.string().datetime({ offset: true }),
+    others: z.array(uuid).min(1).max(pageSize - 1), fields: fieldsSchema }),
+  z.object({ action: z.literal("split"), id: uuid, version: z.string().datetime({ offset: true }),
+    fields: fieldsSchema, second: fieldsSchema.refine(fields => !!fields.name, "Enter a name for the second product.") }),
+  z.object({ action: z.literal("sourceImage"), id: uuid, version: z.string(),
+    sourceIndex: z.number().int().nonnegative() }),
+  z.object({ action: z.literal("ignore"), id: uuid, version: z.string().datetime({ offset: true }) }),
   z.object({ action: z.enum(["archive", "restore"]), id: uuid }),
 ]);
 
@@ -59,16 +66,20 @@ export async function GET(request: Request) {
       .select("id,document_id,source_page,original,fields,preview_path,image_path,asset_metadata,status,decision,updated_at,catalog_documents!inner(name,file_path)", { count: "exact" })
       .eq("vendor_id", vendor.id).eq("status", query.status);
     if (query.document) candidates = candidates.eq("document_id", query.document);
+    if (query.status !== "rejected") candidates = candidates.order("original->>reviewPriority", { nullsFirst: true });
     const response = await candidates.order("source_page").order("source_index").order("id").range(query.offset, query.offset + pageSize - 1);
     const rows = checked(response) ?? [];
-    if (!rows.length) return ok({ candidates: [], count: 0 });
+    if (!rows.length) return ok({ candidates: [], count: response.count ?? 0 });
     const documents = rows.map(candidate => candidate.catalog_documents as unknown as { name: string; file_path: string });
     const [sourceUrls, imageUrls, duplicatesResult] = await Promise.all([
       signStorageObjects(client, "catalogue-sources", vendor.id, [
         ...documents.map(document => document.file_path),
         ...rows.flatMap(row => row.preview_path ? [row.preview_path] : []),
       ]),
-      signStorageObjects(client, "product-images", vendor.id, rows.flatMap(row => row.image_path ? [row.image_path] : [])),
+      signStorageObjects(client, "product-images", vendor.id, rows.flatMap(row => [
+        row.image_path,
+        ...(row.original.sources ?? []).map((source: { image?: string | null }) => source.image),
+      ].filter((path): path is string => typeof path === "string"))),
       client.rpc("catalogue_duplicates", { tenant: vendor.id, candidate_ids: rows.map(row => row.id) }),
     ]);
     const duplicates = checked(duplicatesResult) as { candidate_id: string; name: string; sku: string; reason: string }[];
@@ -76,7 +87,11 @@ export async function GET(request: Request) {
       const { preview_path, image_path, ...record } = candidate;
       const { catalog_documents, ...fields } = record;
       const document = documents[index];
-      return { ...fields, documentName: (catalog_documents as unknown as { name: string }).name, originalUrl: sourceUrls.get(document.file_path) ?? null,
+      const original = { ...fields.original, sources: fields.original.sources?.map(
+        ({ image, ...source }: { image?: string | null; page: number; ordinal: number }) =>
+          ({ ...source, imageUrl: image ? imageUrls.get(image) ?? null : null }),
+      ) };
+      return { ...fields, original, documentName: (catalog_documents as unknown as { name: string }).name, originalUrl: sourceUrls.get(document.file_path) ?? null,
         previewUrl: sourceUrls.get(preview_path) ?? null, imageUrl: imageUrls.get(image_path) ?? null,
         duplicates: duplicates.filter(item => item.candidate_id === candidate.id) };
     }) });
@@ -185,6 +200,22 @@ export async function POST(request: Request) {
       }).eq("vendor_id", vendor.id).eq("id", action.id).eq("status", current.status).select("id").maybeSingle());
       return job ? ok(true) : fail(retryError, 409);
     }
+    if (action.action === "sourceImage") {
+      const query = () => client.from("catalogue_candidates");
+      const editable = { id: action.id, vendor_id: vendor.id, updated_at: action.version };
+      const row = checked(await query().select("document_id,original").match(editable)
+        .in("status", ["draft", "pending_review"]).maybeSingle());
+      const source = row?.original.sources?.[action.sourceIndex];
+      const path = source?.image;
+      if (!row || typeof path !== "string" || !path.startsWith(`${vendor.id}/${row.document_id}/`)) {
+        return fail("The selected image is unavailable. Reopen the review and try again.", 409);
+      }
+      const saved = checked(await query().update({
+        image_path: path, asset_metadata: { textureStatus: "unprepared", origin: "staff_selection", sourcePage: source.page },
+        updated_at: new Date().toISOString(),
+      }).match(editable).in("status", ["draft", "pending_review"]).select("updated_at").maybeSingle());
+      return saved ? ok(saved) : fail("This review changed. Reopen it and try again.", 409);
+    }
     if (action.action === "save") {
       const candidate = checked(await client.from("catalogue_candidates").update({
         fields: action.fields, status: action.draft ? "draft" : "pending_review", updated_at: new Date().toISOString(),
@@ -192,6 +223,15 @@ export async function POST(request: Request) {
       }).eq("vendor_id", vendor.id).eq("id", action.id).eq("updated_at", action.version)
         .in("status", ["draft", "pending_review"]).select("updated_at").maybeSingle());
       return candidate ? ok(candidate) : fail("This review changed. Reopen it and try again.", 409);
+    }
+    if (action.action === "merge" || action.action === "split" || action.action === "ignore") {
+      const revised = checked(await client.rpc("catalogue_revise", {
+        tenant: vendor.id, target: action.id, version: action.version, operation: action.action,
+        others: action.action === "merge" ? action.others : [],
+        correction: action.action === "ignore" ? {} : action.fields,
+        second: action.action === "split" ? action.second : {},
+      }));
+      return revised ? ok(true) : fail("The selected reviews changed or are from different PDFs. Reopen the reviews and try again.", 409);
     }
     if ("ids" in action) {
       const result = await client.rpc("catalogue_decide", { tenant: vendor.id, candidates: action.ids, action: action.action });

@@ -37,7 +37,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { isOwnerOnlyWorkspacePath } from "@/lib/workspace-role";
 import { cn } from "@/lib/utils";
 import styles from "./workspace-frame.module.css";
-import { useBootstrapQuery, useSessionsQuery } from "@/lib/queries";
+import { useNavigationQuery } from "@/lib/queries";
+import { useWorkspaceOnline } from "./query-provider";
+import { SessionSyncStatus } from "./session-sync";
 import { useWorkspaceRole } from "@/components/app/workspace-role-context";
 
 const dashboardNavItem = { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard } as const;
@@ -161,15 +163,11 @@ function WorkspaceShell({ businessName, logoUrl, userName, userImage, dark, togg
   children: ReactNode;
 }) {
   const { isMobile, open, openMobile, setOpenMobile } = useSidebar();
-  const { data: bootstrap } = useBootstrapQuery();
-  const { data: sessionData } = useSessionsQuery();
-  const showroomName = bootstrap?.vendor.business_name?.trim() || businessName;
-  const showroomLogo = bootstrap?.vendor.logo_url || logoUrl;
-  const counts: NavigationCounts = {
-    products: bootstrap?.products.length,
-    catalogs: bootstrap?.catalogs.length,
-    sessions: sessionData?.sessions.length,
-  };
+  const { data: navigation } = useNavigationQuery();
+  const online = useWorkspaceOnline();
+  const showroomName = navigation?.vendor.business_name?.trim() || businessName;
+  const showroomLogo = navigation?.vendor.logo_url || logoUrl;
+  const counts: NavigationCounts = navigation ?? {};
   const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -224,6 +222,10 @@ function WorkspaceShell({ businessName, logoUrl, userName, userImage, dark, togg
             toggleTheme={toggleTheme}
           />
         </header>
+        {!online && <p role="status" className="border-b border-hairline px-4 py-2 text-sm text-muted">
+          Offline. Previously loaded data may be available.
+        </p>}
+        <SessionSyncStatus />
         <main id="workspace-main" tabIndex={-1} className="min-w-0 w-full focus:outline-none">
           {children}
         </main>

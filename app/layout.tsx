@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { getMarketingOrigin } from "@/lib/marketing-url";
-import { QueryProvider } from "@/components/app/query-provider";
 import { ToastProvider } from "@/components/app/toast";
 import { marketingSans } from "./marketing-font";
 import "./globals.css";
@@ -44,9 +43,7 @@ export default function RootLayout({
       className={`${inter.variable} ${libreBaskerville.variable} ${marketingSans.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-canvas text-ink">
-        <QueryProvider>
-          <ToastProvider>{children}</ToastProvider>
-        </QueryProvider>
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

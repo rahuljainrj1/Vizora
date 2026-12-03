@@ -27,7 +27,14 @@ npm run build
 
 Open **Catalogue → PDF imports** and choose **Upload Catalogue** to select searchable or scanned PDFs. **Uploaded documents** tracks progress. Use the **Review queue** to compare extracted products with their source pages, correct details, and approve additions to **Products**.
 
-Apply `supabase/migrations/20261130090000_catalogue_digitisation.sql` after the vendor isolation migration. In development, `npm run dev` starts Next.js and the catalogue worker together. Use `npm run dev:app` to start only Next.js. For a deployed app, run the worker separately with access to the same Supabase environment. The worker requires Node.js 22+, Poppler (`pdfinfo`, `pdftotext`, `pdftoppm` and `pdfimages`), and Tesseract with English language data. Install `poppler tesseract` with Homebrew on macOS or `poppler-utils tesseract-ocr tesseract-ocr-eng` with apt on Debian or Ubuntu.
+Apply the catalogue migrations in this order, after the base schema and vendor isolation migration are in place.
+
+1. `supabase/migrations/20261130090000_catalogue_digitisation.sql` creates the catalogue tables and worker functions.
+2. `supabase/migrations/20261203120000_catalogue_review_and_checkpoints.sql` adds checkpoints, category hierarchy, and review operations.
+
+If the second migration reports that `public.ingestion_jobs` is missing, check the selected Supabase project and apply the first migration there before retrying. See [catalogue extraction setup](docs/catalogue-extraction.md#database-setup).
+
+In development, `npm run dev` starts Next.js and the catalogue worker together. Use `npm run dev:app` to start only Next.js. For a deployed app, run the worker separately with access to the same Supabase environment. The worker requires Node.js 22+, Poppler (`pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages`, and `pdftohtml`), and Tesseract with English language data. Install `poppler tesseract` with Homebrew on macOS or `poppler-utils tesseract-ocr tesseract-ocr-eng` with apt on Debian or Ubuntu.
 
 ```bash
 npm run catalogue:worker

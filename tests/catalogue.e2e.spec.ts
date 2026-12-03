@@ -148,11 +148,12 @@ test("1. Upload a PDF, create a job and persist original, candidate and image", 
   expect(document.page_count).toBe(3);
   const original = value(await admin.storage.from("catalogue-sources").download(document.file_path));
   expect(Buffer.from(await original.arrayBuffer())).toEqual(await readFile(path));
-  const candidate = value(await admin.from("catalogue_candidates").select("id,image_path,preview_path,source_page")
+  const candidate = value(await admin.from("catalogue_candidates").select("id,image_path,preview_path,source_page,original")
     .eq("document_id", documentId).single());
   candidateId = candidate.id;
   expect(candidate.source_page).toBe(3);
-  expect(value(await admin.storage.from("product-images").download(candidate.image_path)).size).toBeGreaterThan(1000);
+  expect(candidate.image_path).toBeNull();
+  expect(value(await admin.storage.from("product-images").download(candidate.original.sources[0].image)).size).toBeGreaterThan(1000);
   expect(value(await admin.storage.from("catalogue-sources").download(candidate.preview_path)).size).toBeGreaterThan(1000);
   expect(await active(page)).toEqual([]);
 });
@@ -165,8 +166,9 @@ test("2. Review the source page and save corrected product fields", async ({ pag
   await expect.poll(() => review.getByRole("img", { name: "Preview of page 3" }).evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await review.getByLabel("Product name", { exact: true }).fill("Corrected sample railing");
   await review.getByLabel("Colour", { exact: true }).fill("Pearl white");
-  const before = value(await admin.from("catalogue_candidates").select("image_path").eq("id", candidateId).single());
-  const bytes = value(await admin.storage.from("product-images").download(before.image_path));
+  const before = value(await admin.from("catalogue_candidates").select("image_path,original").eq("id", candidateId).single());
+  const bytes = value(await admin.storage.from("product-images").download(before.original.sources[0].image));
+  await review.getByLabel("Category", { exact: true }).fill("Cabinet finish");
   await review.getByLabel("Replace image", { exact: true }).setInputFiles({
     name: "correction.png", mimeType: "image/png", buffer: Buffer.from(await bytes.arrayBuffer()),
   });

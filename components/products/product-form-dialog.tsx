@@ -39,6 +39,7 @@ const formSchema = z.object({
   options: z.array(
     z.object({
       label: z.string().trim().optional(),
+      sku: z.string().trim().max(500).optional(),
       finishColor: z.string().trim().optional(),
       imageId: z.string().optional(),
       linkedProductId: z.string().optional(),
@@ -47,6 +48,7 @@ const formSchema = z.object({
 });
 
 export type ProductOptionPayload = {
+  sku?: string;
   label?: string;
   finishColor?: string;
   imageId?: string | null;
@@ -158,6 +160,7 @@ export function ProductFormDialog({
       options:
         product?.options.map((option) => ({
           label: option.label,
+          sku: option.sku ?? "",
           finishColor: option.finish_color ?? "",
           imageId: option.image_id ?? "",
           linkedProductId: option.linked_product_id ?? "",
@@ -193,6 +196,7 @@ export function ProductFormDialog({
         options: values.options
           .map((option) => ({
             label: option.label?.trim() || option.finishColor?.trim(),
+            sku: option.sku?.trim(),
             finishColor: option.finishColor?.trim(),
             imageId: option.imageId || null,
             linkedProductId: option.linkedProductId || null,
@@ -408,6 +412,7 @@ export function ProductFormDialog({
                       onClick={() =>
                         optionFields.append({
                           label: "",
+                          sku: "",
                           finishColor: "",
                           imageId: "",
                           linkedProductId: "",
@@ -444,6 +449,9 @@ export function ProductFormDialog({
                                 {...form.register(`options.${index}.label`)}
                                 placeholder="Champagne gold"
                               />
+                            </Field>
+                            <Field label="Variant SKU">
+                              <Input {...form.register(`options.${index}.sku`)} maxLength={500} />
                             </Field>
                             <Field label="Finish / color">
                               <Input

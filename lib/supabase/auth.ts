@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Session, User } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
@@ -22,12 +22,12 @@ export class VendorAccessError extends Error {
 export function vendorDestination(value: unknown) {
   if (
     typeof value === "string" &&
-    /^\/(products|catalog|catalogue|sessions|settings|design-studio|dashboard)(\/|\?|$)/.test(value) &&
+    /^\/(products|catalog|catalogue|sessions|settings|design-studio|dashboard|projects)(\/|\?|$)/.test(value) &&
     !value.includes("\\") &&
     !/[\r\n]/.test(value)
   ) {
     const url = new URL(value, "https://vizora.invalid");
-    if (/^\/(products|catalog|catalogue|sessions|settings|design-studio|dashboard)(\/|$)/.test(url.pathname)) {
+    if (/^\/(products|catalog|catalogue|sessions|settings|design-studio|dashboard|projects)(\/|$)/.test(url.pathname)) {
       return url.pathname + url.search;
     }
   }
@@ -111,7 +111,8 @@ export type VendorContext = {
 };
 
 export async function requireVendor(): Promise<VendorContext> {
-  const token = (await cookies()).get(accessCookie)?.value;
+  const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
+  const token = cookieStore.get(accessCookie)?.value;
   if (!token) throw new VendorAccessError("Sign in to continue.", 401);
 
   const { data: { user }, error: authError } = await getSupabaseAuth().auth.getUser(token);
@@ -127,6 +128,10 @@ export async function requireVendor(): Promise<VendorContext> {
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new VendorAccessError("No showroom is linked to this account.", 403);
+  const expectedWorkspace = requestHeaders.get("x-vizora-workspace");
+  if (expectedWorkspace !== null && data.id !== expectedWorkspace) {
+    throw new VendorAccessError("The signed-in workspace has changed.", 403);
+  }
   return { client, vendor: data as Vendor };
 }
 
@@ -134,7 +139,10 @@ export const requireVendorPage = cache(async function requireVendorPage() {
   try {
     return await requireVendor();
   } catch (error) {
-    if (error instanceof VendorAccessError) redirect("/login");
+    if (error instanceof VendorAccessError) {
+      const destination = vendorDestination((await headers()).get("x-vizora-destination"));
+      redirect(`/login?${new URLSearchParams({ next: destination })}`);
+    }
     throw error;
   }
 });

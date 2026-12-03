@@ -11,6 +11,7 @@ export const sessionCreateSchema = z.object({
 
 export const sessionStatusSchema = z.object({
   status: z.enum(["active", "archived"]),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
 });
 
 export const sessionEventSchema = z.object({

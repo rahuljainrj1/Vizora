@@ -7,12 +7,22 @@ export type ReviewCandidate = {
   document_id: string;
   source_page: number;
   fields: Fields;
-  original: { fields: Fields; evidence: string; confidence: string; method: string };
+  original: {
+    fields: Fields;
+    evidence: string;
+    confidence: string;
+    method: string;
+    scores?: Record<"identification" | "category" | "name" | "sku" | "image" | "attributes", number>;
+    fieldScores?: Partial<Record<keyof Fields, number>>;
+    thresholds?: { medium: number; high: number };
+    categoryHint?: string | null;
+    sources?: { page: number; ordinal: number; method: string; evidence: string; image?: string | null; imageUrl?: string | null }[];
+  };
   status: "draft" | "pending_review" | "active" | "rejected";
   decision: string | null;
   updated_at: string;
   imageUrl: string | null;
-  asset_metadata: { associationConfidence?: "low" };
+  asset_metadata: { associationConfidence?: "low" | "medium" | "high" };
   previewUrl: string | null;
   originalUrl: string | null;
   documentName: string;
@@ -35,7 +45,7 @@ export type CatalogueProduct = {
   finish_color: string | null; status: "active" | "archived"; updated_at: string;
   category_id: string | null; category: string | null; compatibleSurfaces: string[];
   catalogue_attributes: Partial<Fields>;
-  variants: { id: string; label: string; finish_color: string | null; image_id: string | null }[];
+  variants: { id: string; label: string; finish_color: string | null; sku?: string | null; image_id: string | null }[];
   assets: CatalogueAsset[];
 };
 export type ProductPage = {

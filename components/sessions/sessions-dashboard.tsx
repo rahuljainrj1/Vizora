@@ -53,6 +53,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
 import { apiFetch } from "@/lib/client-api";
+import { useQueueSessionStatus } from "@/components/app/session-sync";
 import { useInvalidateWorkspaceQueries, useSessionsQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import type {
@@ -87,9 +88,11 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
     data = null,
     error: loadError,
     isLoading,
+    isPaused,
     refetch,
   } = useSessionsQuery();
   const invalidateWorkspaceQueries = useInvalidateWorkspaceQueries();
+  const queueSessionStatus = useQueueSessionStatus();
   const { pushToast } = useToast();
   const { copy, copiedKey } = useCopyToClipboard();
   const [query, setQuery] = useState("");
@@ -156,20 +159,12 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
     const action = `${session.id}:${nextStatus}`;
     setBusyAction(action);
     try {
-      await apiFetch<CustomerSession>(`/api/sessions/${session.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      await invalidateWorkspaceQueries();
+      const result = await queueSessionStatus(session, nextStatus);
       setArchiveTarget(null);
       pushToast({
         tone: "success",
-        title: nextStatus === "archived" ? "Session archived" : "Session reopened",
-        description:
-          nextStatus === "archived"
-            ? "The session has moved to your archived list."
-            : "The session is active and ready for follow-up.",
+        title: result === "queued" ? "Session update queued"
+          : nextStatus === "archived" ? "Session archived" : "Session reopened",
       });
     } catch (updateError) {
       pushToast({
@@ -240,7 +235,9 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
         {createAction}
       </header>
 
-      {isLoading ? (
+      {isPaused && !data ? (
+        <p className="p-4 text-sm text-muted">No customer sessions have been cached for offline use.</p>
+      ) : isLoading ? (
         <WorkspaceLoading />
       ) : loadErrorText && !data ? (
         <div className="min-h-0 overflow-auto p-4 sm:p-6">

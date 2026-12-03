@@ -13,12 +13,9 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
   offset?: number; status?: "active" | "archived"; category?: string; brand?: string;
   material?: string; search?: string; surface?: string; studio?: boolean; productId?: string;
 }): Promise<ProductPage> {
-  const categories = checked(await client.from("categories").select("id,name")
-    .eq("vendor_id", vendor.id).order("name")) ?? [];
+  const categoryRequest = Promise.resolve(client.from("categories").select("id,name")
+    .eq("vendor_id", vendor.id).is("parent_id", null).order("name"));
   const surface = filters.surface;
-  const compatibleCategories = surface
-    ? categories.filter(category => categorySurfaces(category.name).includes(surface))
-    : categories;
   const offset = filters.offset ?? 0;
   let query = client.from("products")
     .select("id,name,sku,brand,manufacturer,collection,description,material_type,finish_color,status,updated_at,category_id,catalogue_attributes", { count: "exact" })
@@ -29,6 +26,8 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
   if (filters.brand) query = query.eq("brand", filters.brand);
   if (filters.material) query = query.eq("material_type", filters.material);
   if (surface) {
+    const surfaceCategories = checked(await categoryRequest) ?? [];
+    const compatibleCategories = surfaceCategories.filter(category => categorySurfaces(category.name).includes(surface));
     if (!compatibleCategories.length) return { products: [], count: 0, categories: [] };
     query = query.in("category_id", compatibleCategories.map(category => category.id));
   }
@@ -37,14 +36,21 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
     query = query.or(["name", "sku", "brand", "material_type", "finish_color", "catalogue_attributes->>colour"]
       .map(column => column + '.ilike."%' + search + '%"').join(","));
   }
-  const response = await query.order("updated_at", { ascending: false }).order("id").range(offset, offset + pageSize - 1);
+  const [categoryResponse, response] = await Promise.all([
+    categoryRequest,
+    query.order("updated_at", { ascending: false }).order("id").range(offset, offset + pageSize - 1),
+  ]);
+  const categories = checked(categoryResponse) ?? [];
+  const compatibleCategories = surface
+    ? categories.filter(category => categorySurfaces(category.name).includes(surface))
+    : categories;
   const products = checked(response) ?? [];
   if (!products.length) return { products: [], count: response.count ?? 0, categories: compatibleCategories };
   const ids = products.map(row => row.id);
   const [assetResult, variantsResult] = await Promise.all([
     client.from("product_images").select("id,product_id,storage_path,asset_type,asset_metadata,is_primary")
       .eq("vendor_id", vendor.id).in("product_id", ids).order("is_primary", { ascending: false }).order("sort_order"),
-    client.from("product_options").select("id,product_id,label,finish_color,image_id")
+    client.from("product_options").select("id,product_id,label,finish_color,image_id,sku")
       .eq("vendor_id", vendor.id).in("product_id", ids).order("sort_order"),
   ]);
   const assets = (checked(assetResult) ?? []).filter(asset => {

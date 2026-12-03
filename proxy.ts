@@ -12,19 +12,28 @@ export async function proxy(request: NextRequest) {
     return NextResponse.json({ error: "Request origin is not allowed." }, { status: 403 });
   }
 
-  const hasAccessToken = request.cookies.has(accessCookie);
+  const path = request.nextUrl.pathname;
+  const page = !path.startsWith("/api/") && path !== "/auth/session";
+  const forward = () => {
+    const headers = new Headers(request.headers);
+    headers.delete("x-vizora-destination");
+    if (page) headers.set("x-vizora-destination", path + request.nextUrl.search);
+    return NextResponse.next({ request: { headers } });
+  };
+  const read = request.method === "GET" || request.method === "HEAD";
+  const hasAccessToken = Boolean(request.cookies.get(accessCookie)?.value);
   const refreshToken = request.cookies.get(refreshCookie)?.value;
-  if (
-    !hasAccessToken && !refreshToken &&
-    (request.method === "GET" || request.method === "HEAD") &&
-    !request.nextUrl.pathname.startsWith("/api/")
-  ) {
+  const loginRedirect = () => {
     const login = new URL("/login", getRequestAppOrigin(request));
-    login.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
+    login.searchParams.set("next", path === "/auth/session"
+      ? request.nextUrl.searchParams.get("next") ?? "/sessions"
+      : path + request.nextUrl.search);
     const response = NextResponse.redirect(login);
     response.headers.set("Cache-Control", "private, no-store");
     return response;
-  }
+  };
+  if (!hasAccessToken && !refreshToken && read && page) return loginRedirect();
+
   const role = normalizeWorkspaceRole(
     request.cookies.get(workspaceRoleCookie)?.value,
   );
@@ -38,21 +47,29 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  if (!hasAccessToken && refreshToken) {
-    const { data: { session } } = await getSupabaseAuth().auth.refreshSession({
+  if (!hasAccessToken && refreshToken && (path !== "/auth/session" || read)) {
+    const { data: { session }, error } = await getSupabaseAuth().auth.refreshSession({
       refresh_token: refreshToken,
     });
     if (session) {
       request.cookies.set(accessCookie, session.access_token);
       request.cookies.set(refreshCookie, session.refresh_token);
-      const response = NextResponse.next({ request: { headers: request.headers } });
+      const response = forward();
       writeSession(response, session);
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
+    }
+    if (error?.status === 400 || error?.status === 401 || error?.status === 403) {
+      const response = read && (page || path === "/auth/session")
+        ? loginRedirect()
+        : NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
+      writeSession(response, null);
       response.headers.set("Cache-Control", "private, no-store");
       return response;
     }
   }
 
-  const response = NextResponse.next();
+  const response = page ? forward() : NextResponse.next();
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
@@ -61,6 +78,7 @@ export const config = {
   matcher: [
     "/products/:path*", "/catalogue/:path*", "/catalog/:path*", "/sessions/:path*", "/settings/:path*",
     "/design-studio/:path*", "/projects", "/dashboard",
+    "/auth/session", "/api/workspace/navigation", "/api/design-studio/photo-layout",
     "/api/bootstrap", "/api/categories", "/api/vendor", "/api/products/:path*",
     "/api/catalogs/:path*", "/api/catalog-sessions", "/api/sessions/:path*",
     "/api/uploads/:path*", "/api/catalogue/:path*",
