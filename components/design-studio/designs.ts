@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { photoFinishSchema, photoRoomSchema } from "@/lib/kitchen-rendering/photo-layout";
 import {
   backsplashFinishes, cabinetFinishes, catalogueReferenceSchema, floorFinishes, wallFinish, worktopFinishes,
 } from "@/lib/product-assets/materials";
@@ -11,6 +12,8 @@ export const layouts = {
   corner: "L-shaped",
   island: "With island",
 };
+
+export const photoLayoutLabel = "Generated from photos";
 
 export const lightingPresets = {
   daylight: "Natural daylight",
@@ -28,7 +31,7 @@ export const cameraPresets = {
 
 export const designSetupSchema = z.object({
   name: z.string().trim().min(1, "Enter a design name.").max(80),
-  layout: z.enum(["straight", "corner", "island"]),
+  layout: z.enum(["straight", "corner", "island", "photos"]),
 });
 
 export const finishGroups = {
@@ -67,17 +70,22 @@ export type CatalogueSelection = z.infer<typeof catalogueSelectionSchema>;
 
 export const designSchema = designSetupSchema.extend({
   id: z.string(),
-  cabinet: z.enum(["oak", "sage", "charcoal", "walnut"]),
-  worktop: z.enum(["quartz", "stone", "walnut", "marble"]),
-  backsplash: z.enum(["subway", "ceramic", "marble"]).default("subway"),
-  floor: z.enum(["limestone", "timber", "concrete"]),
+  cabinet: photoFinishSchema.shape.cabinet,
+  worktop: photoFinishSchema.shape.worktop,
+  backsplash: photoFinishSchema.shape.backsplash.default("subway"),
+  floor: photoFinishSchema.shape.floor,
   wall: z.literal("plaster").default("plaster"),
   lighting: lightingSchema.default("daylight"),
   camera: cameraSchema.default("main"),
+  room: photoRoomSchema.optional(),
   catalogue: z.partialRecord(z.enum(finishFields), catalogueSelectionSchema).optional(),
-});
+}).refine(({ layout, room }) => (layout === "photos") === !!room, "A photo design requires a generated room.");
 
 export type KitchenDesign = z.infer<typeof designSchema>;
+
+export function layoutLabel(layout: KitchenDesign["layout"]) {
+  return layout === "photos" ? photoLayoutLabel : layouts[layout];
+}
 
 export function selectFinish(design: KitchenDesign, field: FinishField, id: string) {
   const selection = designSchema.shape[field].safeParse(id);

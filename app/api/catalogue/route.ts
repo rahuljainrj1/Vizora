@@ -17,7 +17,7 @@ const timeZone = z.string().max(100).refine(value => {
   }
 }, "Invalid time zone").default("UTC");
 const querySchema = z.discriminatedUnion("view", [
-  z.object({ view: z.literal("products"), offset, status: z.enum(["active", "archived"]).optional(),
+  z.object({ view: z.literal("products"), offset, productId: uuid.optional(), status: z.enum(["active", "archived"]).optional(),
     category: uuid.optional(), brand: z.string().max(500).optional(), material: z.string().max(500).optional(), search: z.string().max(120).optional() }),
   z.object({ view: z.literal("jobs"), offset }),
   z.object({ view: z.literal("review"), offset, document: uuid.optional(),
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
     }
     if (query.view === "jobs") {
       const response = await client.from("ingestion_jobs")
-        .select("id,document_id,status,progress,error_message,catalog_documents!inner(name,file_size,page_count,created_at,hints)", { count: "exact" })
+        .select("id,document_id,status,progress,error_message,catalog_documents!inner(name,file_size,page_count,created_at,hints,catalogue_candidates(count))", { count: "exact" })
         .eq("vendor_id", vendor.id).order("created_at", { ascending: false }).order("id")
         .range(query.offset, query.offset + pageSize - 1);
       return ok({ jobs: checked(response), count: response.count });
@@ -170,10 +170,20 @@ export async function POST(request: Request) {
     }
     const action = actionSchema.parse(await request.json());
     if (action.action === "retry") {
+      const current = checked(await client.from("ingestion_jobs").select("status,document_id")
+        .eq("vendor_id", vendor.id).eq("id", action.id).in("status", ["failed", "completed"]).maybeSingle());
+      const retryError = "Only failed imports or imports with zero products can be retried.";
+      if (!current) return fail(retryError, 409);
+      if (current.status === "completed") {
+        const candidates = await client.from("catalogue_candidates").select("id", { head: true, count: "exact" })
+          .eq("vendor_id", vendor.id).eq("document_id", current.document_id);
+        checked(candidates);
+        if (candidates.count !== 0) return fail(retryError, 409);
+      }
       const job = checked(await client.from("ingestion_jobs").update({
         status: "queued", progress: 0, error_message: null, completed_at: null, started_at: null,
-      }).eq("vendor_id", vendor.id).eq("id", action.id).eq("status", "failed").select("id").maybeSingle());
-      return job ? ok(true) : fail("Only failed jobs can be retried.", 409);
+      }).eq("vendor_id", vendor.id).eq("id", action.id).eq("status", current.status).select("id").maybeSingle());
+      return job ? ok(true) : fail(retryError, 409);
     }
     if (action.action === "save") {
       const candidate = checked(await client.from("catalogue_candidates").update({

@@ -222,3 +222,39 @@ test("nine kitchen visual references", async ({ page }) => {
   await page.getByLabel("Lighting").selectOption("daylight");
   await capture("09-daylight");
 });
+
+test("renders a saved photo layout and keeps it when a finish changes", async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = "vizora:design-studio:v1:visual-fixture";
+    if (localStorage.getItem(key)) return;
+    localStorage.setItem(key, JSON.stringify([{
+      id: "oak-island", name: "Photographed kitchen", layout: "photos",
+      cabinet: "sage", worktop: "quartz", backsplash: "marble", floor: "limestone",
+      room: {
+        width: 4, depth: 3, height: 2.6,
+        parts: [
+          { kind: "wall", x: 0, y: 0, z: -1.45, width: 4, height: 2.6, depth: 0.1 },
+          { kind: "wall", x: 1.94, y: 0, z: 0, width: 0.12, height: 1.02, depth: 3 },
+          { kind: "window", x: 1.94, y: 1.02, z: 0, width: 0.06, height: 1.2, depth: 3 },
+          { kind: "cabinet", x: 1.55, y: 0, z: 0, width: 0.65, height: 0.9, depth: 1.6 },
+          { kind: "cabinet", x: 0, y: 0, z: 0.45, width: 1.6, height: 0.9, depth: 0.75 },
+          { kind: "worktop", x: 0, y: 0.9, z: 0.45, width: 1.72, height: 0.04, depth: 0.83 },
+          { kind: "cabinet", x: 0, y: 0, z: -1.05, width: 2, height: 0.9, depth: 0.65 },
+          { kind: "worktop", x: 0, y: 0.9, z: -1.05, width: 2, height: 0.04, depth: 0.7 },
+        ],
+      },
+    }]));
+  });
+
+  await page.goto("/studio-test");
+  await ready(page);
+  await expect(page.getByText("Generated from photos · Approximate dimensions")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Design selection summary" })).toContainText("Soft sage");
+  await select(page, "Cabinets", /^Walnut/);
+  await page.getByRole("button", { name: "Save design" }).click();
+  await expect(page.getByText("Saved in this browser.")).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await expect(page.getByText("Generated from photos · Approximate dimensions")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Design selection summary" })).toContainText("Walnut");
+});

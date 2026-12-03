@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { BoxGeometry, Texture, TextureLoader } from "three";
 import { catalogueOptions } from "../lib/product-assets/catalogue-materials";
 import { cabinetFinishes, materialAssetSchema, supportsSurface, worktopFinishes } from "../lib/product-assets/materials";
-import { buildKitchen, metricBox } from "../lib/kitchen-rendering/geometry";
+import { fitPhotoRoom, photoRoomSchema } from "../lib/kitchen-rendering/photo-layout";
+import { buildKitchen, buildPhotoKitchen, metricBox } from "../lib/kitchen-rendering/geometry";
 import { acquireMaterial, createAssignments } from "../lib/kitchen-rendering/surface-materials";
 import { designSchema, sampleDesigns, selectFinish } from "../components/design-studio/designs";
 import { approvedProduct, materialId, photographOnly, productId, variantId } from "./studio-fixtures";
@@ -42,6 +43,40 @@ test("catalogue approval and variant identity survive persistence and independen
   expect(designSchema.parse(JSON.parse(JSON.stringify(updated)))).toEqual(updated);
   expect(updated.catalogue.cabinet).toEqual(option.reference);
   expect(selectFinish(updated, "cabinet", "oak").catalogue?.cabinet).toBeUndefined();
+});
+
+test("photo designs persist distinct room geometry and expose material surfaces", () => {
+  const cabinet = { kind: "cabinet", x: 0, y: 0, z: -1.1, width: 1.5, height: 0.9, depth: 0.6 };
+  const first = { width: 3.5, depth: 3, height: 2.7, parts: [cabinet] };
+  const second = {
+    width: 5, depth: 4, height: 2.7,
+    parts: [cabinet, { ...cabinet, z: 0.6 }, { ...cabinet, kind: "worktop", y: 0.9, z: 0.6, height: 0.04 }],
+  };
+  const design = { ...sampleDesigns[0], layout: "photos" };
+  expect(designSchema.safeParse(design).success).toBe(false);
+  expect(designSchema.safeParse({ ...design, room: { ...first, parts: [{ ...cabinet, x: 4 }] } }).success).toBe(false);
+
+  const rooms = [first, second].map((room) => {
+    const saved = designSchema.parse(JSON.parse(JSON.stringify({ ...design, room })));
+    return buildPhotoKitchen(saved.room);
+  });
+  try {
+    expect(rooms.map(({ surfaces }) => surfaces.floor[0].geometry.parameters.width)).toEqual([3.5, 5]);
+    expect(rooms.map(({ surfaces }) => surfaces.cabinet.length)).toEqual([1, 2]);
+    expect(rooms[1].surfaces.worktop[0].position.z).toBe(0.6);
+  } finally {
+    rooms.forEach((room) => room.dispose());
+  }
+});
+
+test("fits small photo estimates outside the floor without accepting detached geometry", () => {
+  const cabinet = { kind: "cabinet", x: 1.9, y: 0, z: 0, width: 0.7, height: 0.9, depth: 0.6 };
+  const room = { width: 4, depth: 3, height: 2.7, parts: [cabinet] };
+  expect(photoRoomSchema.safeParse(room).success).toBe(false);
+  const [fitted] = photoRoomSchema.parse(fitPhotoRoom(room)).parts;
+  expect(fitted.x + fitted.width / 2).toBeCloseTo(2.06);
+  expect(fitted.x - fitted.width / 2).toBeCloseTo(1.55);
+  expect(photoRoomSchema.safeParse(fitPhotoRoom({ ...room, parts: [{ ...cabinet, x: 4 }] })).success).toBe(false);
 });
 
 test("modular geometry, async material isolation, shared maps and cleanup", async () => {

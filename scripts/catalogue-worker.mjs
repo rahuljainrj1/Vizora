@@ -41,13 +41,16 @@ async function run(job) {
       objects.push({ bucket, path });
       return path;
     }, progress => update({ progress, lease_until: new Date(Date.now() + 300_000).toISOString() }));
+    if (!extraction.candidates.length) {
+      throw new Error("No products found in this PDF. Try a catalogue with readable product names or specifications.");
+    }
     const finished = result(await client.rpc("catalogue_finish", {
       job: job.id, token: job.lease, pages: extraction.pages, candidates: extraction.candidates,
     }));
     if (!finished) throw new Error("The processing lease expired.");
   } catch (error) {
     console.error("Catalogue job", job.id, error.message);
-    const message = /^(?:Use an unlocked|Split this|Local OCR|The processing lease)/.test(error.message)
+    const message = /^(?:Use an unlocked|Split this|Local OCR|The processing lease|No products found|This PDF is a printout)/.test(error.message)
       ? error.message : "Could not process this PDF. Check that it opens and retry.";
     try {
       await update({ status: "failed", error_message: message, completed_at: new Date().toISOString(), lease: null, lease_until: null });

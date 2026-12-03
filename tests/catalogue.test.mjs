@@ -49,6 +49,26 @@ test("labelled products and product tables produce separate candidates", () => {
   assert.deepEqual(extractPage("Contact us\nShowroom brochure 2026"), []);
 });
 
+test("brochure spreads extract named models and repeated accessory captions", () => {
+  const model = [
+    "                          14   15",
+    "                       O-ZONE",
+    "Italian product description     French product description",
+    "Italian details about the model     French details about the model",
+    "English details about the model     Spanish details about the model",
+  ].join("\n");
+  assert.deepEqual(extractPage(model).map(item => item.fields), [{ name: "O-ZONE" }]);
+  assert.deepEqual(extractPage("14   15\n                       ESSENTIAL"), []);
+  assert.deepEqual(extractPage("14   15"), []);
+  const accessory = [
+    "22   23",
+    "Lounge - Accessorio in legno",
+    "Lounge - Wooden drawer organizer",
+    "Lounge - Accessoire en bois",
+  ].join("\n");
+  assert.deepEqual(extractPage(accessory).map(item => item.fields), [{ name: "Lounge" }]);
+});
+
 test("slab spec blocks extract product titles and sizes without inventing SKUs", () => {
   const text = "Onyx Thunder\n—\nSurface - Polish\nSize - 79x26Ocm\nThickness - 15mm\nType - Color body";
   const [product] = extractPage(text);
@@ -84,6 +104,30 @@ test("real manufacturer-style PDF yields a product, source preview and embedded 
     assert.ok(candidate.image);
     assert.deepEqual(assets.map(asset => asset.mime), ["image/jpeg", "image/png"]);
     assert.ok(assets.every(asset => asset.length > 1000));
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});
+
+test("catalogue section titles are matched to contents and viewer printouts are identified", async () => {
+  const work = await mkdtemp(join(tmpdir(), "catalogue-sections-test-"));
+  const input = join(work, "input.pdf");
+  const persist = async (kind, name) => kind + "/" + name;
+  const progress = async () => {};
+  const render = pages => renderToFile(createElement(Document, null, ...pages.map((text, index) =>
+    createElement(Page, { key: index, size: "A5", style: { padding: 32 } },
+      createElement(Text, null, text)))), input);
+  try {
+    await render([
+      "CONTENTS\n04 philosophy\n12 sample line\n18 design options",
+      "sample line | oak, matt glass",
+      "sample line | walnut, clear glass",
+    ]);
+    const catalogue = await extractPdf(input, work, {}, persist, progress);
+    assert.deepEqual(catalogue.candidates.map(item => [item.page, item.fields.name]), [[2, "sample line"]]);
+
+    await render(["catalogue.pdf   1 / 43   56%"]);
+    await assert.rejects(extractPdf(input, work, {}, persist, progress), /printout of a PDF viewer/);
   } finally {
     await rm(work, { recursive: true, force: true });
   }

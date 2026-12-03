@@ -12,6 +12,15 @@
   .frame:not([data-override="medium-expanded"]) .desktopSidebar .label {
     display: none;
   }
+
+  .frame:not([data-override="medium-expanded"]) .desktopSidebar :is(.brand, .navigationItem) {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .frame:not([data-override="medium-expanded"]) .desktopSidebar :is(.brandContainer, .navigationList) {
+    padding-inline: 0.375rem;
+  }
 }
 
 @media (width >= 1280px) {
@@ -21,5 +30,14 @@
 
   .frame[data-override="wide-collapsed"] .desktopSidebar .label {
     display: none;
+  }
+
+  .frame[data-override="wide-collapsed"] .desktopSidebar :is(.brand, .navigationItem) {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .frame[data-override="wide-collapsed"] .desktopSidebar :is(.brandContainer, .navigationList) {
+    padding-inline: 0.375rem;
   }
 }

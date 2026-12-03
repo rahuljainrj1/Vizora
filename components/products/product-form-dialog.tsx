@@ -7,6 +7,7 @@ import { Check, ChevronDown, Plus, Search, Trash2, Upload, X } from "lucide-reac
 import { cloneElement, isValidElement, useEffect, useId, useMemo, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
+import { productHexPattern, readProductColour } from "@/lib/product-colour";
 import { cn } from "@/lib/utils";
 import type { Category, ProductImage, ProductWithImages } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,8 @@ const formSchema = z.object({
   newCategoryName: z.string().trim().optional(),
   materialType: z.string().trim().optional(),
   finishColor: z.string().trim().optional(),
+  colourName: z.string().trim().max(120),
+  colourHex: z.string().trim().refine(value => !value || productHexPattern.test(value), "Enter a hex code such as #B88A60."),
   description: z.string().trim().optional(),
   tagsText: z.string().trim().optional(),
   featured: z.boolean(),
@@ -57,6 +60,8 @@ export type ProductFormPayload = {
   newCategoryName?: string;
   materialType?: string;
   finishColor?: string;
+  colourName?: string;
+  colourHex?: string;
   description?: string;
   tags: string[];
   featured: boolean;
@@ -72,13 +77,17 @@ export function ProductFormDialog({
   busy,
   onOpenChange,
   onSubmit,
+  error,
+  onCloseAutoFocus,
 }: {
   open: boolean;
   product: ProductWithImages | null;
-  categories: Category[];
+  categories: Pick<Category, "id" | "name">[];
   busy: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmit: (payload: ProductFormPayload, files: File[]) => Promise<void>;
+  error?: string;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const uploadId = useId();
@@ -100,6 +109,8 @@ export function ProductFormDialog({
       newCategoryName: "",
       materialType: "",
       finishColor: "",
+      colourName: "",
+      colourHex: "",
       description: "",
       tagsText: "",
       featured: false,
@@ -122,6 +133,8 @@ export function ProductFormDialog({
     control: form.control,
     name: "newCategoryName",
   });
+  const colourHex = useWatch({ control: form.control, name: "colourHex" });
+  const validHex = productHexPattern.test(colourHex.trim()) ? colourHex.trim() : "";
   const watchedOptions = useWatch({
     control: form.control,
     name: "options",
@@ -129,6 +142,7 @@ export function ProductFormDialog({
 
   useEffect(() => {
     if (!open) return;
+    const colour = readProductColour(product?.catalogue_attributes);
     form.reset({
       sku: product?.sku ?? "",
       name: product?.name ?? "",
@@ -136,6 +150,8 @@ export function ProductFormDialog({
       newCategoryName: "",
       materialType: product?.material_type ?? "",
       finishColor: product?.finish_color ?? "",
+      colourName: colour.name,
+      colourHex: colour.hex,
       description: product?.description ?? "",
       tagsText: product?.tags.join(", ") ?? "",
       featured: product?.featured ?? false,
@@ -165,6 +181,8 @@ export function ProductFormDialog({
         newCategoryName: values.newCategoryName || undefined,
         materialType: values.materialType,
         finishColor: values.finishColor,
+        colourName: values.colourName,
+        colourHex: values.colourHex,
         description: values.description,
         tags:
           values.tagsText
@@ -192,267 +210,268 @@ export function ProductFormDialog({
         if (!busy) onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="max-w-4xl">
-        <DialogHeader>
+      <DialogContent className="flex max-w-4xl flex-col overflow-hidden max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0" onCloseAutoFocus={onCloseAutoFocus}>
+        <DialogHeader className="shrink-0">
           <DialogTitle>{product ? "Edit product" : "Add product"}</DialogTitle>
-          <DialogDescription>
-            Keep the entry clear with consistent specifications, imagery, and finish options.
-          </DialogDescription>
+          <DialogDescription>{product ? product.name : "Product name and SKU are required."}</DialogDescription>
         </DialogHeader>
         <form
           noValidate
           onSubmit={form.handleSubmit(submit)}
-          className="grid"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="grid gap-7 p-5 sm:p-7">
-            <FormSection
-              number="01"
-              title="Product details"
-              description="The core information used in catalogs and customer sessions."
-            >
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="SKU" error={form.formState.errors.sku?.message}>
-                  <Input {...form.register("sku")} placeholder="STONE-042" autoComplete="off" />
-                </Field>
+          <div className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain bg-canvas p-4 sm:p-6">
+            <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+              <FormSection title="Product details" className="@3xl:col-start-1 @3xl:row-start-1">
                 <Field label="Product name" error={form.formState.errors.name?.message}>
-                  <Input {...form.register("name")} placeholder="Fluted stone panel" />
+                  <Input {...form.register("name")} required placeholder="e.g. Fluted stone panel" />
                 </Field>
-              </div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Field label="SKU" error={form.formState.errors.sku?.message}>
+                    <Input {...form.register("sku")} required placeholder="e.g. STONE-042" autoComplete="off" />
+                  </Field>
 
-              <CategoryPicker
-                categories={categories}
-                categoryId={watchedCategoryId ?? ""}
-                newCategoryName={watchedNewCategoryName ?? ""}
-                onExistingCategory={(categoryId) => {
-                  form.setValue("categoryId", categoryId, { shouldDirty: true });
-                  form.setValue("newCategoryName", "", { shouldDirty: true });
-                }}
-                onNewCategory={(categoryName) => {
-                  form.setValue("categoryId", "", { shouldDirty: true });
-                  form.setValue("newCategoryName", categoryName, { shouldDirty: true });
-                }}
-              />
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Material type">
-                  <Input {...form.register("materialType")} placeholder="Veneer, stone, metal" />
-                </Field>
-                <Field label="Finish / color">
-                  <Input {...form.register("finishColor")} placeholder="Matte walnut" />
-                </Field>
-              </div>
-            </FormSection>
-
-            <FormSection
-              number="02"
-              title="Description and discovery"
-              description="Help customers understand the product and find it quickly."
-            >
-              <Field label="Description">
-                <Textarea
-                  {...form.register("description")}
-                  placeholder="Short showroom-friendly description"
-                  rows={4}
-                />
-              </Field>
-              <div className="grid gap-2">
-                <Field label="Tags">
-                  <Input
-                    {...form.register("tagsText")}
-                    placeholder="premium, wall panel, living room"
-                    aria-describedby="product-tags-help"
+                  <CategoryPicker
+                    categories={categories}
+                    categoryId={watchedCategoryId ?? ""}
+                    newCategoryName={watchedNewCategoryName ?? ""}
+                    onExistingCategory={(categoryId) => {
+                      form.setValue("categoryId", categoryId, { shouldDirty: true });
+                      form.setValue("newCategoryName", "", { shouldDirty: true });
+                    }}
+                    onNewCategory={(categoryName) => {
+                      form.setValue("categoryId", "", { shouldDirty: true });
+                      form.setValue("newCategoryName", categoryName, { shouldDirty: true });
+                    }}
                   />
-                </Field>
-                <span id="product-tags-help" className="-mt-1 text-xs leading-5 text-muted">
-                  Separate tags with commas.
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-4 rounded-control border border-hairline bg-surface-card p-4">
-                <div>
-                  <p className="text-sm font-medium text-ink">Featured product</p>
-                  <p className="mt-1 text-sm leading-5 text-muted">
-                    Highlight this SKU in selection and catalog workflows.
-                  </p>
                 </div>
-                <Switch
-                  aria-label="Featured product"
-                  checked={featured}
-                  onCheckedChange={(checked) =>
-                    form.setValue("featured", checked, { shouldDirty: true })
-                  }
-                />
-              </div>
-            </FormSection>
 
-            <FormSection
-              number="03"
-              title="Product imagery"
-              description="Use clear, well-lit images. Large files are compressed before upload."
-            >
-              <label
-                htmlFor={uploadId}
-                className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-control border border-dashed border-hairline-strong bg-surface-card px-6 py-6 text-center transition-colors hover:border-accent hover:bg-accent-soft/40 focus-within:ring-2 focus-within:ring-focus-ring"
-              >
-                <Upload className="mb-3 size-6 text-body" aria-hidden="true" />
-                <span className="text-sm font-semibold text-ink">Upload product images</span>
-                <span className="mt-2 max-w-sm text-sm leading-6 text-muted">
-                  Choose one or more images. You can review the previews before saving.
-                </span>
-                <input
-                  id={uploadId}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="sr-only"
-                  onChange={(event) =>
-                    setFiles(Array.from(event.target.files ?? []))
-                  }
-                />
-              </label>
-
-              {previews.length ? (
-                <div className="grid gap-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-medium text-ink">
-                      {previews.length} new {previews.length === 1 ? "image" : "images"}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setFiles([])}
-                      className="min-h-11 text-xs font-semibold text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                    >
-                      Clear selection
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
-                    {previews.map((preview, index) => (
-                      <div
-                        key={preview.url}
-                        className="relative overflow-hidden rounded-control border border-hairline bg-canvas"
-                      >
-                        <img
-                          src={preview.url}
-                          alt={preview.name}
-                          className="photo-ratio w-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          aria-label={`Remove ${preview.name}`}
-                          onClick={() =>
-                            setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))
-                          }
-                          className="absolute right-1 top-1 grid size-11 place-items-center rounded-control bg-surface-soft/95 text-body shadow-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                        >
-                          <X className="size-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Field label="Material">
+                    <Input {...form.register("materialType")} placeholder="Veneer, stone, metal" />
+                  </Field>
+                  <Field label="Finish">
+                    <Input {...form.register("finishColor")} placeholder="e.g. Matte" />
+                  </Field>
                 </div>
-              ) : null}
-
-              {product?.images.length ? (
-                <div className="grid gap-3">
-                  <p className="text-sm font-medium text-ink">Existing images</p>
-                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
-                    {product.images.map((image, index) => (
-                      <figure
-                        key={image.id}
-                        className="overflow-hidden rounded-control border border-hairline bg-canvas"
-                      >
-                        <img
-                          src={image.public_url}
-                          alt={image.alt_text ?? `Product image ${index + 1}`}
-                          className="photo-ratio w-full object-cover"
-                        />
-                        <figcaption className="px-2.5 py-2 text-xs text-muted">
-                          Image {index + 1}
-                        </figcaption>
-                      </figure>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </FormSection>
-
-            <FormSection
-              number="04"
-              title="Finish options"
-              description="Add color or surface variants of the same SKU. Shared details stay unchanged."
-            >
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    optionFields.append({
-                      label: "",
-                      finishColor: "",
-                      imageId: "",
-                      linkedProductId: "",
-                    })
-                  }
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  Add finish
-                </Button>
-              </div>
-
-              {optionFields.fields.length ? (
-                <div className="grid gap-3">
-                  {optionFields.fields.map((field, index) => (
-                    <div
-                      key={field.id}
-                      className="grid gap-4 rounded-panel border border-hairline bg-surface-card p-4 sm:p-5"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-semibold text-ink">Finish {index + 1}</p>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Remove finish ${index + 1}`}
-                          onClick={() => optionFields.remove(index)}
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
-                      </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <Field label="Display name">
-                          <Input
-                            {...form.register(`options.${index}.label`)}
-                            placeholder="Champagne gold"
-                          />
-                        </Field>
-                        <Field label="Finish / color">
-                          <Input
-                            {...form.register(`options.${index}.finishColor`)}
-                            placeholder="Brushed warm gold"
-                          />
-                        </Field>
-                      </div>
-                      <ImageLinkPicker
-                        images={product?.images ?? []}
-                        value={watchedOptions?.[index]?.imageId ?? ""}
-                        onChange={(imageId) =>
-                          form.setValue(`options.${index}.imageId`, imageId, {
-                            shouldDirty: true,
-                          })
-                        }
-                      />
+                <div className="grid gap-4 border-t border-hairline pt-4 md:grid-cols-2">
+                  <Field label="Colour name" error={form.formState.errors.colourName?.message}>
+                    <Input {...form.register("colourName")} placeholder="e.g. Warm oak" maxLength={120} />
+                  </Field>
+                  <div className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Field label="Hex code" error={form.formState.errors.colourHex?.message}>
+                        <Input {...form.register("colourHex")} placeholder="#B88A60" autoComplete="off" spellCheck={false} maxLength={7} className="font-mono" />
+                      </Field>
                     </div>
-                  ))}
+                    <label className="relative grid size-11 shrink-0 place-items-center rounded-control border border-hairline bg-surface-card focus-within:ring-2 focus-within:ring-focus-ring"
+                      style={validHex ? { backgroundColor: validHex } : undefined}>
+                      {!validHex && <span aria-hidden="true" className="text-xs text-muted">Hex</span>}
+                      <input type="color" aria-label="Pick product colour" value={validHex || "#b88a60"}
+                        onChange={event => form.setValue("colourHex", event.target.value.toUpperCase(), { shouldDirty: true, shouldValidate: true })}
+                        className="absolute inset-0 size-full cursor-pointer opacity-0" />
+                    </label>
+                  </div>
                 </div>
-              ) : (
-                <div className="rounded-control border border-dashed border-hairline bg-surface-card px-4 py-5 text-sm leading-6 text-muted">
-                  No finish options yet. Add one only when this SKU is sold in multiple colors or surface treatments.
-                </div>
-              )}
-            </FormSection>
+              </FormSection>
+
+              <FormSection title="Photos" className="@3xl:col-start-2 @3xl:row-start-1 @3xl:row-span-2 @3xl:self-start">
+                <label
+                  htmlFor={uploadId}
+                  className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-control border border-dashed border-hairline-strong bg-surface-card px-6 py-6 text-center transition-colors hover:border-accent hover:bg-accent-soft/40 focus-within:ring-2 focus-within:ring-focus-ring"
+                >
+                  <Upload className="mb-3 size-6 text-body" aria-hidden="true" />
+                  <span className="text-sm font-semibold text-ink">Choose photos</span>
+                  <span className="mt-1 text-xs text-muted">You can add more than one.</span>
+                  <input
+                    id={uploadId}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="sr-only"
+                    onChange={event => {
+                      const added = Array.from(event.target.files ?? []);
+                      setFiles(current => [...current, ...added]);
+                      event.target.value = "";
+                    }}
+                  />
+                </label>
+
+                {previews.length ? (
+                  <div className="grid gap-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium text-ink">
+                        {previews.length} new {previews.length === 1 ? "image" : "images"}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setFiles([])}
+                        className="min-h-11 text-xs font-semibold text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                      >
+                        Clear selection
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {previews.map((preview, index) => (
+                        <div
+                          key={preview.url}
+                          className={cn("relative overflow-hidden rounded-control border border-hairline bg-canvas", index === 0 && "col-span-3")}
+                        >
+                          <img
+                            src={preview.url}
+                            alt={preview.name}
+                            className={cn("w-full object-cover", index === 0 ? "aspect-[4/3]" : "aspect-square")}
+                          />
+                          {index === 0 && !product?.images.length && <span className="absolute bottom-2 left-2 rounded-control bg-surface-soft px-2 py-1 text-xs font-medium">Cover photo</span>}
+                          <button
+                            type="button"
+                            aria-label={`Remove ${preview.name}`}
+                            onClick={() =>
+                              setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))
+                            }
+                            className="absolute right-1 top-1 grid size-11 place-items-center rounded-control bg-surface-soft/95 text-body shadow-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                          >
+                            <X className="size-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {product?.images.length ? (
+                  <div className="grid gap-3">
+                    <p className="text-sm font-medium text-ink">Existing images</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {product.images.map((image, index) => (
+                        <figure
+                          key={image.id}
+                          className="overflow-hidden rounded-control border border-hairline bg-canvas"
+                        >
+                          <img
+                            src={image.public_url}
+                            alt={image.alt_text ?? `Product image ${index + 1}`}
+                            className="aspect-square w-full object-cover"
+                          />
+                          <figcaption className="px-2.5 py-2 text-xs text-muted">
+                            Image {index + 1}
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </FormSection>
+
+              <div className="grid min-w-0 gap-3 @3xl:col-start-1 @3xl:row-start-2">
+                <OptionalSection title="Description & tags">
+                  <Field label="Description">
+                    <Textarea
+                      {...form.register("description")}
+                      placeholder="Describe the material, finish, or intended use"
+                      rows={4}
+                    />
+                  </Field>
+                  <div className="grid gap-2">
+                    <Field label="Tags">
+                      <Input
+                        {...form.register("tagsText")}
+                        placeholder="e.g. wall panel, kitchen"
+                        aria-describedby="product-tags-help"
+                      />
+                    </Field>
+                    <span id="product-tags-help" className="-mt-1 text-xs leading-5 text-muted">
+                      Separate tags with commas.
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 rounded-control border border-hairline bg-surface-card p-4">
+                    <div>
+                      <p className="text-sm font-medium text-ink">Featured product</p>
+                    </div>
+                    <Switch
+                      aria-label="Featured product"
+                      checked={featured}
+                      onCheckedChange={(checked) =>
+                        form.setValue("featured", checked, { shouldDirty: true })
+                      }
+                    />
+                  </div>
+                </OptionalSection>
+
+                <OptionalSection title="Finish options" defaultOpen={Boolean(product?.options.length)}>
+
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        optionFields.append({
+                          label: "",
+                          finishColor: "",
+                          imageId: "",
+                          linkedProductId: "",
+                        })
+                      }
+                    >
+                      <Plus className="size-4" aria-hidden="true" />
+                      Add finish
+                    </Button>
+                  </div>
+
+                  {optionFields.fields.length ? (
+                    <div className="grid gap-3">
+                      {optionFields.fields.map((field, index) => (
+                        <div
+                          key={field.id}
+                          className="grid gap-4 rounded-panel border border-hairline bg-surface-card p-4 sm:p-5"
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <p className="text-sm font-semibold text-ink">Finish {index + 1}</p>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Remove finish ${index + 1}`}
+                              onClick={() => optionFields.remove(index)}
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </Button>
+                          </div>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <Field label="Display name">
+                              <Input
+                                {...form.register(`options.${index}.label`)}
+                                placeholder="Champagne gold"
+                              />
+                            </Field>
+                            <Field label="Finish / color">
+                              <Input
+                                {...form.register(`options.${index}.finishColor`)}
+                                placeholder="Brushed warm gold"
+                              />
+                            </Field>
+                          </div>
+                          <ImageLinkPicker
+                            images={product?.images ?? []}
+                            value={watchedOptions?.[index]?.imageId ?? ""}
+                            onChange={(imageId) =>
+                              form.setValue(`options.${index}.imageId`, imageId, {
+                                shouldDirty: true,
+                              })
+                            }
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </OptionalSection>
+              </div>
+            </div>
           </div>
 
-          <footer className="sticky bottom-0 z-10 flex flex-col-reverse gap-3 border-t border-hairline bg-surface-soft/95 px-5 py-4 backdrop-blur-md sm:flex-row sm:justify-end sm:px-7">
+          {error && <p role="alert" className="mx-4 my-2 shrink-0 rounded-control border border-danger/20 bg-danger-soft p-3 text-sm text-danger sm:mx-6">{error}</p>}
+          <footer className="grid shrink-0 grid-cols-[auto_1fr] gap-2 border-t border-hairline bg-surface-soft px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex sm:justify-end sm:px-6">
             <Button
               type="button"
               variant="outline"
@@ -471,31 +490,21 @@ export function ProductFormDialog({
   );
 }
 
-function FormSection({
-  number,
-  title,
-  description,
-  children,
-}: {
-  number: string;
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="grid gap-4 border-b border-hairline pb-7 last:border-b-0 last:pb-0">
-      <div className="flex items-start gap-3">
-        <span className="grid size-7 shrink-0 place-items-center rounded-badge border border-hairline bg-surface-card text-[11px] font-semibold text-muted">
-          {number}
-        </span>
-        <div>
-          <h3 className="text-sm font-semibold text-ink">{title}</h3>
-          <p className="mt-1 text-sm leading-6 text-muted">{description}</p>
-        </div>
-      </div>
-      {children}
-    </section>
-  );
+function FormSection({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
+  return <section className={cn("grid min-w-0 gap-4 rounded-panel border border-hairline bg-surface-soft p-4 sm:p-5", className)}>
+    <h3 className="text-base font-semibold tracking-tight">{title}</h3>
+    {children}
+  </section>;
+}
+
+function OptionalSection({ title, defaultOpen = false, children }: { title: string; defaultOpen?: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return <details className="group rounded-panel border border-hairline bg-surface-soft" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
+      {title}<ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted group-open:rotate-180" />
+    </summary>
+    <div className="grid gap-4 border-t border-hairline p-4">{children}</div>
+  </details>;
 }
 
 function Field({
@@ -544,7 +553,7 @@ function CategoryPicker({
   onExistingCategory,
   onNewCategory,
 }: {
-  categories: Category[];
+  categories: Pick<Category, "id" | "name">[];
   categoryId: string;
   newCategoryName: string;
   onExistingCategory: (categoryId: string) => void;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { productHexPattern } from "@/lib/product-colour";
 
 const productOptionSchema = z.object({
   id: z.string().uuid().optional(),
@@ -15,6 +16,9 @@ export const productSchema = z.object({
   newCategoryName: z.string().trim().optional(),
   materialType: z.string().trim().optional(),
   finishColor: z.string().trim().optional(),
+  colourName: z.string().trim().max(120).optional(),
+  colourHex: z.string().trim().refine(value => !value || productHexPattern.test(value), "Enter a hex code such as #B88A60.")
+    .transform(value => value.toUpperCase()).optional(),
   description: z.string().trim().optional(),
   tags: z.array(z.string().trim().min(1)).default([]),
   featured: z.boolean().default(false),

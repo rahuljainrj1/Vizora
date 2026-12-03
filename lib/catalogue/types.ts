@@ -52,6 +52,7 @@ export type CatalogueJob = {
   catalog_documents: {
     name: string; file_size: number; page_count: number | null;
     created_at: string; hints: { catalogueName: string | null };
+    catalogue_candidates?: { count: number }[];
   };
 };
 

@@ -12,7 +12,7 @@ import type { CatalogueReference } from "@/lib/product-assets/materials";
 import { captureSelection } from "./material-snapshots";
 import { CatalogueFinishes } from "./catalogue-finishes";
 import {
-  cameraPresets, cameraSchema, defaultFinishes, designSchema, finishFields, finishGroups, layouts,
+  cameraPresets, cameraSchema, defaultFinishes, designSchema, finishFields, finishGroups, layouts, photoLayoutLabel,
   lightingPresets, lightingSchema, selectFinish, type FinishField, type KitchenDesign,
 } from "./designs";
 
@@ -91,7 +91,7 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
 
     try {
       saveDesign(workspaceId, result.data);
-      setDesign(result.data);
+      setDesign({ ...result.data, room: design.room });
       setFeedback({ message: "Saved in this browser.", error: false });
     } catch {
       setFeedback({ message: "The design couldn’t be saved. Check that browser storage is available.", error: true });
@@ -105,7 +105,7 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
         <section aria-label="Kitchen preview" className="relative flex min-w-0 flex-1 flex-col bg-[#e3ddd2]">
           <div className="relative min-h-[max(19rem,48dvh)] flex-1 sm:min-h-0">
             <KitchenViewport workspaceId={workspaceId} reset={reset} design={showOriginal && comparison
-              ? { ...comparison, layout: design.layout, camera: design.camera, lighting: design.lighting } : design} />
+              ? { ...comparison, layout: design.layout, room: design.room, camera: design.camera, lighting: design.lighting } : design} />
             {comparison && <span className="absolute left-3 top-3 rounded-control bg-surface-soft px-2.5 py-1 text-xs">
               {showOriginal ? "Original finishes" : "Current finishes"}
             </span>}
@@ -149,12 +149,12 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
             <Label htmlFor="kitchen-name">Design name</Label>
             <Input id="kitchen-name" required maxLength={80} value={design.name} onChange={(event) => updateDesign({ name: event.target.value })} />
           </div>
-          <div className="grid gap-2">
+          {design.room ? <p className="text-sm text-muted">{photoLayoutLabel} · Approximate dimensions</p> : <div className="grid gap-2">
             <Label htmlFor="kitchen-layout">Layout</Label>
             <Select id="kitchen-layout" value={design.layout} onChange={(event) => updateDesign({ layout: designSchema.shape.layout.parse(event.target.value) })}>
               {Object.entries(layouts).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </Select>
-          </div>
+          </div>}
           <div className="grid gap-3 border-t border-hairline pt-4">
             <div>
               <h2 className="text-sm font-semibold">Materials</h2>

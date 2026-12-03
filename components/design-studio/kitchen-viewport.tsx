@@ -33,7 +33,7 @@ export default function KitchenViewport({ design, reset, workspaceId }: { design
   const [failed, setFailed] = useState<string[]>([]);
   const [reload, setReload] = useState(0);
   const [textureRetry, setTextureRetry] = useState(0);
-  const { layout, cabinet, worktop, backsplash, floor, lighting, camera, catalogue } = design;
+  const { layout, room, cabinet, worktop, backsplash, floor, lighting, camera, catalogue } = design;
   const cabinetAsset = useCatalogueFinish(workspaceId, "cabinet", catalogue?.cabinet, textureRetry);
   const worktopAsset = useCatalogueFinish(workspaceId, "worktop", catalogue?.worktop, textureRetry);
   const backsplashAsset = useCatalogueFinish(workspaceId, "backsplash", catalogue?.backsplash, textureRetry);
@@ -50,7 +50,7 @@ export default function KitchenViewport({ design, reset, workspaceId }: { design
       const current = mountKitchen(container.current!, layout, (state: Status, labels: string[]) => {
         setStatus(state);
         setFailed(labels);
-      });
+      }, room);
       renderer.current = current;
       return () => {
         renderer.current = null;
@@ -61,7 +61,7 @@ export default function KitchenViewport({ design, reset, workspaceId }: { design
       // WebGL can be unavailable or disabled on an otherwise supported browser.
       queueMicrotask(() => setStatus("unavailable"));
     }
-  }, [layout, reload]);
+  }, [layout, room, reload]);
 
   useEffect(() => {
     renderer.current?.assign({
@@ -71,9 +71,9 @@ export default function KitchenViewport({ design, reset, workspaceId }: { design
       floor: catalogue?.floor ? floorAsset ?? null : floorFinishes[floor],
       wall: catalogue?.wall ? wallAsset ?? null : wallFinish,
     });
-  }, [layout, reload, textureRetry, cabinet, worktop, backsplash, floor, catalogue, cabinetAsset, worktopAsset, backsplashAsset, floorAsset, wallAsset]);
-  useEffect(() => { renderer.current?.setLighting(lighting); }, [layout, reload, lighting]);
-  useEffect(() => { renderer.current?.setView(camera); }, [layout, reload, camera, reset]);
+  }, [layout, room, reload, textureRetry, cabinet, worktop, backsplash, floor, catalogue, cabinetAsset, worktopAsset, backsplashAsset, floorAsset, wallAsset]);
+  useEffect(() => { renderer.current?.setLighting(lighting); }, [layout, room, reload, lighting]);
+  useEffect(() => { renderer.current?.setView(camera); }, [layout, room, reload, camera, reset]);
 
   const missingFinishes = [
     ...failed,

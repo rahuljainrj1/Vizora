@@ -292,6 +292,23 @@ export async function saveProduct({ client, vendor }: VendorContext, input: Prod
     categoryId = category.id;
   }
 
+  let colourAttributes: Record<string, unknown> | undefined;
+  if (input.colourName !== undefined || input.colourHex !== undefined) {
+    const attributes: Record<string, unknown> = {};
+    if (productId) {
+      const { data, error } = await client.from("products").select("catalogue_attributes")
+        .eq("vendor_id", vendor.id).eq("id", productId).single();
+      assertNoError(error);
+      const existing = data?.catalogue_attributes;
+      if (existing && typeof existing === "object" && !Array.isArray(existing)) {
+        Object.assign(attributes, existing);
+      }
+    }
+    if (input.colourName !== undefined) attributes.colour = input.colourName || null;
+    if (input.colourHex !== undefined) attributes.colour_hex = input.colourHex || null;
+    colourAttributes = attributes;
+  }
+
   const payload = {
     vendor_id: vendor.id,
     category_id: categoryId,
@@ -299,6 +316,7 @@ export async function saveProduct({ client, vendor }: VendorContext, input: Prod
     name: input.name,
     material_type: input.materialType || null,
     finish_color: input.finishColor || null,
+    ...(colourAttributes ? { catalogue_attributes: colourAttributes } : {}),
     description: input.description || null,
     tags: input.tags,
     featured: input.featured,

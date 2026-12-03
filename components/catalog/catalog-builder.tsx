@@ -664,7 +664,7 @@ function CatalogBuilderWorkspace({
       </div>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="flex max-w-lg flex-col overflow-hidden">
+        <DialogContent className="flex h-[min(42rem,92dvh)] max-w-lg flex-col overflow-hidden">
           <DialogHeader className="shrink-0"><DialogTitle>Customer preview</DialogTitle><DialogDescription>Cover and products in customer order.</DialogDescription></DialogHeader>
           <div className="min-h-0 flex-1 overflow-hidden p-4">{preview}</div>
         </DialogContent>

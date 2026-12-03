@@ -2,22 +2,28 @@
 
 /* eslint-disable @next/next/no-img-element -- Existing product images use private signed URLs. */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Boxes, ChevronRight, ClipboardCheck, FileText, Grid2X2, ImageIcon, List, Plus, Search, Upload, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Boxes, ChevronRight, ClipboardCheck, FileText, Grid2X2, ImageIcon, List, Pencil, Plus, Search, Upload, X } from "lucide-react";
 import { WorkspaceSplitView } from "@/components/app/workspace-split-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useWorkspaceRole } from "@/components/app/workspace-role-context";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { apiFetch } from "@/lib/client-api";
-import { useInvalidateWorkspaceQueries } from "@/lib/queries";
+import { readProductColour } from "@/lib/product-colour";
+import { cn } from "@/lib/utils";
+import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
 import type { CatalogueJob, CatalogueProduct, ProductOverviewStats, ProductPage, ReviewCandidate } from "@/lib/catalogue/types";
+import { ProductFormDialog, type ProductFormPayload } from "@/components/products/product-form-dialog";
+import { ProductPhotoUploadError, saveProductEntry } from "@/lib/product-editor";
 import { ProductOverview } from "./product-overview";
 import { UploadDialog } from "./upload-dialog";
 import { ReviewDialog, catalogueAction } from "./review-dialog";
@@ -45,11 +51,24 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   const invalidateExisting = useInvalidateWorkspaceQueries();
   const params = useSearchParams();
   const isProducts = initialTab === "products";
+  const isMobile = useIsMobile();
+  const [mobileOverview, setMobileOverview] = useState(false);
+  const mobileOpener = useRef<HTMLElement | null>(null);
+  const productSearch = useRef<HTMLInputElement>(null);
   const tab = isProducts ? "products" : params.get("tab") === "review" ? "review" : "documents";
   const documentFilter = tab === "review" ? params.get("document") ?? "" : "";
   const documentId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(documentFilter) ? documentFilter : "";
-  const [layout, setLayout] = useState("table");
-  const [activeProductId, setActiveProductId] = useState<string | null>(null);
+  const [preferredLayout, setPreferredLayout] = useState<"table" | "grid" | null>(null);
+  const layout = preferredLayout ?? (isMobile ? "table" : "grid");
+  const [activeProductId, setActiveProductId] = useState<string | null>(() => {
+    const productId = isProducts ? params.get("product") : null;
+    return productId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(productId) ? productId : null;
+  });
+  const [addingProduct, setAddingProduct] = useState(false);
+  const [createdProductId, setCreatedProductId] = useState<string>();
+  const [editProductId, setEditProductId] = useState<string | null>(null);
+  const [editError, setEditError] = useState("");
+  const editOpener = useRef<HTMLButtonElement | null>(null);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("active");
@@ -67,7 +86,10 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   const jobs = useCatalogue<{ jobs: CatalogueJob[]; count: number }>("jobs", { offset: String(tab === "documents" ? offset : 0) }, !isProducts);
   const review = useCatalogue<{ candidates: ReviewCandidate[]; count: number }>("review",
     { document: documentId, status: reviewStatus, offset: String(offset) }, tab === "review");
-  const activeProduct = products.data?.products.find(product => product.id === activeProductId);
+  const detailQuery = useCatalogue<ProductPage>("products", { productId: activeProductId ?? "" }, isProducts && !!activeProductId);
+  const activeProduct = detailQuery.data?.products[0] ?? products.data?.products.find(product => product.id === activeProductId);
+  const editData = useBootstrapQuery(isOwner && !!editProductId);
+  const editableProduct = editData.data?.products.find(product => product.id === editProductId);
   const current = tab === "products" ? products : tab === "documents" ? jobs : review;
   const count = current.data?.count ?? 0;
   const matchingDocument = reviewDocument?.document_id === documentId ? reviewDocument
@@ -92,7 +114,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   const showEmpty = !!metrics.data && metrics.data.total - metrics.data.draft - metrics.data.pending === 0;
   const overview = useCatalogue<ProductOverviewStats>("overview", {
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  }, isProducts && !activeProduct && !showEmpty);
+  }, isProducts && !activeProduct && !showEmpty && (!isMobile || mobileOverview));
   const filtered = !!search || !!category || status !== "active";
 
   function go(next: "documents" | "review", document?: CatalogueJob) {
@@ -113,6 +135,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   }
   function closeDetails() {
     setActiveProductId(null);
+    setEditProductId(null);
   }
   function clearFilters() {
     setCategory("");
@@ -136,6 +159,37 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
       invalidate(true);
     } catch (failure) {
       setActionError((failure as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function openAddProduct(event: React.MouseEvent<HTMLButtonElement>) {
+    editOpener.current = event.currentTarget;
+    setEditError("");
+    setCreatedProductId(undefined);
+    setAddingProduct(true);
+  }
+  async function saveInlineProduct(payload: ProductFormPayload, files: File[]) {
+    if ((!editProductId && !addingProduct) || busy) return;
+    setBusy(true);
+    setEditError("");
+    try {
+      const product = await saveProductEntry(payload, files, editProductId ?? createdProductId);
+      if (addingProduct) {
+        clearFilters();
+        setAddingProduct(false);
+        setCreatedProductId(undefined);
+        setActiveProductId(product.id);
+      } else {
+        setEditProductId(null);
+      }
+      setMessage(addingProduct ? "Product added." : "Product updated.");
+      invalidate(true);
+    } catch (error) {
+      if (error instanceof ProductPhotoUploadError) {
+        if (addingProduct) setCreatedProductId(error.product.id);
+      }
+      setEditError(error instanceof Error ? error.message : "Couldn’t save the product.");
     } finally {
       setBusy(false);
     }
@@ -166,15 +220,16 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   </div> : null;
 
   if (!isProducts) return (
-    <section aria-labelledby="pdf-import-heading" className="mx-auto grid w-full max-w-[100rem] content-start gap-4 bg-canvas px-4 py-5 md:px-6 md:py-6">
-      <Button asChild variant="ghost" size="sm" className="w-fit">
-        <Link href="/catalogue"><ArrowLeft size={16} aria-hidden="true" /> Saved catalogues</Link>
-      </Button>
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 id="pdf-import-heading" className="text-2xl font-semibold tracking-tight text-ink">{tab === "review" ? "Review queue" : "PDF imports"}</h2>
-          <p className="mt-1 text-sm text-muted">{tab === "review" ? "Check extracted products before adding them to your library." : "Upload a PDF and track extraction progress."}</p>
-        </div>
+    <section aria-labelledby="pdf-import-heading" className="mx-auto grid w-full max-w-[100rem] content-start gap-4 bg-canvas px-4 pb-5 sm:px-6 sm:pb-6">
+      <header className="-mx-4 flex min-w-0 items-center gap-2 border-b border-hairline bg-surface-soft px-4 py-3 sm:-mx-6 sm:px-6 md:py-4">
+        <Button asChild variant="ghost" size="icon" className="shrink-0 bg-transparent">
+          <Link href="/catalogue" aria-label="Back to saved catalogues"><ArrowLeft size={16} aria-hidden="true" /></Link>
+        </Button>
+        <h2 id="pdf-import-heading" className="min-w-0 flex-1 text-xl font-semibold tracking-tight text-ink sm:text-2xl">{tab === "review" ? "Review queue" : "PDF imports"}</h2>
+        {isOwner && <Button asChild size="sm"><Link href="/catalog/create-catalog" aria-label="Create catalogue"><Plus size={16} aria-hidden="true" /> <span className="sm:hidden">Create</span><span className="hidden sm:inline">Create catalogue</span></Link></Button>}
+      </header>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">{tab === "review" ? "Check extracted products before adding them to your library." : "Upload a PDF and track extraction progress."}</p>
         <div className="flex flex-wrap items-center gap-2">
           {tab === "documents" ? (
             <Button variant="secondary" onClick={() => go("review")}>
@@ -185,9 +240,9 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
             <Button variant="secondary" onClick={() => go("documents")}><FileText size={16} aria-hidden="true" /> Uploaded documents</Button>
             <Button asChild variant="outline"><Link href="/products">View products <ArrowRight size={16} aria-hidden="true" /></Link></Button>
           </>}
-          <Button onClick={openUpload}><Upload size={16} aria-hidden="true" /> Upload Catalogue</Button>
+          <Button variant="outline" onClick={openUpload}><Upload size={16} aria-hidden="true" /> Upload Catalogue</Button>
         </div>
-      </header>
+      </div>
       {feedback}
       {current.isPending && <div role="status" className="grid gap-3">
         <span className="sr-only">Loading {tab === "review" ? "review queue" : "documents"}</span>
@@ -239,50 +294,134 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     </section>
   );
 
-  return <div className="flex h-[calc(100dvh-3.5rem)] flex-col">
+  const overviewContent = <ProductOverview active={metrics.data?.active}
+    archived={metrics.data && metrics.data.total - metrics.data.draft - metrics.data.pending - metrics.data.active}
+    stats={overview.data} loading={overview.isPending} error={!!overview.error} retry={() => void overview.refetch()} />;
+  const detail = activeProduct ? <ProductDetails key={activeProduct.id} product={activeProduct} close={isMobile ? undefined : closeDetails}
+    busy={busy} onStatusChange={isOwner ? () => changeProduct(activeProduct) : undefined}
+    openingEditor={editProductId === activeProduct.id && editData.isFetching && !editableProduct}
+    onEdit={isOwner ? event => {
+      editOpener.current = event.currentTarget;
+      setEditError("");
+      setEditProductId(activeProduct.id);
+      if (editData.isError || (editData.data && !editData.data.products.some(product => product.id === activeProduct.id))) {
+        void editData.refetch();
+      }
+    } : undefined}
+    editUnavailable={editProductId === activeProduct.id && !editData.isFetching && !editableProduct} /> : null;
+
+  return <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden">
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-soft px-4 py-3 sm:px-6 md:py-4">
+      <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Products</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        {!showEmpty && <Button size="sm" variant="outline" className="md:hidden" onClick={event => {
+          mobileOpener.current = event.currentTarget;
+          setMobileOverview(true);
+        }}>Overview</Button>}
+        {isOwner && !showEmpty && <>
+          <Button size="sm" variant="ghost" className="hidden sm:inline-flex" asChild><Link href="/products/manage">Edit products</Link></Button>
+          <Button size="sm" className="text-xs! font-semibold!" onClick={openAddProduct}><Plus size={16} aria-hidden="true" /> Add product</Button>
+        </>}
+      </div>
+    </header>
     {feedback}
     <WorkspaceSplitView
-      className="h-auto flex-1"
+      className={cn("h-auto flex-1", !showEmpty && "md:grid-cols-[minmax(0,3fr)_minmax(17rem,2fr)] lg:grid-cols-[minmax(0,3fr)_minmax(19rem,2fr)]")}
       listLabel="Products"
       detailLabel={activeProduct?.name ?? "Product overview"}
-      listHidden={showEmpty}
-      detail={activeProduct ? <ProductDetails product={activeProduct} close={closeDetails}
-        busy={busy} onStatusChange={isOwner ? () => changeProduct(activeProduct) : undefined} /> : null}
-      emptyDetail={showEmpty ? <EmptyProducts isOwner={isOwner} /> : <ProductOverview isOwner={isOwner} active={metrics.data?.active}
-        archived={metrics.data && metrics.data.total - metrics.data.draft - metrics.data.pending - metrics.data.active}
-        stats={overview.data} loading={overview.isPending} error={!!overview.error} retry={() => void overview.refetch()} />}
-      list={<div className="space-y-3">
-        <div className="sticky top-0 z-10 space-y-2 border-b border-hairline bg-surface-soft p-3">
+      listHidden={showEmpty && !activeProduct}
+      hideDetailOnMobile
+      detail={isMobile ? null : detail}
+      emptyDetail={showEmpty ? <EmptyProducts onAdd={isOwner ? openAddProduct : undefined} /> : isMobile ? null : overviewContent}
+      list={<div className="@container min-w-0">
+        <div className="sticky top-0 z-10 grid gap-2 border-b border-hairline bg-surface-soft px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2">
             <div className="relative min-w-0 flex-1">
               <Search aria-hidden="true" size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-              <Input aria-label="Search products" type="search" maxLength={120} value={search} placeholder="Search name, SKU or finish"
-                className="pl-9" onChange={event => { setSearch(event.target.value); setOffset(0); }} />
+              <Input ref={productSearch} aria-label="Search products" type="search" maxLength={120} value={search} placeholder="Search name, SKU or finish"
+                className="pl-9 shadow-none" onChange={event => { setSearch(event.target.value); setOffset(0); }} />
             </div>
-            <Button size="icon" variant="ghost" aria-label={layout === "table" ? "Grid view" : "Table view"} title={layout === "table" ? "Grid view" : "Table view"} onClick={() => setLayout(layout === "table" ? "grid" : "table")}>
-              {layout === "table" ? <Grid2X2 size={17} /> : <List size={17} />}
-            </Button>
+            <div role="group" aria-label="Product view" className="flex shrink-0">
+              <Button size="icon" variant={layout === "table" ? "secondary" : "outline"} aria-label="List view" aria-pressed={layout === "table"}
+                className="rounded-r-none shadow-none" onClick={() => setPreferredLayout("table")}><List size={17} aria-hidden="true" /></Button>
+              <Button size="icon" variant={layout === "grid" ? "secondary" : "outline"} aria-label="Grid view" aria-pressed={layout === "grid"}
+                className="-ml-px rounded-l-none shadow-none" onClick={() => setPreferredLayout("grid")}><Grid2X2 size={17} aria-hidden="true" /></Button>
+            </div>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <OptionSelect label="Category" value={category || "all"} onValueChange={value => { setCategory(value === "all" ? "" : value); setOffset(0); }}
+          <div className="grid grid-cols-2 gap-2 @lg:flex">
+            <OptionSelect label="Category" className="min-h-11 @lg:w-auto @lg:min-w-36" value={category || "all"} onValueChange={value => { setCategory(value === "all" ? "" : value); setOffset(0); }}
               options={[{ value: "all", label: "All categories" }, ...(products.data?.categories ?? []).map(item => ({ value: item.id, label: item.name }))]} />
-            <OptionSelect label="Product status" value={status} onValueChange={value => { setStatus(value); setOffset(0); }}
+            <OptionSelect label="Product status" className="min-h-11 @lg:w-auto @lg:min-w-28" value={status} onValueChange={value => { setStatus(value); setOffset(0); }}
               options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "all", label: "All products" }]} />
           </div>
         </div>
-        {products.data && !products.data.products.length ? <Empty title={filtered ? "No matching products" : "No active products yet"}>
-          <p>{filtered ? "Change your search or filters to see more results." : "Add a product or choose another status."}</p>
-          {filtered ? <Button className="mt-4" variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button> : null}
-        </Empty> : null}
-        {products.data?.products.length ? <>
-          <p className="px-3 text-xs text-muted" aria-live="polite">{count} {count === 1 ? "product" : "products"}</p>
-          <ProductResults products={products.data.products} layout={layout}
-            activeId={activeProduct?.id} select={id => setActiveProductId(currentId => currentId === id ? null : id)} />
-        </> : null}
-        {current.isPending && <p role="status" className="text-sm text-muted">Loading…</p>}
+        <div className="grid gap-3 px-4 py-4 sm:px-6">
+          {products.data && products.data.products.length === 0 && <Empty title={filtered ? "No matching products" : "No active products yet"}>
+            <p>{filtered ? "Change your search or filters to see more results." : "Add a product or choose another status."}</p>
+            {filtered && <Button className="mt-4" variant="outline" size="sm" onClick={clearFilters}>Clear filters</Button>}
+          </Empty>}
+          {products.data?.products.length ? <>
+            <p className="text-xs font-medium text-muted" aria-live="polite">{count} {count === 1 ? "product" : "products"}</p>
+            <ProductResults products={products.data.products} layout={layout}
+              activeId={activeProduct?.id} select={id => {
+                if (isMobile && document.activeElement instanceof HTMLElement) mobileOpener.current = document.activeElement;
+                setActiveProductId(currentId => currentId === id ? null : id);
+              }} />
+          </> : null}
+          {current.isPending && <div role="status" className={cn("grid gap-3", layout === "grid" && "grid-cols-2")}>
+            <span className="sr-only">Loading products</span>
+            {[0, 1, 2, 3].map(index => <Skeleton key={index} className={cn("bg-surface-card motion-reduce:animate-none", layout === "grid" ? "aspect-square" : "h-20")} />)}
+          </div>}
+        </div>
       </div>}
       listFooter={pagination}
     />
+    {isMobile && <Sheet open={Boolean(detail) || mobileOverview} onOpenChange={open => {
+      if (!open) {
+        closeDetails();
+        setMobileOverview(false);
+      }
+    }}>
+      <SheetContent side="right"
+        className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-surface-soft p-0 text-ink sm:max-w-none"
+        closeClassName="hidden"
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          const opener = mobileOpener.current;
+          if (opener?.isConnected && opener !== document.body) opener.focus();
+          else productSearch.current?.focus();
+        }}>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-soft p-3">
+          <Button variant="ghost" size="sm" onClick={() => { closeDetails(); setMobileOverview(false); }}>
+            <ArrowLeft size={16} aria-hidden="true" /> Back to products
+          </Button>
+          {mobileOverview && isOwner && <Button size="sm" variant="outline" asChild><Link href="/products/manage">Edit products</Link></Button>}
+          <SheetTitle className="sr-only">{activeProduct ? "Product details" : "Product overview"}</SheetTitle>
+          <SheetDescription className="sr-only">{activeProduct ? activeProduct.name : "Product counts and SKU statistics."}</SheetDescription>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {detail ?? (mobileOverview ? overviewContent : null)}
+        </div>
+      </SheetContent>
+    </Sheet>}
+    {isOwner && (addingProduct || (editableProduct && activeProduct?.id === editableProduct.id)) && <ProductFormDialog
+      key={addingProduct ? "new" : editableProduct?.id} open product={addingProduct ? null : editableProduct ?? null}
+      categories={editData.data?.categories ?? products.data?.categories ?? []}
+      busy={busy} error={editError} onSubmit={saveInlineProduct}
+      onOpenChange={open => {
+        if (open) return;
+        if (createdProductId) invalidate(true);
+        setAddingProduct(false);
+        setCreatedProductId(undefined);
+        setEditProductId(null);
+      }}
+      onCloseAutoFocus={event => {
+        event.preventDefault();
+        editOpener.current?.focus();
+      }}
+    />}
+
+
   </div>;
 }
 
@@ -294,11 +433,16 @@ function DocumentDetails({ job, busy, retry, openReview }: {
   job: CatalogueJob; busy: boolean; retry: () => void; openReview: () => void;
 }) {
   const document = job.catalog_documents;
+  const emptyImport = job.status === "completed" && document.catalogue_candidates?.[0]?.count === 0;
   const status = {
     queued: { label: "Queued", variant: "outline", detail: "Waiting for the catalogue worker." },
     processing: { label: "Processing", variant: "accent", detail: "Reading product information locally." },
     review_required: { label: "Ready for review", variant: "warning", detail: null },
-    completed: { label: "Completed", variant: "success", detail: null },
+    completed: {
+      label: emptyImport ? "No products found" : "Completed",
+      variant: emptyImport ? "warning" : "success",
+      detail: emptyImport ? "Retry this import using the original PDF." : null,
+    },
     failed: { label: "Failed", variant: "danger", detail: job.error_message || "Extraction failed." },
   } as const;
   const state = status[job.status];
@@ -315,7 +459,7 @@ function DocumentDetails({ job, busy, retry, openReview }: {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={state.variant}>{state.label}</Badge>
-          {job.status === "failed" && <Button size="sm" variant="outline" disabled={busy} onClick={retry}>Retry</Button>}
+          {(job.status === "failed" || emptyImport) && <Button size="sm" variant="outline" disabled={busy} onClick={retry}>Retry</Button>}
           {job.status === "review_required" && <Button size="sm" onClick={openReview}>Review products <ArrowRight size={16} aria-hidden="true" /></Button>}
         </div>
       </CardHeader>
@@ -336,106 +480,190 @@ function Empty({ title, children }: { title: string; children: React.ReactNode }
   </div>;
 }
 
-function EmptyProducts({ isOwner }: { isOwner: boolean }) {
+function EmptyProducts({ onAdd }: { onAdd?: React.MouseEventHandler<HTMLButtonElement> }) {
   return <section aria-labelledby="catalogue-empty-title" className="grid min-h-80 place-content-center px-4 py-10 text-center">
     <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-accent-soft text-accent"><Boxes aria-hidden="true" size={22} /></div>
     <h2 id="catalogue-empty-title" className="text-xl font-semibold tracking-tight">No products yet</h2>
     <p className="mt-2 text-sm text-muted">Add a product manually or import products from a PDF.</p>
     <div className="mt-5 flex flex-wrap justify-center gap-2">
-      {isOwner && <Button asChild><Link href="/products/manage?add=1"><Plus size={16} /> Add Product</Link></Button>}
+      {onAdd && <Button size="sm" className="text-xs! font-semibold!" onClick={onAdd}><Plus size={16} aria-hidden="true" /> Add product</Button>}
       <Button variant="outline" asChild><Link href="/catalogue?tab=documents">Import from PDF</Link></Button>
     </div>
   </section>;
 }
 
-function ProductImage({ url }: { url?: string | null }) {
-  return url ? <img src={url} alt="" loading="lazy" className="h-full w-full object-contain" />
-    : <div className="grid h-full w-full place-items-center bg-surface-card text-muted" aria-label="No image"><ImageIcon size={20} /></div>;
+function ProductImage({ url, cover = false, alt = "" }: { url?: string | null; cover?: boolean; alt?: string }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  return url && url !== failedUrl
+    ? <img src={url} alt={alt} loading="lazy" className={cn("h-full w-full", cover ? "object-cover" : "object-contain")} onError={() => setFailedUrl(url)} />
+    : <span className="grid h-full w-full place-items-center bg-surface-card text-muted/65"><ImageIcon size={20} aria-hidden="true" /></span>;
 }
 
 function ProductResults({ products, layout, activeId, select }: {
-  products: CatalogueProduct[]; layout: string; activeId?: string; select: (id: string) => void;
+  products: CatalogueProduct[]; layout: "table" | "grid"; activeId?: string; select: (id: string) => void;
 }) {
-  const detailsButton = (product: CatalogueProduct) => <Button size="icon" variant="ghost"
-    aria-label={`Details for ${product.name}`} aria-expanded={activeId === product.id}
-    aria-controls={activeId === product.id ? "catalogue-product-details" : undefined}
-    onClick={() => select(product.id)}>
-    <ChevronRight size={18} aria-hidden="true" />
-  </Button>;
-  const nameButton = (product: CatalogueProduct) => (
-    <button type="button" aria-expanded={activeId === product.id} aria-controls={activeId === product.id ? "catalogue-product-details" : undefined}
-      onClick={() => select(product.id)} className="line-clamp-2 break-words text-left font-semibold text-ink hover:text-accent focus-visible:outline-2 focus-visible:outline-accent">
-      {product.name}
-    </button>
-  );
-
-  if (layout === "table") {
-    return <div className="overflow-hidden bg-surface-soft">
-      <table className="w-full table-fixed text-left text-sm">
-        <thead className="bg-surface-card text-xs text-muted"><tr>
-          <th scope="col" className="px-3 py-2.5 font-semibold">Product</th>
-          <th scope="col" className="w-12"><span className="sr-only">Details</span></th>
-        </tr></thead>
-        <tbody>{products.map(product => {
-          const active = activeId === product.id;
-          return <tr key={product.id}
-            onClick={event => { if (!(event.target as HTMLElement).closest("button,a")) select(product.id); }}
-            className={`cursor-pointer border-t border-hairline transition-colors ${active ? "bg-accent-soft" : "hover:bg-surface-card"} ${product.status !== "active" ? "text-body" : ""}`}>
-            <th scope="row" className={`border-l-2 px-3 py-2.5 font-normal ${active ? "border-l-accent" : "border-l-transparent"}`}>
-              <div className="flex items-center gap-3">
-                <div className="size-9 shrink-0 overflow-hidden rounded-control border border-hairline bg-surface-card"><ProductImage url={product.assets[0]?.url} /></div>
-                <div className="min-w-0">
-                  {nameButton(product)}
-                  <p className="mt-0.5 truncate text-xs text-muted" title={product.sku}>{product.sku}</p>
-                  <Badge className="mt-1">{statusLabel(product.status)}</Badge>
-                </div>
-              </div>
-            </th>
-            <td className="pr-1 text-right">{detailsButton(product)}</td>
-          </tr>;
-        })}</tbody>
-      </table>
-    </div>;
+  if (layout === "grid") {
+    return <ul className="grid grid-cols-2 gap-3 @lg:gap-4 @3xl:grid-cols-3">
+      {products.map(product => {
+        const active = activeId === product.id;
+        const finish = product.finish_color || product.catalogue_attributes.colour;
+        return <li key={product.id} className="min-w-0">
+          <button type="button" aria-label={product.name} aria-expanded={active}
+            aria-controls={active ? "catalogue-product-details" : undefined} onClick={() => select(product.id)}
+            className={cn("group flex h-full w-full flex-col overflow-hidden rounded-panel border bg-surface-soft text-left transition-colors hover:border-hairline-strong focus-visible:outline-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
+              active ? "border-accent ring-1 ring-accent" : "border-hairline")}>
+            <span className="relative block aspect-[4/3] w-full shrink-0 bg-surface-card">
+              <span className="absolute inset-0"><ProductImage url={product.assets[0]?.url} cover /></span>
+              {product.status === "archived" && <Badge className="absolute top-2 left-2 bg-surface-soft">Archived</Badge>}
+            </span>
+            <span className="grid flex-1 content-start gap-1 p-3 @lg:p-4">
+              {product.category && <span className="block truncate text-xs text-muted">{product.category}</span>}
+              <span className="line-clamp-2 break-words text-sm font-semibold leading-snug text-ink group-hover:underline @lg:text-base">{product.name}</span>
+              <span className="block truncate text-xs text-muted">{[product.sku, finish].filter(Boolean).join(" · ")}</span>
+            </span>
+          </button>
+        </li>;
+      })}
+    </ul>;
   }
 
-  const attributes = (product: CatalogueProduct) => [product.brand || product.manufacturer, product.category,
-    [product.material_type, product.finish_color, product.catalogue_attributes.colour].filter(Boolean).join(" / ")];
-  return <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">{products.map(product =>
-    <article key={product.id} className={activeId === product.id ? "min-w-0 overflow-hidden rounded-xl border border-accent bg-accent-soft" : "min-w-0 overflow-hidden rounded-xl border border-hairline bg-surface-soft"}>
-      <div className="aspect-[4/3] bg-surface-card"><ProductImage url={product.assets[0]?.url} /></div>
-      <div className="space-y-2 p-3">
-        <div className="flex items-start justify-between gap-2"><h3>{nameButton(product)}</h3><Badge>{statusLabel(product.status)}</Badge></div>
-        <p className="break-all text-xs text-muted">{product.sku}</p>
-        <p className="break-words text-sm text-body">{attributes(product).filter(Boolean).join(" · ") || "No product attributes"}</p>
-        <div className="flex items-center justify-between border-t border-hairline pt-2"><span className="text-xs text-muted">{date(product.updated_at)}</span>{detailsButton(product)}</div>
-      </div>
-    </article>)}</div>;
+  return <div className="overflow-hidden rounded-panel border border-hairline bg-surface-soft">
+    <table className="w-full table-fixed text-left text-sm">
+      <thead className="sr-only"><tr><th scope="col">Product</th><th scope="col" className="w-12">Details</th></tr></thead>
+      <colgroup><col /><col className="w-12" /></colgroup>
+      <tbody>{products.map((product, index) => {
+        const active = activeId === product.id;
+        const finish = product.finish_color || product.catalogue_attributes.colour;
+        return <tr key={product.id}
+          onClick={event => { if (!(event.target as HTMLElement).closest("button,a")) select(product.id); }}
+          className={cn("cursor-pointer transition-colors motion-reduce:transition-none", index > 0 && "border-t border-hairline", active ? "bg-accent-soft" : "hover:bg-surface-card")}>
+          <th scope="row" className="px-3 py-2.5 font-normal">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="size-12 shrink-0 overflow-hidden rounded-control bg-surface-card"><ProductImage url={product.assets[0]?.url} cover /></span>
+              <div className="min-w-0">
+                <button type="button" aria-expanded={active} aria-controls={active ? "catalogue-product-details" : undefined} onClick={() => select(product.id)}
+                  className="line-clamp-2 min-h-6 break-words text-left font-semibold leading-snug text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring">{product.name}</button>
+                <p className="mt-0.5 truncate text-xs text-muted">{[product.sku, finish || product.category].filter(Boolean).join(" · ")}</p>
+                {product.status === "archived" && <Badge variant="outline" className="mt-1">Archived</Badge>}
+              </div>
+            </div>
+          </th>
+          <td className="pr-1 text-right">
+            <Button size="icon" variant="ghost" aria-label={`Details for ${product.name}`} aria-expanded={active}
+              aria-controls={active ? "catalogue-product-details" : undefined} onClick={() => select(product.id)}>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Button>
+          </td>
+        </tr>;
+      })}</tbody>
+    </table>
+  </div>;
 }
 
-function ProductDetails({ product, close, busy, onStatusChange }: {
-  product: CatalogueProduct; close: () => void; busy: boolean; onStatusChange?: () => void;
+const assetLabels = {
+  photograph: "Product photo",
+  material_sample: "Material sample",
+  seamless_texture: "Texture",
+  technical: "Technical image",
+} as const;
+
+function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingEditor, editUnavailable }: {
+  product: CatalogueProduct;
+  close?: () => void;
+  busy: boolean;
+  onStatusChange?: () => void;
+  onEdit?: React.MouseEventHandler<HTMLButtonElement>;
+  openingEditor: boolean;
+  editUnavailable: boolean;
 }) {
-  const details = [
-    ["SKU", product.sku], ["Brand", product.brand], ["Manufacturer", product.manufacturer],
-    ["Category", product.category], ["Collection", product.collection], ["Material", product.material_type],
-    ["Finish", product.finish_color], ["Colour", product.catalogue_attributes.colour],
-    ["Dimensions", product.catalogue_attributes.dimensions], ["Updated", date(product.updated_at)],
-  ].filter(([, value]) => value);
-  return <aside id="catalogue-product-details" aria-label="Product details" className="min-w-0">
-    <div className="mb-4 flex items-start justify-between gap-3">
+  const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
+  const images = product.assets.filter(asset => asset.url);
+  const activeImage = images.find(asset => asset.id === selectedImageId) ?? images[0];
+  const attributes = product.catalogue_attributes;
+  const colour = readProductColour(attributes);
+  const groups = [
+    { name: "Material & finish", fields: [
+      ["Material", product.material_type], ["Finish", product.finish_color],
+      ["Colour", colour.name || colour.hex], ["Texture", attributes.texture],
+      ["Pattern", attributes.pattern], ["Surface appearance", attributes.appearance],
+    ] },
+    { name: "Dimensions", fields: [
+      ["Overall dimensions", attributes.dimensions], ["Thickness", attributes.thickness],
+      ["Length", attributes.length], ["Width", attributes.width], ["Height", attributes.height], ["Unit", attributes.unit],
+    ] },
+    { name: "Product information", fields: [
+      ["Brand", product.brand], ["Manufacturer", product.manufacturer],
+      ["Collection", product.collection], ["Updated", date(product.updated_at)],
+    ] },
+  ];
+
+  return <aside id="catalogue-product-details" aria-label="Product details" className="@container grid min-w-0 content-start gap-5">
+    <header className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <Badge>{statusLabel(product.status)}</Badge>
-        <h2 className="mt-2 break-words text-xl font-semibold tracking-tight">{product.name}</h2>
+        {product.category && <p className="mb-1 text-xs font-medium text-muted">{product.category}</p>}
+        <h2 className="break-words text-2xl font-semibold leading-tight tracking-tight @lg:text-3xl">{product.name}</h2>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <p className="break-all text-sm tabular-nums text-muted">{product.sku}</p>
+          {product.status === "archived" && <Badge variant="outline">Archived</Badge>}
+        </div>
       </div>
-      <Button size="icon" variant="ghost" aria-label="Close product details" onClick={close}><X size={18} /></Button>
-    </div>
-    {product.assets[0]?.url ? <div className="mb-4 aspect-[4/3] max-h-72 overflow-hidden rounded-control bg-surface-card"><ProductImage url={product.assets[0].url} /></div> : null}
-    <dl className="grid grid-cols-2 gap-4 border-t border-hairline pt-4 text-sm">
-      {details.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 break-words">{value}</dd></div>)}
-    </dl>
-    {product.description ? <p className="mt-4 whitespace-pre-wrap break-words border-t border-hairline pt-4 text-sm text-body">{product.description}</p> : null}
-    {product.catalogue_attributes.specifications ? <details className="mt-4 border-t border-hairline pt-4 text-sm"><summary className="cursor-pointer font-semibold">Specifications</summary><p className="mt-2 whitespace-pre-wrap break-words text-body">{product.catalogue_attributes.specifications}</p></details> : null}
-    {onStatusChange && <div className="mt-4 border-t border-hairline pt-4">
+      {close && <Button size="icon" variant="outline" className="shrink-0" aria-label="Close product details" onClick={close}><X size={18} aria-hidden="true" /></Button>}
+    </header>
+
+    {onEdit && <div>
+      <Button size="sm" variant="outline" onClick={onEdit} loading={openingEditor} disabled={busy}>
+        <Pencil size={16} aria-hidden="true" /> Edit product
+      </Button>
+      {editUnavailable && <p role="alert" className="mt-2 text-sm text-danger">Couldn’t load the product editor. Try again.</p>}
+    </div>}
+
+    {activeImage && <section aria-label="Product images" className="grid gap-2">
+      <div className="relative aspect-[4/3] max-h-96 overflow-hidden rounded-panel border border-hairline bg-surface-card">
+        <div className="absolute inset-0"><ProductImage url={activeImage.url} alt={`${product.name} · ${assetLabels[activeImage.asset_type]}`} /></div>
+      </div>
+      {images.length > 1 && <div role="group" aria-label="Choose product image" className="flex gap-2 overflow-x-auto p-1">
+        {images.map((asset, index) => <button key={asset.id} type="button" aria-pressed={asset.id === activeImage.id}
+          aria-label={`${assetLabels[asset.asset_type]} ${index + 1}`} onClick={() => setSelectedImageId(asset.id)}
+          className={cn("size-14 shrink-0 overflow-hidden rounded-control border bg-surface-card focus-visible:outline-2 focus-visible:outline-focus-ring",
+            asset.id === activeImage.id ? "border-accent ring-1 ring-accent" : "border-hairline hover:border-hairline-strong")}>
+          <ProductImage url={asset.url} cover />
+        </button>)}
+      </div>}
+    </section>}
+
+    {product.description && <section className="grid gap-2">
+      <h3 className="text-sm font-semibold">Description</h3>
+      <p className="whitespace-pre-wrap break-words text-sm leading-6 text-body">{product.description}</p>
+    </section>}
+
+    <Card className="divide-y divide-hairline">
+      {groups.map(group => {
+        const fields = group.fields.filter(([, value]) => Boolean(value?.trim()));
+        if (!fields.length) return null;
+        return <section key={group.name} className="grid gap-3 p-4">
+          <h3 className="text-sm font-semibold">{group.name}</h3>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+            {fields.map(([label, value]) => <div key={label} className="min-w-0">
+              <dt className="text-xs text-muted">{label}</dt>
+              <dd className="mt-0.5 flex items-center gap-2 break-words text-sm font-medium">
+                {label === "Colour" && colour.hex && <span role="img" title={colour.hex} aria-label={`Colour swatch ${colour.hex}`}
+                  className="size-5 shrink-0 rounded-sm border border-hairline" style={{ backgroundColor: colour.hex }} />}
+                <span className="min-w-0">{value}</span>
+              </dd>
+            </div>)}
+          </dl>
+        </section>;
+      })}
+    </Card>
+
+    {attributes.specifications && <details className="group rounded-panel border border-hairline bg-surface-soft">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
+        Specifications <ChevronRight size={16} aria-hidden="true" className="text-muted group-open:rotate-90" />
+      </summary>
+      <p className="whitespace-pre-wrap break-words border-t border-hairline p-4 text-sm leading-6 text-body">{attributes.specifications}</p>
+    </details>}
+
+    {onStatusChange && <div className="flex justify-end">
       <Button size="sm" variant="outline" loading={busy} onClick={onStatusChange}>{product.status === "active" ? "Archive" : "Restore"}</Button>
     </div>}
   </aside>;

@@ -5,6 +5,7 @@
 import Link from "next/link";
 import {
   Archive,
+  ChevronLeft,
   Check,
   Clock3,
   Copy,
@@ -14,15 +15,15 @@ import {
   Heart,
   MessageCircle,
   MessageSquareText,
+  MoreHorizontal,
   NotebookPen,
   Package,
   Plus,
   RotateCcw,
   Search,
   UsersRound,
-  X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useCopyToClipboard, useToast } from "@/components/app/toast";
 import {
   EmptyState,
@@ -43,8 +44,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { OptionSelect } from "@/components/ui/option-select";
 import { apiFetch } from "@/lib/client-api";
 import { useInvalidateWorkspaceQueries, useSessionsQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -56,7 +63,7 @@ import type {
 } from "@/lib/types";
 
 const statusOptions = [
-  { value: "active", label: "Active sessions" },
+  { value: "active", label: "Active" },
   { value: "archived", label: "Archived" },
   { value: "all", label: "All sessions" },
 ];
@@ -86,6 +93,9 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   const { pushToast } = useToast();
   const { copy, copiedKey } = useCopyToClipboard();
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const lastSelectedRow = useRef<HTMLButtonElement>(null);
   const [status, setStatus] = useState<string>(initialStatus);
   const [selectedId, setSelectedId] = useState<string | null>(initialSessionId ?? null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -127,8 +137,12 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
     setStatus("active");
   }
 
-  function selectSession(sessionId: string) {
-    setSelectedId(current => current === sessionId ? null : sessionId);
+  function showSessionList() {
+    setSelectedId(null);
+    requestAnimationFrame(() => {
+      const row = lastSelectedRow.current;
+      (row?.isConnected ? row : searchRef.current)?.focus();
+    });
   }
 
   function sessionUrl(session: CustomerSessionSummary) {
@@ -204,188 +218,148 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
     }
   }
 
-  if (isLoading) return <WorkspaceLoading />;
-
   const loadErrorText =
     loadError instanceof Error ? loadError.message : loadError ? "Load failed" : null;
-
-  if (loadErrorText && !data) {
-    if (isSessionSchemaMissing(loadErrorText)) {
-      return <SessionMigrationNotice message={loadErrorText} />;
-    }
-    return (
-      <ErrorState
-        title="Couldn’t load sessions"
-        description={loadErrorText}
-        onRetry={() => void refetch()}
-      />
-    );
-  }
-
-  const emptyDetail = (
-    <EmptyState
-      icon={<UsersRound className="size-5" aria-hidden="true" />}
-      title={
-        filteredSessions.length
-          ? "Select a session"
-          : data?.sessions.length
-            ? "No sessions in this view"
-            : "No sessions yet"
-      }
-      description={
-        filteredSessions.length
-          ? "Choose a customer session to review the shortlist, notes, and activity."
-          : data?.sessions.length
-            ? "Try another search or status filter."
-            : "Create a session from the products discussed with your customer."
-      }
-      action={
-        hasActiveFilters ? (
-          <Button variant="outline" onClick={clearFilters}>
-            Clear filters
-          </Button>
-        ) : (
-          <Button asChild>
-            <Link href="/sessions/create">
-              <Plus className="size-4" aria-hidden="true" />
-              Create session
-            </Link>
-          </Button>
-        )
-      }
-    />
+  const sessions = data?.sessions ?? [];
+  const activeCount = sessions.filter((session) => session.status === "active").length;
+  const createAction = (
+    <Button asChild>
+      <Link href="/sessions/create">
+        <Plus className="size-4" aria-hidden="true" />
+        New session
+      </Link>
+    </Button>
   );
 
   return (
-    <div className="grid gap-4">
-      <WorkspaceSplitView
-        listLabel="Customer session list"
-        detailLabel={selectedSession?.title ?? "Session details"}
-        listHidden={!data?.sessions?.length}
-        emptyDetail={
-          data?.sessions?.length ? (
-            <div className="space-y-4">
-              <h2 className="text-lg font-semibold">Customer sessions overview</h2>
-              <dl className="rounded-control border border-hairline bg-surface-soft p-4">
-                <dt className="text-sm text-muted">Customer sessions</dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums">{data?.sessions.length ?? 0}</dd>
-              </dl>
-              {emptyDetail}
-            </div>
-          ) : emptyDetail
-        }
-        list={
-          <div className="min-h-full">
-            <div className="sticky top-0 z-10 space-y-3 border-b border-hairline bg-surface-soft/95 p-4 backdrop-blur-md">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold text-ink">
-                  {filteredSessions.length}{" "}
-                  {filteredSessions.length === 1 ? "session" : "sessions"}
-                </p>
-                {hasActiveFilters ? (
-                  <button
-                    type="button"
-                    onClick={clearFilters}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-xs font-semibold text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                  >
-                    <X className="size-3.5" aria-hidden="true" />
-                    Clear
-                  </button>
-                ) : null}
-              </div>
-              <label className="relative block">
-                <span className="sr-only">Search sessions</span>
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted"
-                  aria-hidden="true"
-                />
-                <Input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search customer, project, or SKU"
-                  className="pl-10"
-                />
-              </label>
-              <label>
-                <span className="sr-only">Filter by session status</span>
-                <Select
-                  value={status}
-                  onChange={(event) => setStatus(event.target.value)}
-                >
-                  {statusOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            </div>
+    <section aria-labelledby="customer-sessions-heading" className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden bg-canvas">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-soft px-4 py-3 sm:px-6 md:py-4">
+        <h2 id="customer-sessions-heading" className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
+          Customer sessions
+        </h2>
+        {createAction}
+      </header>
 
-            {filteredSessions.length ? (
-              <div className="divide-y divide-hairline">
-                {filteredSessions.map((session) => (
-                  <SessionRow
-                    key={session.id}
-                    session={session}
-                    selected={session.id === selectedSession?.id}
-                    onSelect={() => selectSession(session.id)}
-                  />
-                ))}
+      {isLoading ? (
+        <WorkspaceLoading />
+      ) : loadErrorText && !data ? (
+        <div className="min-h-0 overflow-auto p-4 sm:p-6">
+          {isSessionSchemaMissing(loadErrorText) ? (
+            <SessionMigrationNotice message={loadErrorText} />
+          ) : (
+            <ErrorState title="Couldn’t load sessions" description={loadErrorText} onRetry={() => void refetch()} />
+          )}
+        </div>
+      ) : (
+        <WorkspaceSplitView
+          className="h-auto min-h-0 flex-1"
+          listLabel="Customer session list"
+          detailLabel={selectedSession?.title ?? "Session details"}
+          listHidden={!sessions.length}
+          hideDetailOnMobile={!selectedSession}
+          hideListOnMobile={Boolean(selectedSession)}
+          emptyDetail={sessions.length ? (
+            <div className="grid gap-4">
+              <h3 className="text-lg font-semibold tracking-tight text-ink">Session overview</h3>
+              <div className="grid grid-cols-2 gap-2">
+                <Metric icon={<UsersRound />} label="Active sessions" value={activeCount.toLocaleString()} />
+                <Metric icon={<Archive />} label="Archived sessions" value={(sessions.length - activeCount).toLocaleString()} />
+                <Metric icon={<Eye />} label="Sessions opened" value={sessions.filter((session) => session.last_opened_at).length.toLocaleString()} />
+                <Metric icon={<Heart />} label="Sessions with shortlists" value={sessions.filter((session) => session.shortlisted_product_ids.length).length.toLocaleString()} />
               </div>
-            ) : (
-              <div className="p-4">
-                <EmptyState
-                  icon={<UsersRound className="size-5" aria-hidden="true" />}
-                  title={
-                    data?.sessions.length
-                      ? "No matching sessions"
-                      : "Create your first session"
-                  }
-                  description={
-                    data?.sessions.length
-                      ? "Clear the filters to return to your session list."
-                      : "Package a product selection and share it while the customer is present."
-                  }
-                  action={
-                    hasActiveFilters ? (
-                      <Button variant="outline" onClick={clearFilters}>
-                        Clear filters
-                      </Button>
-                    ) : (
-                      <Button asChild>
-                        <Link href="/sessions/create">
-                          <Plus className="size-4" aria-hidden="true" />
-                          Create session
-                        </Link>
-                      </Button>
-                    )
-                  }
+              <p className="text-sm text-muted">Select a session to review its shortlist, notes, and activity.</p>
+            </div>
+          ) : (
+            <EmptyState
+              icon={<UsersRound className="size-5" aria-hidden="true" />}
+              title="No customer sessions yet"
+              description="Create a session to share products discussed in the showroom and follow up on your customer’s shortlist."
+            />
+          )}
+          list={
+            <>
+              <div className="sticky top-0 z-10 grid gap-2 border-b border-hairline bg-surface-soft px-4 py-3">
+                <label className="relative block">
+                  <span className="sr-only">Search sessions</span>
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+                  <Input
+                    ref={searchRef}
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search customer, session, or SKU"
+                    className="pl-9 shadow-none"
+                  />
+                </label>
+                <OptionSelect
+                  label="Session status"
+                  className="min-h-11"
+                  value={status}
+                  onValueChange={setStatus}
+                  options={statusOptions}
                 />
               </div>
-            )}
-          </div>
-        }
-        detail={
-          selectedSession ? (
-            <SessionDetail
-              session={selectedSession}
-              appUrl={appUrl}
-              busyAction={busyAction}
-              copied={copiedKey === selectedSession.id}
-              onCopy={() =>
-                void copy(
-                  sessionUrl(selectedSession),
-                  selectedSession.id,
-                  "Session link copied",
-                )
-              }
-              onDuplicate={() => void duplicateSession(selectedSession)}
-              onArchive={() => setArchiveTarget(selectedSession)}
-              onReopen={() => void updateStatus(selectedSession, "active")}
-            />
-          ) : null
-        }
-      />
+
+              <div className="grid gap-3 p-4">
+                {loadErrorText && (
+                  <p role="status" className="rounded-control border border-hairline bg-surface-card p-3 text-sm">
+                    Showing the last loaded sessions. <button type="button" className="underline" onClick={() => void refetch()}>Retry</button>
+                  </p>
+                )}
+                <p className="text-sm font-medium text-muted" aria-live="polite">
+                  {filteredSessions.length} {filteredSessions.length === 1 ? "session" : "sessions"}
+                </p>
+                {filteredSessions.length ? (
+                  <ul className="divide-y divide-hairline overflow-hidden rounded-panel border border-hairline bg-surface-soft">
+                    {filteredSessions.map((session) => (
+                      <li key={session.id}>
+                        <SessionRow
+                          session={session}
+                          selected={session.id === selectedSession?.id}
+                          onSelect={(button) => {
+                            lastSelectedRow.current = button;
+                            setSelectedId(selectedSession?.id === session.id ? null : session.id);
+                            requestAnimationFrame(() => backRef.current?.focus());
+                          }}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    icon={<Search className="size-5" aria-hidden="true" />}
+                    title={query.trim() ? "No matching sessions" : status === "archived" ? "No archived sessions" : "No active sessions"}
+                    description={query.trim() ? "Try a different customer, session title, product, or SKU." : status === "archived" ? "Archived sessions will appear here." : "Reopen an archived session or create a new one."}
+                    action={hasActiveFilters ? (
+                      <Button variant="outline" onClick={clearFilters}>Clear filters</Button>
+                    ) : (
+                      <Button variant="outline" onClick={() => setStatus("all")}>View all sessions</Button>
+                    )}
+                  />
+                )}
+              </div>
+            </>
+          }
+          detail={selectedSession ? (
+            <div key={selectedSession.id} className="grid gap-4">
+              <Button ref={backRef} variant="ghost" className="w-fit px-0 md:hidden" onClick={showSessionList}>
+                <ChevronLeft className="size-4" aria-hidden="true" />
+                Back to sessions
+              </Button>
+              <SessionDetail
+                session={selectedSession}
+                url={sessionUrl(selectedSession)}
+                busyAction={busyAction}
+                copied={copiedKey === selectedSession.id}
+                onCopy={() => void copy(sessionUrl(selectedSession), selectedSession.id, "Session link copied")}
+                onDuplicate={() => void duplicateSession(selectedSession)}
+                onArchive={() => setArchiveTarget(selectedSession)}
+                onReopen={() => void updateStatus(selectedSession, "active")}
+              />
+            </div>
+          ) : null}
+        />
+      )}
 
       <Dialog
         open={Boolean(archiveTarget)}
@@ -433,7 +407,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </section>
   );
 }
 
@@ -444,7 +418,7 @@ function SessionRow({
 }: {
   session: CustomerSessionSummary;
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (button: HTMLButtonElement) => void;
 }) {
   const image = getPrimaryImage(session.products);
 
@@ -452,9 +426,9 @@ function SessionRow({
     <button
       type="button"
       aria-current={selected ? "true" : undefined}
-      onClick={onSelect}
+      onClick={(event) => onSelect(event.currentTarget)}
       className={cn(
-        "grid w-full grid-cols-[56px_minmax(0,1fr)] items-center gap-3 p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring",
+        "grid w-full grid-cols-[56px_minmax(0,1fr)] items-center gap-3 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring",
         selected ? "bg-accent-soft/60" : "hover:bg-surface-card",
       )}
     >
@@ -462,6 +436,8 @@ function SessionRow({
         <img
           src={image.public_url}
           alt=""
+          loading="lazy"
+          decoding="async"
           className="size-14 rounded-control border border-hairline bg-surface-card object-cover"
         />
       ) : (
@@ -470,22 +446,13 @@ function SessionRow({
         </span>
       )}
       <span className="min-w-0">
-        <span className="flex flex-wrap items-center gap-1.5">
-          <Badge variant={session.status === "active" ? "accent" : "outline"}>
-            {session.status}
-          </Badge>
-          {session.shortlisted_product_ids.length ? (
-            <Badge variant="outline">
-              {session.shortlisted_product_ids.length} shortlisted
-            </Badge>
-          ) : null}
+        <span className="block break-words text-sm font-semibold leading-snug text-ink">{session.title}</span>
+        <span className="mt-1 block truncate text-sm text-muted">
+          {session.customer_name ? `${session.customer_name} · ` : ""}{formatDate(session.updated_at)}
         </span>
-        <span className="mt-2 block truncate text-sm font-semibold text-ink">
-          {session.title}
-        </span>
-        <span className="mt-1 block truncate text-xs leading-5 text-muted">
-          {session.customer_name || "No customer name"} ·{" "}
-          {formatDate(session.updated_at)}
+        <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+          {session.status === "archived" && <Badge variant="outline">Archived</Badge>}
+          <span>{session.shortlisted_product_ids.length} shortlisted</span>
         </span>
       </span>
     </button>
@@ -494,7 +461,7 @@ function SessionRow({
 
 function SessionDetail({
   session,
-  appUrl,
+  url,
   busyAction,
   copied,
   onCopy,
@@ -503,7 +470,7 @@ function SessionDetail({
   onReopen,
 }: {
   session: CustomerSessionSummary;
-  appUrl: string;
+  url: string;
   busyAction: string | null;
   copied: boolean;
   onCopy: () => void;
@@ -511,7 +478,6 @@ function SessionDetail({
   onArchive: () => void;
   onReopen: () => void;
 }) {
-  const url = `${appUrl}/session/${session.share_token}`;
   const whatsAppText = encodeURIComponent(
     `Here is your Vizora showroom session: ${url}`,
   );
@@ -520,6 +486,7 @@ function SessionDetail({
   const shortlisted = session.products.filter((product) =>
     shortlistedIds.has(product.id),
   );
+  const otherProducts = session.products.filter((product) => !shortlistedIds.has(product.id));
   const notes = getSessionNotes(session);
   const activity = [...session.events]
     .sort(
@@ -532,95 +499,68 @@ function SessionDetail({
 
   return (
     <article className="grid gap-6">
-      <SessionCover session={session} />
-
-      <header className="grid gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={session.status === "active" ? "accent" : "outline"}>
-            {session.status}
-          </Badge>
-          <Badge variant="outline">
-            {session.products.length}{" "}
-            {session.products.length === 1 ? "product" : "products"}
-          </Badge>
+      <header className="grid gap-4 border-b border-hairline pb-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {session.status === "archived" && <Badge variant="outline">Archived</Badge>}
+            <h2 className="mt-2 break-words text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">{session.title}</h2>
+            {session.customer_name && <p className="mt-1 text-sm text-body">{session.customer_name}</p>}
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="More session actions" className="shrink-0" loading={isBusy}>
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild>
+                <a href={`https://wa.me/?text=${whatsAppText}`} target="_blank" rel="noreferrer">
+                  <MessageCircle aria-hidden="true" /> Share via WhatsApp
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onDuplicate}>
+                <CopyPlus aria-hidden="true" /> Duplicate session
+              </DropdownMenuItem>
+              {session.status === "active" ? (
+                <DropdownMenuItem onSelect={onArchive}>
+                  <Archive aria-hidden="true" /> Archive session
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onSelect={onReopen}>
+                  <RotateCcw aria-hidden="true" /> Reopen session
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        <div>
-          <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink">
-            {session.title}
-          </h2>
-          <p className="mt-2 text-sm text-body">
-            {session.customer_name || "No customer name added"}
-          </p>
-        </div>
-        <dl className="grid gap-2 text-xs text-muted sm:grid-cols-2">
-          <div>
-            <dt className="inline">Created: </dt>
-            <dd className="inline">{formatDate(session.created_at)}</dd>
-          </div>
-          <div>
-            <dt className="inline">Updated: </dt>
-            <dd className="inline">{formatDate(session.updated_at)}</dd>
-          </div>
-          <div>
-            <dt className="inline">Last opened: </dt>
-            <dd className="inline">
-              {session.last_opened_at
-                ? formatDate(session.last_opened_at)
-                : "Not opened yet"}
-            </dd>
-          </div>
-        </dl>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onCopy}>
+            {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+            {copied ? "Copied" : "Copy customer link"}
+          </Button>
           <Button variant="outline" asChild>
             <a href={url} target="_blank" rel="noreferrer">
               <ExternalLink className="size-4" aria-hidden="true" />
-              Open
+              Open session
             </a>
           </Button>
-          <Button variant="outline" asChild>
-            <a
-              href={`https://wa.me/?text=${whatsAppText}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <MessageCircle className="size-4" aria-hidden="true" />
-              WhatsApp
-            </a>
-          </Button>
-          <Button variant="outline" onClick={onCopy}>
-            {copied ? (
-              <Check className="size-4" aria-hidden="true" />
-            ) : (
-              <Copy className="size-4" aria-hidden="true" />
-            )}
-            {copied ? "Copied" : "Copy link"}
-          </Button>
-          <Button
-            variant="outline"
-            loading={busyAction === `${session.id}:duplicate`}
-            disabled={isBusy}
-            onClick={onDuplicate}
-          >
-            <CopyPlus className="size-4" aria-hidden="true" />
-            Duplicate
-          </Button>
-          {session.status === "active" ? (
-            <Button variant="danger" disabled={isBusy} onClick={onArchive}>
-              <Archive className="size-4" aria-hidden="true" />
-              Archive
-            </Button>
-          ) : (
-            <Button
-              loading={busyAction === `${session.id}:active`}
-              disabled={isBusy}
-              onClick={onReopen}
-            >
-              <RotateCcw className="size-4" aria-hidden="true" />
-              Reopen
-            </Button>
-          )}
         </div>
+
+        <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-muted">Created</dt>
+            <dd className="mt-0.5 text-ink">{formatDate(session.created_at)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted">Updated</dt>
+            <dd className="mt-0.5 text-ink">{formatDate(session.updated_at)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted">Last opened</dt>
+            <dd className="mt-0.5 text-ink">{session.last_opened_at ? formatDate(session.last_opened_at) : "Not opened yet"}</dd>
+          </div>
+        </dl>
       </header>
 
       <section aria-labelledby="session-activity-heading" className="grid gap-3">
@@ -663,6 +603,19 @@ function SessionDetail({
           </div>
         )}
       </section>
+
+      {otherProducts.length > 0 && (
+        <section aria-labelledby="session-products-heading" className="grid gap-3">
+          <h3 id="session-products-heading" className="text-sm font-semibold text-ink">
+            {shortlisted.length ? "Other shared products" : "Shared products"} · {otherProducts.length}
+          </h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {otherProducts.map((product) => (
+              <ProductSummary key={product.id} product={product} discussed={discussedIds.has(product.id)} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="session-notes-heading" className="grid gap-3">
         <h3 id="session-notes-heading" className="text-sm font-semibold text-ink">
@@ -732,37 +685,6 @@ function SessionDetail({
   );
 }
 
-function SessionCover({ session }: { session: CustomerSessionSummary }) {
-  const images = session.products
-    .flatMap((product) =>
-      product.images.map((image) => ({ ...image, productName: product.name })),
-    )
-    .slice(0, 3);
-
-  return (
-    <div className="grid aspect-[16/9] grid-cols-3 gap-px overflow-hidden rounded-panel border border-hairline bg-hairline">
-      {[0, 1, 2].map((index) => {
-        const image = images[index];
-        return image ? (
-          <img
-            key={image.id}
-            src={image.public_url}
-            alt={image.alt_text ?? image.productName}
-            className="h-full w-full bg-surface-card object-cover"
-          />
-        ) : (
-          <div
-            key={index}
-            className="grid place-items-center bg-surface-card text-muted"
-          >
-            <UsersRound className="size-6" aria-hidden="true" />
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 function ProductSummary({
   product,
   discussed,
@@ -814,9 +736,9 @@ function Metric({
     <div className="rounded-control border border-hairline bg-surface-soft p-3">
       <div className="flex items-center gap-2 text-muted [&>svg]:size-4">
         {icon}
-        <span className="text-xs font-medium">{label}</span>
+        <span className="text-sm font-medium">{label}</span>
       </div>
-      <p className="mt-2 text-lg font-semibold text-ink">{value}</p>
+      <p className="mt-2 text-lg font-semibold tabular-nums text-ink">{value}</p>
     </div>
   );
 }

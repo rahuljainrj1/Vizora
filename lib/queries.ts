@@ -14,9 +14,10 @@ export type SessionsResponse = {
   sessions: CustomerSessionSummary[];
 };
 
-export function useBootstrapQuery() {
+export function useBootstrapQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.bootstrap,
+    enabled,
     queryFn: () => apiFetch<BootstrapData>("/api/bootstrap"),
   });
 }

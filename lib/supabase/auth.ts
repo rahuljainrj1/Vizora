@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Session, User } from "@supabase/supabase-js";
 import type { NextRequest, NextResponse } from "next/server";
+import { lanDevOrigin } from "@/lib/dev-origin";
 import type { Vendor } from "@/lib/types";
 import { getAppUrl, getSupabaseAdmin, getSupabaseAuth } from "./server";
 
@@ -21,12 +22,12 @@ export class VendorAccessError extends Error {
 export function vendorDestination(value: unknown) {
   if (
     typeof value === "string" &&
-    /^\/(products|catalog|sessions|settings|design-studio|dashboard)(\/|\?|$)/.test(value) &&
+    /^\/(products|catalog|catalogue|sessions|settings|design-studio|dashboard)(\/|\?|$)/.test(value) &&
     !value.includes("\\") &&
     !/[\r\n]/.test(value)
   ) {
     const url = new URL(value, "https://vizora.invalid");
-    if (/^\/(products|catalog|sessions|settings|design-studio|dashboard)(\/|$)/.test(url.pathname)) {
+    if (/^\/(products|catalog|catalogue|sessions|settings|design-studio|dashboard)(\/|$)/.test(url.pathname)) {
       return url.pathname + url.search;
     }
   }
@@ -74,10 +75,12 @@ export function getRequestAppOrigin(request: Request) {
   if (
     process.env.NODE_ENV === "development" &&
     localHost.test(new URL(appUrl).host) &&
-    host &&
-    localHost.test(host)
+    host
   ) {
-    return new URL(request.url).protocol + "//" + host;
+    const origin = new URL(request.url).protocol + "//" + host;
+    if (localHost.test(host) || (appUrl.startsWith("http:") && origin === lanDevOrigin)) {
+      return origin;
+    }
   }
   return appUrl;
 }

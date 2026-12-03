@@ -1,169 +1,178 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronDown, Plus } from "lucide-react";
 import { WorkspacePage } from "@/components/app/workspace-page";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { type InsightDays } from "@/lib/showroom-insights";
 import { requireVendorPage } from "@/lib/supabase/auth";
+import { getShowroomInsights } from "@/lib/supabase/showroom-insights";
 import { normalizeWorkspaceRole, workspaceRoleCookie } from "@/lib/workspace-role";
 
-const labelClass = "text-xs uppercase tracking-wide text-muted";
-const focusClass = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
-const actionClass = `inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-medium text-accent underline-offset-4 hover:underline ${focusClass}`;
-const panelHeadingClass = "flex min-h-14 items-center justify-between gap-2 border-b border-hairline px-3";
-// GET preserves PostgREST error codes needed to distinguish incomplete setup.
-const countOptions = { count: "exact" } as const;
-const missingSchemaCodes = new Set(["42P01", "42703", "PGRST205"]);
-const numberFormat = new Intl.NumberFormat("en");
-const dateFormat = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const reviewHref = "/catalogue?tab=review";
+const periods: InsightDays[] = [7, 30, 90];
+const count = new Intl.NumberFormat("en-IN");
+const date = new Intl.DateTimeFormat("en-IN", { month: "short", day: "numeric", timeZone: "UTC" });
 const sessionsHref = "/sessions?status=all";
+const dayLabel = (value: string) => date.format(new Date(value + "T00:00:00Z"));
+const focusClass = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring";
 
-type CountResult = {
-  count: number | null;
-  error: { code: string } | null;
-};
-
-function displayCount(result: CountResult) {
-  if (result.error) return "Unavailable";
-  return result.count === null ? "—" : numberFormat.format(result.count);
-}
-
-export default async function DashboardPage() {
-  const [{ client, vendor }, cookieStore] = await Promise.all([requireVendorPage(), cookies()]);
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
+  const [context, params, cookieStore] = await Promise.all([requireVendorPage(), searchParams, cookies()]);
+  const days = periods.find(period => String(period) === params.days) ?? 30;
   const owner = normalizeWorkspaceRole(cookieStore.get(workspaceRoleCookie)?.value) === "owner";
-  const [active, review, sessions, shared, recent] = await Promise.all([
-    client.from("products").select("id", countOptions)
-      .eq("vendor_id", vendor.id).eq("status", "active").limit(1),
-    owner
-      ? client.from("catalogue_candidates").select("id", countOptions)
-        .eq("vendor_id", vendor.id).eq("status", "pending_review").limit(1)
-      : null,
-    client.from("sessions").select("id", countOptions)
-      .eq("vendor_id", vendor.id).eq("status", "active").limit(1),
-    client.from("catalogs").select("id", countOptions).eq("vendor_id", vendor.id).limit(1),
-    client.from("sessions").select("id,title,customer_name,status,updated_at")
-      .eq("vendor_id", vendor.id).order("updated_at", { ascending: false }).order("id").limit(5),
+  const now = new Date();
+  const [insights, review] = await Promise.all([
+    getShowroomInsights(context, days, now).catch(() => null),
+    owner ? context.client.from("catalogue_candidates").select("id", { count: "exact", head: true })
+      .eq("vendor_id", context.vendor.id).eq("status", "pending_review") : null,
   ]);
-
+  const reviewCount = review && !review.error ? review.count ?? 0 : 0;
   const metrics = [
-    { href: "/products", label: "Active products", result: active },
-    { href: "/sessions", label: "Active customer sessions", result: sessions },
-    { href: "/catalogue", label: "Saved catalogues", result: shared },
+    { label: "Sessions started", value: insights?.started, context: "Created in this period" },
+    { label: "Sessions viewed", value: insights?.viewed, context: "Unique sessions opened" },
+    { label: "Sessions with interest", value: insights?.interested, context: "Shortlist, note or discussion" },
+    { label: "Active sessions", value: insights?.active, context: "All open sessions" },
   ];
-  if (review) metrics.push({ href: reviewHref, label: "Catalogue reviews", result: review });
-
-  const setupPending = owner && [active.error, review?.error].some(
-    error => error && missingSchemaCodes.has(error.code),
-  );
-  const reviewCount = review && !review.error ? review.count : null;
-  const attention = setupPending
-    ? { message: "Catalogue setup is incomplete.", href: "/catalogue?tab=documents", label: "Open PDF imports" }
-    : reviewCount !== null && reviewCount > 0
-      ? {
-          message: `${numberFormat.format(reviewCount)} ${reviewCount === 1 ? "product needs" : "products need"} review.`,
-          href: reviewHref,
-          label: "Review products",
-        }
-      : null;
-  const catalogueStatus = setupPending ? "Setup incomplete"
-    : active.error ? "Unavailable"
-      : active.count === null ? "—"
-        : active.count > 0 ? "Active" : "No active products";
-  const rows = recent.error ? null : recent.data;
-  const hasRows = Boolean(rows?.length);
+  const trend = insights?.trend ?? [];
+  const trendMax = trend.reduce((peak, item) => Math.max(peak, item.started, item.viewed), 1);
+  const hasTrend = trend.some(item => item.started || item.viewed);
+  const productMax = insights?.products[0]?.count ?? 1;
 
   return (
-    <WorkspacePage title="Dashboard" showHeader>
-      <div className="grid gap-4 text-sm text-body">
-        {attention && (
-          <section aria-label="Needs attention" className="flex min-w-0 items-center justify-between gap-2 border border-hairline border-l-accent bg-surface-card px-3">
-            <p className="py-2 text-ink">{attention.message}</p>
-            <Link href={attention.href} className={actionClass}>
-              {attention.label} <ArrowUpRight className="size-3.5" aria-hidden="true" />
-            </Link>
-          </section>
-        )}
+    <WorkspacePage title="Dashboard">
+      <div className="mx-auto grid max-w-[100rem] gap-4 px-4 py-5 md:px-6 lg:gap-5">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Showroom dashboard</h2>
+            <p className="mt-1 text-sm text-muted">Customer sessions and product interest</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="shadow-none" aria-label={`Reporting period: Last ${days} days`}>
+                  <CalendarDays size={16} className="text-muted" aria-hidden="true" />
+                  Last {days} days
+                  <ChevronDown size={14} className="text-muted" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-40">
+                {periods.map(period => (
+                  <DropdownMenuItem key={period} asChild>
+                    <Link href={period === 30 ? "/dashboard" : `/dashboard?days=${period}`} scroll={false}
+                      aria-current={days === period ? "page" : undefined} className="justify-between">
+                      Last {period} days
+                      {days === period && <Check aria-hidden="true" />}
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button asChild><Link href="/sessions/create"><Plus size={16} aria-hidden="true" /> New session</Link></Button>
+          </div>
+        </header>
 
-        <section aria-labelledby="dashboard-kpis">
-          <h2 id="dashboard-kpis" className="sr-only">Showroom metrics</h2>
-          <dl className="grid gap-px border border-hairline bg-hairline sm:grid-flow-col sm:auto-cols-fr">
-            {metrics.map(({ href, label, result }) => (
-              <div key={href} className="relative min-w-0 bg-surface-card p-3 sm:p-4">
-                <dt className={labelClass}>
-                  <Link href={href} className={`after:absolute after:inset-0 hover:text-ink ${focusClass} focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent`}>
-                    {label}
-                    <ArrowUpRight className="ms-1 inline size-3" aria-hidden="true" />
-                  </Link>
-                </dt>
-                <dd className={`mt-1 font-semibold text-ink tabular-nums ${result.error ? "text-sm leading-9" : "text-3xl"}`}>
-                  {displayCount(result)}
-                </dd>
+        {!insights && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-danger/20 bg-danger-soft p-3 text-sm text-danger">
+          <p>Couldn’t load showroom activity.</p>
+          <Button asChild size="sm" variant="outline"><a href={days === 30 ? "/dashboard" : `/dashboard?days=${days}`}>Retry</a></Button>
+        </div>}
+
+        <dl aria-label="Sales activity summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {metrics.map(item => <Card key={item.label} className="min-w-0 p-3 sm:p-4">
+            <dt className="text-sm font-medium">{item.label}</dt>
+            <dd className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{item.value === undefined ? "—" : count.format(item.value)}</dd>
+            <dd className="mt-1 text-xs text-muted">{item.context}</dd>
+          </Card>)}
+        </dl>
+
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+          <Card>
+            <CardHeader className="flex flex-wrap items-start justify-between gap-2 p-4 sm:p-5">
+              <div>
+                <CardTitle>Follow-up queue</CardTitle>
+                <CardDescription>Recent customer signals and unopened links</CardDescription>
               </div>
-            ))}
-          </dl>
-        </section>
-
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <section aria-labelledby="dashboard-recent" className="min-w-0 border border-hairline bg-surface-card">
-            <div className={panelHeadingClass}>
-              <h2 id="dashboard-recent" className="font-semibold text-ink">Recent customer sessions</h2>
-              {hasRows && <Link href={sessionsHref} className={actionClass}>View all <ArrowUpRight className="size-3.5" aria-hidden="true" /></Link>}
-            </div>
-            {hasRows && rows ? (
-              <Table className="table-fixed">
-                <TableHeader className="bg-surface-soft">
-                  <TableRow>
-                    <TableHead scope="col" className={`w-1/2 ${labelClass}`}>Session</TableHead>
-                    <TableHead scope="col" className={`w-[22%] px-1 ${labelClass}`}>Status</TableHead>
-                    <TableHead scope="col" className={`px-1 ${labelClass}`}>Updated</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map(session => (
-                    <TableRow key={session.id}>
-                      <TableCell className="p-0">
-                        <Link href={`${sessionsHref}&session=${session.id}`} className={`flex min-h-11 flex-col justify-center px-3 py-2 hover:bg-surface-soft ${focusClass}`}>
-                          <span className="wrap-anywhere font-medium text-ink">{session.title}</span>
-                          {session.customer_name && <span className="wrap-anywhere text-xs text-muted">{session.customer_name}</span>}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="px-1 text-xs capitalize">{session.status}</TableCell>
-                      <TableCell className="px-1 text-xs text-muted tabular-nums">
-                        <time dateTime={session.updated_at}>{dateFormat.format(new Date(session.updated_at))}</time>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : (
-              <div className="flex items-center justify-between gap-2 px-3">
-                <p className="py-2">{rows ? "No customer sessions yet." : "Recent customer sessions unavailable."}</p>
-                <Link href={rows ? "/sessions/create" : sessionsHref} className={actionClass}>
-                  {rows ? "Create session" : "View sessions"}
+              <Button asChild size="sm" variant="ghost" className="px-2"><Link href={sessionsHref}>All sessions <ArrowUpRight size={14} aria-hidden="true" /></Link></Button>
+            </CardHeader>
+            {insights?.followUps.length ? <ul className="divide-y divide-hairline border-t border-hairline">
+              {insights.followUps.map(({ session, status, priority }) => <li key={session.id}>
+                <Link href={`${sessionsHref}&session=${session.id}`} className={`flex min-h-16 items-center gap-3 px-4 py-2.5 hover:bg-surface-card sm:px-5 ${focusClass}`}>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm font-semibold">{session.customer_name || session.title}</p>
+                    {session.customer_name && <p className="break-words text-xs text-muted">{session.title}</p>}
+                  </div>
+                  <Badge variant={priority <= 1 ? "accent" : "outline"} className="max-w-[45%] whitespace-normal">{status}</Badge>
+                  <ArrowRight size={16} className="shrink-0 text-muted" aria-hidden="true" />
                 </Link>
-              </div>
-            )}
-          </section>
+              </li>)}
+            </ul> : <CardContent className="px-4 pb-4 pt-0 text-sm text-muted sm:px-5">
+              {insights ? "No active sessions need follow-up." : "Follow-up activity is unavailable."}
+            </CardContent>}
+          </Card>
 
-          <section aria-labelledby="dashboard-showroom" className="min-w-0 border border-hairline bg-surface-card">
-            <div className={panelHeadingClass}>
-              <h2 id="dashboard-showroom" className="font-semibold text-ink">Showroom details</h2>
-            </div>
-            <dl className="divide-y divide-hairline">
-              {[
-                ["Business name", vendor.business_name || "—"],
-                ["Catalogue status", catalogueStatus],
-                ...(review ? [["Review queue", displayCount(review)]] : []),
-                ["Shared catalogues", displayCount(shared)],
-              ].map(([label, value]) => (
-                <div key={label} className="grid min-h-11 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 px-3 py-2">
-                  <dt className={labelClass}>{label}</dt>
-                  <dd className="wrap-anywhere text-right font-medium text-ink tabular-nums">{value}</dd>
+          <Card className="flex flex-col">
+            <CardHeader className="p-4 sm:p-5">
+              <CardTitle>Session activity</CardTitle>
+              <CardDescription>{days === 7 ? "Daily" : days === 30 ? "Every three days" : "Weekly"} · Last {days} days</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-1 flex-col gap-3 px-4 pb-4 pt-0 sm:px-5">
+              {hasTrend ? <>
+                <ul aria-label="Session activity over time" className="flex min-h-28 flex-1 items-stretch gap-1 border-b border-hairline">
+                  {trend.map(bucket => <li key={bucket.date} title={`${dayLabel(bucket.date)} · ${bucket.started} started · ${bucket.viewed} viewed`}
+                    className="relative grid min-w-0 flex-1 grid-cols-2 grid-rows-1 items-end gap-px">
+                    <span className="sr-only">{dayLabel(bucket.date)}, {bucket.started} started, {bucket.viewed} viewed</span>
+                    <span aria-hidden="true" className="rounded-t-sm bg-ink/25" style={{ height: `${bucket.started / trendMax * 100}%` }} />
+                    <span aria-hidden="true" className="rounded-t-sm bg-accent" style={{ height: `${bucket.viewed / trendMax * 100}%` }} />
+                  </li>)}
+                </ul>
+                <div className="flex justify-between text-xs text-muted"><span>{dayLabel(trend[0].date)}</span><span>{date.format(now)}</span></div>
+                <div className="flex flex-wrap gap-4 text-xs text-muted">
+                  <span className="inline-flex items-center gap-2"><i className="size-2 rounded-sm bg-ink/25" /> Started</span>
+                  <span className="inline-flex items-center gap-2"><i className="size-2 rounded-sm bg-accent" /> Viewed</span>
                 </div>
-              ))}
-            </dl>
-          </section>
+              </> : <p className="text-sm text-muted">{insights ? "No sessions started or viewed in this period." : "Session activity is unavailable."}</p>}
+            </CardContent>
+          </Card>
         </div>
+
+        <Card>
+          <CardHeader className="flex flex-wrap items-start justify-between gap-2 p-4 sm:p-5">
+            <div>
+              <CardTitle>Most shortlisted products</CardTitle>
+              <CardDescription>By number of customer sessions in this period</CardDescription>
+            </div>
+            <Button asChild size="sm" variant="ghost" className="px-2"><Link href="/products">View products <ArrowUpRight size={14} aria-hidden="true" /></Link></Button>
+          </CardHeader>
+          <CardContent className="px-4 pb-4 pt-0 sm:px-5">
+            {insights?.products.length ? <ul aria-label="Shortlisted products" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {insights.products.map(product => <li key={product.id} className="min-w-0">
+                <Link href={`/products?product=${product.id}`} className={`grid min-h-16 gap-2 rounded-control border border-hairline p-3 hover:bg-surface-card ${focusClass}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-semibold">{product.name}</p>
+                      <p className="break-all text-xs text-muted">{product.sku}</p>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">{count.format(product.count)}</span>
+                  </div>
+                  <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-surface-card">
+                    <span className="block h-full rounded-full bg-accent" style={{ width: `${product.count / productMax * 100}%` }} />
+                  </span>
+                </Link>
+              </li>)}
+            </ul> : <p className="text-sm text-muted">{insights ? "No products were shortlisted in this period." : "Product interest is unavailable."}</p>}
+          </CardContent>
+        </Card>
+
+        {reviewCount > 0 && <Card className="flex flex-wrap items-center justify-between gap-2 p-3">
+          <p className="px-1 text-sm">{count.format(reviewCount)} imported {reviewCount === 1 ? "product needs" : "products need"} review.</p>
+          <Button size="sm" variant="outline" asChild><Link href="/catalogue?tab=review">Review products</Link></Button>
+        </Card>}
       </div>
     </WorkspacePage>
   );

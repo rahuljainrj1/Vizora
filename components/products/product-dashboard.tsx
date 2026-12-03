@@ -32,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
 import { apiFetch } from "@/lib/client-api";
-import { compressImage } from "@/lib/image-compression";
+import { ProductPhotoUploadError, saveProductEntry } from "@/lib/product-editor";
 import { cn } from "@/lib/utils";
 import {
   queryKeys,
@@ -61,6 +61,8 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
   const [aiBusyProductId, setAiBusyProductId] = useState<string | null>(null);
   const [reorderBusyId, setReorderBusyId] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(initialAdd);
+  const [createdProductId, setCreatedProductId] = useState<string>();
+  const [formError, setFormError] = useState("");
   const [editingProduct, setEditingProduct] = useState<ProductWithImages | null>(null);
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState("all");
@@ -115,11 +117,15 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
   }
 
   function openCreateDialog() {
+    setCreatedProductId(undefined);
+    setFormError("");
     setEditingProduct(null);
     setDialogOpen(true);
   }
 
   function openEditDialog(product: ProductWithImages) {
+    setCreatedProductId(undefined);
+    setFormError("");
     setEditingProduct(product);
     setDialogOpen(true);
   }
@@ -130,31 +136,13 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
 
   async function saveProduct(payload: ProductFormPayload, files: File[]) {
     setBusy(true);
+    setFormError("");
     try {
-      const product = await apiFetch<ProductWithImages>(
-        editingProduct ? `/api/products/${editingProduct.id}` : "/api/products",
-        {
-          method: editingProduct ? "PUT" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
-
-      if (files.length) {
-        const formData = new FormData();
-        formData.append("productId", product.id);
-        const compressedFiles = await Promise.all(
-          files.map((file) => compressImage(file)),
-        );
-        compressedFiles.forEach((file) => formData.append("files", file));
-        await apiFetch("/api/uploads/product-image", {
-          method: "POST",
-          body: formData,
-        });
-      }
+      const product = await saveProductEntry(payload, files, editingProduct?.id ?? createdProductId);
 
       setSelectedId(product.id);
       setDialogOpen(false);
+      setCreatedProductId(undefined);
       setEditingProduct(null);
       await invalidateWorkspaceQueries();
       pushToast({
@@ -163,12 +151,8 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
         description: `${product.name} is ready in your library.`,
       });
     } catch (saveError) {
-      pushToast({
-        tone: "error",
-        title: "Couldn’t save product",
-        description:
-          saveError instanceof Error ? saveError.message : "Please try again.",
-      });
+      if (saveError instanceof ProductPhotoUploadError && !editingProduct) setCreatedProductId(saveError.product.id);
+      setFormError(saveError instanceof Error ? saveError.message : "Couldn’t save the product.");
     } finally {
       setBusy(false);
     }
@@ -646,7 +630,11 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
           product={editingProduct}
           categories={data?.categories ?? []}
           busy={busy}
-          onOpenChange={setDialogOpen}
+          error={formError}
+          onOpenChange={open => {
+            if (!open && createdProductId) void invalidateWorkspaceQueries();
+            setDialogOpen(open);
+          }}
           onSubmit={saveProduct}
         />
       ) : null}

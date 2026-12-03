@@ -37,7 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/client-api";
 import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
 import { sessionCreateSchema } from "@/lib/schemas/session";
-import type { BootstrapData, CustomerSession, ProductWithImages } from "@/lib/types";
+import type { BootstrapData, Catalog, CustomerSession, ProductWithImages } from "@/lib/types";
 
 type CreatedSession = {
   session: CustomerSession;
@@ -48,7 +48,13 @@ type FormErrors = {
   productIds?: string;
 };
 
-export function SessionCreateWorkspace() {
+function catalogProductIds(catalog: Catalog) {
+  return Array.isArray(catalog.product_order)
+    ? catalog.product_order.filter((value): value is string => typeof value === "string")
+    : [];
+}
+
+export function SessionCreateWorkspace({ initialCatalogId }: { initialCatalogId?: string } = {}) {
   const { data = null, error: loadError, isLoading, refetch } = useBootstrapQuery();
   const error =
     loadError instanceof Error ? loadError.message : loadError ? "Load failed" : null;
@@ -73,22 +79,27 @@ export function SessionCreateWorkspace() {
     );
   }
 
-  return <SessionCreateForm data={data} />;
+  const initialCatalog = data.catalogs.find(catalog => catalog.id === initialCatalogId);
+  return <SessionCreateForm data={data} initialCatalog={initialCatalog} />;
 }
 
-function SessionCreateForm({ data }: { data: BootstrapData }) {
+function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; initialCatalog?: Catalog }) {
   const invalidateWorkspaceQueries = useInvalidateWorkspaceQueries();
   const { pushToast } = useToast();
   const { copy, copiedKey } = useCopyToClipboard();
   const [actionError, setActionError] = useState<string | null>(null);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [title, setTitle] = useState("Showroom follow-up");
+  const [title, setTitle] = useState(initialCatalog?.cover_title || initialCatalog?.title || "Showroom follow-up");
   const [customerName, setCustomerName] = useState("");
-  const [catalogId, setCatalogId] = useState("");
+  const [catalogId, setCatalogId] = useState(initialCatalog?.id ?? "");
   const [query, setQuery] = useState("");
-  const [selectedIds, setSelectedIds] = useState<string[]>(
-    data.products.filter((product) => product.featured).map((product) => product.id),
-  );
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+    if (initialCatalog) {
+      const availableIds = new Set(data.products.map(product => product.id));
+      return catalogProductIds(initialCatalog).filter(id => availableIds.has(id));
+    }
+    return data.products.filter(product => product.featured).map(product => product.id);
+  });
   const [created, setCreated] = useState<CreatedSession | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -112,16 +123,12 @@ function SessionCreateForm({ data }: { data: BootstrapData }) {
         .includes(normalized),
     );
   }, [data.products, query]);
-  const selectedCatalog = data.catalogs.find((catalog) => catalog.id === catalogId);
 
   function applyCatalog(nextCatalogId: string) {
     setCatalogId(nextCatalogId);
     const catalog = data.catalogs.find((item) => item.id === nextCatalogId);
     if (!catalog) return;
-    const productIds = Array.isArray(catalog.product_order)
-      ? catalog.product_order.filter((value): value is string => typeof value === "string")
-      : [];
-    setSelectedIds(productIds);
+    setSelectedIds(catalogProductIds(catalog).filter(id => productById.has(id)));
     setTitle(catalog.cover_title || catalog.title || title);
     setErrors((current) => ({ ...current, title: undefined, productIds: undefined }));
   }
@@ -201,94 +208,111 @@ function SessionCreateForm({ data }: { data: BootstrapData }) {
     ? encodeURIComponent(`Here is your Vizora showroom session: ${created.url}`)
     : "";
 
+  if (created) {
+    return (
+      <div className="mx-auto grid max-w-lg gap-3 p-4 sm:p-6">
+        <SessionReadyCard
+          created={created}
+          copied={copiedKey === "created-session-link"}
+          onCopy={() => copy(created.url, "created-session-link", "Session link copied")}
+          whatsAppText={whatsAppText}
+        />
+        <Button variant="outline" onClick={resetWorkspace}>
+          <RotateCcw className="size-4" aria-hidden="true" />
+          Create another session
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <Card className="min-w-0 overflow-hidden">
-        <div className="border-b border-hairline p-5 sm:p-6">
-          <p className="uppercase-label text-muted">Session details</p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-ink">
-            Prepare the follow-up
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
-            Add the customer context and products discussed in-showroom. You can share
-            the session as soon as it is generated.
-          </p>
-        </div>
-
-        <form id="session-create-form" noValidate onSubmit={createSession}>
-          <div className="grid gap-5 p-5 sm:p-6">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                id="session-title"
-                label="Project name"
-                error={errors.title}
-                hint="Use a name the customer will recognize."
-              >
-                <Input
-                  id="session-title"
-                  value={title}
-                  onChange={(event) => {
-                    setTitle(event.target.value);
-                    setErrors((current) => ({ ...current, title: undefined }));
-                  }}
-                  aria-required="true"
-                  aria-invalid={errors.title ? true : undefined}
-                  aria-describedby={
-                    errors.title ? "session-title-error" : "session-title-hint"
-                  }
-                  placeholder="e.g. Mehta residence"
-                />
-              </Field>
-              <Field
-                id="session-customer"
-                label="Customer"
-                hint="Optional name for your internal session list."
-              >
-                <Input
-                  id="session-customer"
-                  value={customerName}
-                  onChange={(event) => setCustomerName(event.target.value)}
-                  aria-describedby="session-customer-hint"
-                  placeholder="e.g. Mehta family"
-                />
-              </Field>
-              <div className="sm:col-span-2">
+    <div className="flex h-[calc(100dvh-3.5rem)] min-w-0 flex-col overflow-y-auto bg-canvas">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline bg-surface-soft px-4 py-2 sm:px-6 sm:py-3">
+        <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">Create session</h2>
+        <Button variant="outline" asChild><Link href="/sessions">View sessions</Link></Button>
+      </header>
+      <div className="grid min-h-[24rem] flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 p-3 md:grid-cols-[minmax(0,1fr)_17rem] md:grid-rows-[minmax(0,1fr)] md:p-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
+          <form id="session-create-form" className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={createSession}>
+            <div className="shrink-0 p-3 sm:p-4">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3">
                 <Field
-                  id="session-catalog"
-                  label="Start from catalog"
-                  hint="Choosing a catalog replaces the current title and product selection."
+                  id="session-title"
+                  label="Project name"
+                  error={errors.title}
                 >
-                  <Select
-                    id="session-catalog"
-                    value={catalogId}
-                    onChange={(event) => applyCatalog(event.target.value)}
-                    aria-describedby="session-catalog-hint"
-                  >
-                    <option value="">No catalog selected</option>
-                    {data.catalogs.map((catalog) => (
-                      <option key={catalog.id} value={catalog.id}>
-                        {catalog.cover_title || catalog.title}
-                      </option>
-                    ))}
-                  </Select>
+                  <Input
+                    id="session-title"
+                    value={title}
+                    onChange={(event) => {
+                      setTitle(event.target.value);
+                      setErrors((current) => ({ ...current, title: undefined }));
+                    }}
+                    aria-required="true"
+                    aria-invalid={errors.title ? true : undefined}
+                    aria-describedby={errors.title ? "session-title-error" : undefined}
+                    placeholder="e.g. Mehta residence"
+                  />
                 </Field>
+                <Field
+                  id="session-customer"
+                  label="Customer"
+                >
+                  <Input
+                    id="session-customer"
+                    value={customerName}
+                    onChange={(event) => setCustomerName(event.target.value)}
+                    placeholder="e.g. Mehta family"
+                  />
+                </Field>
+                <div className="col-span-2 xl:col-span-1">
+                  <Field
+                    id="session-catalog"
+                    label="Start from catalog"
+                    hint="Choosing a catalog replaces the current title and product selection."
+                  >
+                    <Select
+                      id="session-catalog"
+                      value={catalogId}
+                      onChange={(event) => applyCatalog(event.target.value)}
+                      aria-describedby="session-catalog-hint"
+                    >
+                      <option value="">No catalog selected</option>
+                      {data.catalogs.map((catalog) => (
+                        <option key={catalog.id} value={catalog.id}>
+                          {catalog.cover_title || catalog.title}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="border-t border-hairline p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="uppercase-label text-muted">Products</p>
-                <h3 className="mt-2 text-lg font-semibold text-ink">
-                  Choose the session shortlist
-                </h3>
+            <div className="shrink-0 border-t border-hairline p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
+                <h3 id="session-product-heading" className="text-sm font-semibold text-ink sm:text-base">Products</h3>
+                {visibleProducts.length ? (
+                  <div className="flex gap-1">
+                    <Button variant="ghost" size="sm" className="px-2" onClick={selectVisibleProducts}>
+                      Select results
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="px-2"
+                      disabled={!selectedIds.length}
+                      onClick={() => {
+                        setSelectedIds([]);
+                        setErrors((current) => ({ ...current, productIds: undefined }));
+                      }}
+                    >
+                      Clear
+                    </Button>
+                  </div>
+                ) : null}
               </div>
-              <Badge variant="outline">{selectedIds.length} selected</Badge>
-            </div>
-
-            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
+              <div className="relative mt-1">
                 <label htmlFor="session-product-search" className="sr-only">
                   Search products
                 </label>
@@ -298,203 +322,151 @@ function SessionCreateForm({ data }: { data: BootstrapData }) {
                 />
                 <Input
                   id="session-product-search"
+                  type="search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search by SKU, product, category, or tag"
+                  placeholder="Search products or SKU"
                   className="pl-11"
                 />
               </div>
-              {visibleProducts.length ? (
-                <div className="flex gap-1">
-                  <Button variant="ghost" size="sm" onClick={selectVisibleProducts}>
-                    Select results
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={!selectedIds.length}
-                    onClick={() => {
-                      setSelectedIds([]);
-                      setErrors((current) => ({ ...current, productIds: undefined }));
-                    }}
-                  >
-                    Clear
-                  </Button>
-                </div>
+
+              {errors.productIds ? (
+                <p id="session-products-error" className="mt-3 text-xs leading-5 text-danger">
+                  {errors.productIds}
+                </p>
               ) : null}
             </div>
-
-            {visibleProducts.length ? (
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                {visibleProducts.map((product) => {
-                  const selected = selectedIds.includes(product.id);
-                  const image =
-                    product.images.find((item) => item.is_primary) ?? product.images[0];
-                  return (
-                    <button
-                      key={product.id}
-                      type="button"
-                      onClick={() => toggleProduct(product.id)}
-                      aria-pressed={selected}
-                      className={`grid min-h-20 min-w-0 grid-cols-[64px_1fr_auto] items-center gap-3 rounded-control border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
-                        selected
-                          ? "border-accent bg-surface-card"
-                          : "border-hairline bg-canvas hover:border-hairline-strong hover:bg-surface-soft"
-                      }`}
-                    >
-                      {image ? (
-                        <img
-                          src={image.public_url}
-                          alt=""
-                          className="size-16 rounded-md object-cover"
-                        />
-                      ) : (
-                        <span className="grid size-16 place-items-center rounded-md bg-surface-elevated text-muted">
-                          <PackageOpen className="size-5" aria-hidden="true" />
-                        </span>
-                      )}
-                      <span className="min-w-0">
-                        <span className="uppercase-label block text-muted">
-                          {product.sku}
-                        </span>
-                        <span className="mt-1 block truncate text-sm font-semibold text-ink">
-                          {product.name}
-                        </span>
-                        <span className="mt-1 block truncate text-xs text-body">
-                          {product.finish_color || product.category?.name || "On request"}
-                        </span>
-                      </span>
-                      <span
-                        className={`grid size-9 place-items-center rounded-full border ${
+            <div
+              role="region"
+              aria-labelledby="session-product-heading"
+              tabIndex={0}
+              className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-hairline p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring sm:p-4"
+            >
+              {visibleProducts.length ? (
+                <div className="grid gap-2 lg:grid-cols-2">
+                  {visibleProducts.map((product) => {
+                    const selected = selectedIds.includes(product.id);
+                    const image =
+                      product.images.find((item) => item.is_primary) ?? product.images[0];
+                    return (
+                      <button
+                        key={product.id}
+                        type="button"
+                        onClick={() => toggleProduct(product.id)}
+                        aria-pressed={selected}
+                        className={`grid min-h-20 min-w-0 grid-cols-[64px_1fr_auto] items-center gap-3 rounded-control border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
                           selected
-                            ? "border-accent bg-accent text-on-primary"
-                            : "border-hairline text-muted"
+                            ? "border-accent bg-surface-card"
+                            : "border-hairline bg-canvas hover:border-hairline-strong hover:bg-surface-soft"
                         }`}
-                        aria-hidden="true"
                       >
-                        {selected ? (
-                          <Check className="size-4" />
+                        {image ? (
+                          <img
+                            src={image.public_url}
+                            alt=""
+                            className="size-16 rounded-md object-cover"
+                          />
                         ) : (
-                          <Plus className="size-4" />
+                          <span className="grid size-16 place-items-center rounded-md bg-surface-elevated text-muted">
+                            <PackageOpen className="size-5" aria-hidden="true" />
+                          </span>
                         )}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="mt-4">
-                <EmptyState
-                  icon={<Search className="size-5" aria-hidden="true" />}
-                  title={data.products.length ? "No matching products" : "No products yet"}
-                  description={
-                    data.products.length
-                      ? "Try a different SKU, product name, category, or tag."
-                      : "Add products before creating a customer session."
-                  }
-                  action={
-                    query ? (
-                      <Button variant="outline" onClick={() => setQuery("")}>
-                        Clear search
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              </div>
-            )}
-            {errors.productIds ? (
-              <p id="session-products-error" className="mt-3 text-xs leading-5 text-danger">
-                {errors.productIds}
-              </p>
+                        <span className="min-w-0">
+                          <span className="uppercase-label block text-muted">
+                            {product.sku}
+                          </span>
+                          <span className="mt-1 block truncate text-sm font-semibold text-ink">
+                            {product.name}
+                          </span>
+                          <span className="mt-1 block truncate text-xs text-body">
+                            {product.finish_color || product.category?.name || "On request"}
+                          </span>
+                        </span>
+                        <span
+                          className={`grid size-9 place-items-center rounded-full border ${
+                            selected
+                              ? "border-accent bg-accent text-on-primary"
+                              : "border-hairline text-muted"
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {selected ? (
+                            <Check className="size-4" />
+                          ) : (
+                            <Plus className="size-4" />
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div>
+                  <EmptyState
+                    icon={<Search className="size-5" aria-hidden="true" />}
+                    title={data.products.length ? "No matching products" : "No products yet"}
+                    description={
+                      data.products.length
+                        ? "Try a different SKU, product name, category, or tag."
+                        : "Add products before creating a customer session."
+                    }
+                    action={
+                      query ? (
+                        <Button variant="outline" onClick={() => setQuery("")}>
+                          Clear search
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                </div>
+              )}
+
+            </div>
+          </form>
+        </Card>
+
+        <aside aria-label="Selection summary" className="min-w-0">
+          <Card className="grid min-w-0 gap-2 p-3 md:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-ink md:text-base">Selection summary</h3>
+              <Badge variant="outline">{selectedProducts.length} selected</Badge>
+            </div>
+            {selectedProducts.length ? (
+              <ul className="hidden divide-y divide-hairline border-y border-hairline md:block [@media(max-height:640px)]:hidden">
+                {selectedProducts.slice(0, 4).map((product) => (
+                  <li key={product.id} className="flex items-center gap-3 py-2">
+                    <ProductThumb product={product} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-ink">
+                        {product.name}
+                      </p>
+                      <p className="uppercase-label mt-1 text-muted">{product.sku}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             ) : null}
-          </div>
-        </form>
-      </Card>
-
-      <aside className="grid min-w-0 content-start gap-4 xl:sticky xl:top-6">
-        {created ? (
-          <SessionReadyCard
-            created={created}
-            copied={copiedKey === "created-session-link"}
-            onCopy={() =>
-              copy(created.url, "created-session-link", "Session link copied")
-            }
-            whatsAppText={whatsAppText}
-          />
-        ) : null}
-
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-3">
-            <p className="uppercase-label text-muted">Selection summary</p>
-            <Badge variant="outline">{selectedProducts.length} items</Badge>
-          </div>
-          <h2 className="mt-3 text-xl font-semibold tracking-tight text-ink">
-            {title.trim() || "Untitled session"}
-          </h2>
-          <p className="mt-1 text-sm text-body">
-            {customerName.trim() || "No customer name added"}
-          </p>
-          {selectedCatalog ? (
-            <p className="mt-2 text-xs text-muted">
-              From {selectedCatalog.cover_title || selectedCatalog.title}
-            </p>
-          ) : null}
-
-          {selectedProducts.length ? (
-            <ul className="mt-4 divide-y divide-hairline border-y border-hairline">
-              {selectedProducts.slice(0, 4).map((product) => (
-                <li key={product.id} className="flex items-center gap-3 py-3">
-                  <ProductThumb product={product} />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-ink">
-                      {product.name}
-                    </p>
-                    <p className="uppercase-label mt-1 text-muted">{product.sku}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-4 rounded-control border border-dashed border-hairline-strong bg-surface-soft p-4 text-sm leading-6 text-body">
-              Select at least one product to generate a session.
-            </p>
-          )}
-          {selectedProducts.length > 4 ? (
-            <p className="mt-2 text-xs text-muted">
-              +{selectedProducts.length - 4} more products
-            </p>
-          ) : null}
-
-          {created ? (
-            <Button className="mt-5 w-full" variant="outline" onClick={resetWorkspace}>
-              <RotateCcw className="size-4" aria-hidden="true" />
-              Create another session
-            </Button>
-          ) : (
+            {selectedProducts.length > 4 && (
+              <p className="hidden text-xs text-muted md:block [@media(max-height:640px)]:hidden">
+                +{selectedProducts.length - 4} more products
+              </p>
+            )}
             <Button
               type="submit"
               form="session-create-form"
-              className="mt-5 w-full"
+              className="w-full"
               loading={busy}
-              aria-describedby={
-                errors.title || errors.productIds
-                  ? "session-title-error session-products-error"
-                  : undefined
-              }
+              aria-describedby={[errors.title && "session-title-error", errors.productIds && "session-products-error"].filter(Boolean).join(" ") || undefined}
             >
               <QrCode className="size-4" aria-hidden="true" />
               {busy ? "Generating…" : "Generate session"}
             </Button>
-          )}
-          <p className="mt-3 text-xs leading-5 text-muted">
-            The customer link opens without login and preserves shortlist, notes, and
-            revisit continuity.
-          </p>
-        </Card>
-      </aside>
+          </Card>
+        </aside>
+      </div>
 
       {actionError ? (
-        <div className="xl:col-span-2">
+        <div className="shrink-0 px-3 pb-3 md:px-4">
           {isSessionSchemaMissing(actionError) ? (
             <SessionMigrationNotice message={actionError} />
           ) : (

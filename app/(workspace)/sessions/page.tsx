@@ -10,7 +10,7 @@ export default async function SessionsPage({ searchParams }: {
   const initialSessionId = typeof session === "string" ? session : undefined;
 
   return (
-    <WorkspacePage title="Sessions">
+    <WorkspacePage title="Customer sessions">
       <SessionsDashboard
         key={`${initialStatus}:${initialSessionId ?? ""}`}
         appUrl={getAppUrl()}
