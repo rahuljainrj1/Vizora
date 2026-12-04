@@ -38,6 +38,7 @@ export type ProductImage = {
   storage_path: string;
   public_url: string;
   alt_text: string | null;
+  asset_metadata?: { origin?: string };
   sort_order: number;
   is_primary: boolean;
   created_at: string;
