@@ -6,12 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Boxes, ChevronRight, ClipboardCheck, FileText, Grid2X2, ImageIcon, List, Pencil, Plus, Search, Upload, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Boxes, ChevronRight, ClipboardCheck, FileText, Grid2X2, ImageIcon, List, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
 import { WorkspaceSplitView } from "@/components/app/workspace-split-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +29,7 @@ import { ProductPhotoUploadError, saveProductEntry } from "@/lib/product-editor"
 import { ProductOverview } from "./product-overview";
 import { UploadDialog } from "./upload-dialog";
 import { ReviewDialog, catalogueAction } from "./review-dialog";
+import { useCatalogueImportNotifications } from "./import-notifications";
 
 const endpoint = "/api/catalogue";
 const size = 24;
@@ -51,6 +53,7 @@ function useCatalogue<T>(view: string, params: Record<string, string> = {}, enab
 
 export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "documents" | "review" }) {
   const { isOwner } = useWorkspaceRole();
+  const trackImport = useCatalogueImportNotifications();
   const queryClient = useQueryClient();
   const invalidateExisting = useInvalidateWorkspaceQueries();
   const params = useSearchParams();
@@ -81,6 +84,9 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [reviewing, setReviewing] = useState<ReviewCandidate | null>(null);
+  const importsScroll = useRef<HTMLDivElement>(null);
+  const [deletingImport, setDeletingImport] = useState<CatalogueJob | null>(null);
+  const [deleteError, setDeleteError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -130,7 +136,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     else url.searchParams.delete("document");
     if (url.href !== window.location.href) {
       window.history.pushState(null, "", url);
-      window.scrollTo({ top: 0 });
+      importsScroll.current?.scrollTo({ top: 0 });
     }
     setOffset(0);
     setSelected([]);
@@ -153,7 +159,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     void queryClient.invalidateQueries({ queryKey: ["product-catalogue"] });
     if (refreshExisting) void invalidateExisting();
   }
-  async function act(payload: object, success: string, clearActive = false) {
+  async function act(payload: object, success: string, clearActive = false, onSuccess?: () => void) {
     setBusy(true);
     setMessage("");
     setActionError("");
@@ -162,6 +168,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
       setSelected([]);
       if (clearActive) setActiveProductId(null);
       setMessage(success);
+      onSuccess?.();
       invalidate(true);
     } catch (failure) {
       setActionError((failure as Error).message);
@@ -211,6 +218,24 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     );
   }
   const openUpload = () => setUploading(true);
+  async function deleteImport() {
+    if (!deletingImport || busy) return;
+    setBusy(true);
+    setDeleteError("");
+    setMessage("");
+    setActionError("");
+    try {
+      const result = await catalogueAction({ action: "deleteImport", id: deletingImport.id }) as { cleanupPending: boolean };
+      if (offset > 0 && jobs.data?.jobs.length === 1) setOffset(Math.max(0, offset - size));
+      setDeletingImport(null);
+      setMessage(result.cleanupPending ? "Import removed. Some source files could not be deleted from storage." : "Import deleted.");
+      invalidate(true);
+    } catch (failure) {
+      setDeleteError((failure as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const feedback = <>
     {message ? <p role="status" className="rounded-control border border-hairline bg-surface-card p-3 text-sm">{message}</p> : null}
@@ -226,80 +251,115 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   </div> : null;
 
   if (!isProducts) return (
-    <section aria-labelledby="pdf-import-heading" className="mx-auto grid w-full max-w-[100rem] content-start gap-4 bg-canvas px-4 pb-5 sm:px-6 sm:pb-6">
-      <header className="-mx-4 flex min-w-0 items-center gap-2 border-b border-hairline bg-surface-soft px-4 py-3 sm:-mx-6 sm:px-6 md:py-4">
-        <Button asChild variant="ghost" size="icon" className="shrink-0 bg-transparent">
-          <Link href="/catalogue" aria-label="Back to saved catalogues"><ArrowLeft size={16} aria-hidden="true" /></Link>
-        </Button>
-        <h2 id="pdf-import-heading" className="min-w-0 flex-1 text-xl font-semibold tracking-tight text-ink sm:text-2xl">{tab === "review" ? "Review queue" : "PDF imports"}</h2>
-        {isOwner && <Button asChild size="sm"><Link href="/catalog/create-catalog" aria-label="Create catalogue"><Plus size={16} aria-hidden="true" /> <span className="sm:hidden">Create</span><span className="hidden sm:inline">Create catalogue</span></Link></Button>}
-      </header>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">{tab === "review" ? "Check extracted products before adding them to your library." : "Upload a PDF and track extraction progress."}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          {tab === "documents" ? (
-            <Button variant="secondary" onClick={() => go("review")}>
-              <ClipboardCheck size={16} aria-hidden="true" /> Review queue
-              {metrics.data?.pending ? <Badge variant="accent">{metrics.data.pending}</Badge> : null}
-            </Button>
-          ) : <>
-            <Button variant="secondary" onClick={() => go("documents")}><FileText size={16} aria-hidden="true" /> Uploaded documents</Button>
-            <Button asChild variant="outline"><Link href="/products">View products <ArrowRight size={16} aria-hidden="true" /></Link></Button>
-          </>}
-          <Button variant="outline" onClick={openUpload}><Upload size={16} aria-hidden="true" /> Upload Catalogue</Button>
-        </div>
+    <section data-catalogue-scroll aria-labelledby="pdf-import-heading" className="mx-auto flex h-full min-h-0 w-full max-w-[82rem] flex-col">
+      <div className="grid shrink-0 gap-3 bg-surface-soft px-4 pt-3 sm:gap-4 sm:px-6 sm:pt-5 lg:px-8">
+        <header className="grid gap-3">
+          <Link href="/catalogue" aria-label="Back to saved catalogues" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted hover:text-ink">
+            <ArrowLeft size={16} aria-hidden="true" /> Catalogue
+          </Link>
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+            <div className="min-w-0">
+              <h2 id="pdf-import-heading" className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{tab === "review" ? "Review queue" : "PDF imports"}</h2>
+              <p className="mt-1.5 max-w-[52ch] text-sm text-muted">Track PDF imports and review extracted products before adding them to your library.</p>
+            </div>
+            <Button onClick={openUpload}><Upload size={16} aria-hidden="true" /> Upload Catalogue</Button>
+          </div>
+        </header>
+        <nav aria-label="PDF import views" className="flex flex-wrap items-center gap-x-5 border-b border-hairline sm:gap-x-7">
+          <button type="button" aria-current={tab === "documents" ? "page" : undefined} onClick={() => go("documents")}
+            className={cn("inline-flex min-h-11 items-center gap-2 border-b-2 px-1 text-sm font-semibold transition-colors",
+              tab === "documents" ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink")}>
+            <FileText size={16} aria-hidden="true" /> Uploaded documents
+          </button>
+          <button type="button" aria-current={tab === "review" ? "page" : undefined} onClick={() => go("review")}
+            className={cn("inline-flex min-h-11 items-center gap-2 border-b-2 px-1 text-sm font-semibold transition-colors",
+              tab === "review" ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink")}>
+            <ClipboardCheck size={16} aria-hidden="true" /> Review queue
+            {!!metrics.data?.pending && tab === "documents" && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs tabular-nums text-accent">{metrics.data.pending}</span>}
+          </button>
+          {tab === "review" && <Link href="/products" className="ml-auto inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
+            View products <ArrowRight size={14} aria-hidden="true" />
+          </Link>}
+        </nav>
       </div>
-      {feedback}
-      {current.isPaused && !current.data ? <p className="text-sm text-muted">This view has no offline data yet.</p> : current.isPending && <div role="status" className="grid gap-3">
-        <span className="sr-only">Loading {tab === "review" ? "review queue" : "documents"}</span>
-        {[0, 1, 2].map(index => <Skeleton key={index} className="h-24 rounded-panel bg-surface-card motion-reduce:animate-none" />)}
-      </div>}
-      {tab === "documents" ? (
-        <section aria-label="Uploaded documents" className="grid gap-3">
-          {jobs.data && jobs.data.count > 0 && <p role="status" className="text-sm text-muted">{jobs.data.count} {jobs.data.count === 1 ? "document" : "documents"}</p>}
-          {jobs.data?.count === 0 && <Empty title="Upload your first catalogue"><p>Choose a searchable or scanned product PDF to get started.</p></Empty>}
-          {jobs.data?.jobs.map(job => <DocumentDetails
-            key={job.id}
-            job={job}
-            busy={busy}
-            retry={() => void act({ action: "retry", id: job.id }, "Document queued for retry.")}
-            openReview={() => go("review", job)}
-          />)}
-        </section>
-      ) : (
-        <div className="grid gap-4">
-          <Card className="flex flex-wrap items-center gap-2 p-3">
-            <OptionSelect label="Review status" className="w-full sm:w-52" value={reviewStatus} onValueChange={value => { setReviewStatus(value); setOffset(0); setSelected([]); }}
-              options={[{ value: "pending_review", label: "Pending review" }, { value: "draft", label: "Draft" }, { value: "rejected", label: "Rejected" }]} />
-            {documentId && <Button variant="outline" className="max-w-full" aria-label={`Clear document filter for ${documentName}`} onClick={() => go("review")}>
-              <span className="truncate">{documentName}</span><X size={16} className="shrink-0" aria-hidden="true" />
-            </Button>}
-            {selected.length > 0 && <div className="flex flex-wrap gap-2 sm:ml-auto">
-              <Button variant="outline" loading={busy} onClick={() => void act({ action: "reject", ids: selected }, "Selected products rejected.")}>Reject selected</Button>
-              <Button loading={busy} onClick={() => void act({ action: "approve", ids: selected }, "Selected products approved.")}>Approve selected ({selected.length})</Button>
-            </div>}
-          </Card>
-          {review.data && <p role="status" className="text-sm text-muted">{review.data.count} {review.data.count === 1 ? "candidate" : "candidates"}</p>}
-          {review.data && !review.data.candidates.length && <Empty title="No products in this queue"><p>{documentId ? "There are no products for this document and status." : "Extracted candidates appear here when a document is ready for review."}</p></Empty>}
-          {review.data?.candidates.length ? <Card className="divide-y divide-hairline overflow-hidden">
-            {review.data.candidates.map(candidate => <article key={candidate.id} className="flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:p-4">
-              {candidate.status !== "rejected" && <input type="checkbox" className="size-4 shrink-0 accent-accent" aria-label={`Select ${candidate.fields.name || candidate.fields.sku || "unnamed candidate"}`} checked={selected.includes(candidate.id)} disabled={!candidate.fields.name || busy}
-                onChange={event => setSelected(previous => event.target.checked ? [...previous, candidate.id] : previous.filter(id => id !== candidate.id))} />}
-              <div className="size-12 shrink-0 overflow-hidden rounded-control border border-hairline"><ProductImage url={candidate.imageUrl} /></div>
-              <div className="min-w-0 flex-1 basis-32">
-                <p className="break-words text-sm font-semibold">{candidate.fields.name || "Unnamed product"}</p>
-                <p className="break-words text-xs text-muted">{candidate.fields.sku ? `${candidate.fields.sku} · ` : ""}{candidate.documentName} · Page {candidate.source_page}</p>
-                {candidate.original.confidence === "low" && candidate.status !== "rejected" && <Badge variant="warning" className="mt-1 mr-1">Low confidence</Badge>}
-                {candidate.duplicates.length > 0 && <Badge variant="warning" className="mt-1">Possible duplicate</Badge>}
-                {candidate.decision && <p className="mt-1 text-xs text-muted">{statusLabel(candidate.decision)}</p>}
+      <div ref={importsScroll} role="region" aria-label={tab === "documents" ? "Import list" : "Review results"} tabIndex={0}
+        className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring sm:px-6 lg:px-8">
+        {feedback}
+        {current.isPaused && !current.data ? <p className="text-sm text-muted">This view has no offline data yet.</p> : current.isPending && <div role="status" className="grid gap-3">
+          <span className="sr-only">Loading {tab === "review" ? "review queue" : "documents"}</span>
+          {[0, 1, 2].map(index => <Skeleton key={index} className="h-24 rounded-panel bg-surface-card motion-reduce:animate-none" />)}
+        </div>}
+        {tab === "documents" ? (
+          <section aria-label="Uploaded documents" className="grid gap-3">
+            {jobs.data?.count === 0 && <Empty title="Upload your first catalogue">
+              <p>Choose a searchable or scanned PDF up to 20 MB.</p>
+              <Button className="mt-4" size="sm" onClick={openUpload}><Upload size={16} aria-hidden="true" /> Upload a PDF</Button>
+            </Empty>}
+            {!!jobs.data?.count && <>
+              <p role="status" className="text-sm font-medium text-muted">{jobs.data.count} {jobs.data.count === 1 ? "document" : "documents"}</p>
+              <div className="grid gap-3 @container">
+                {jobs.data.jobs.map(job => <DocumentDetails key={job.id} job={job} busy={busy}
+                  retry={() => void act({ action: "retry", id: job.id }, "Document queued for retry.", false, () => trackImport(job.id, jobName(job)))}
+                  openReview={() => go("review", job)}
+                  requestDelete={isOwner ? () => { setDeleteError(""); setDeletingImport(job); } : undefined} />)}
               </div>
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => setReviewing(candidate)}>{candidate.status === "rejected" ? "View evidence" : "Review"}</Button>
-            </article>)}
-          </Card> : null}
-        </div>
-      )}
-      {pagination}
-      {uploading && <UploadDialog onClose={() => setUploading(false)} onQueued={() => { go("documents"); invalidate(); }} />}
+            </>}
+          </section>
+        ) : (
+          <div className="grid gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <OptionSelect label="Review status" className="w-full sm:w-52" value={reviewStatus} onValueChange={value => { setReviewStatus(value); setOffset(0); setSelected([]); }}
+                options={[{ value: "pending_review", label: "Pending review" }, { value: "draft", label: "Draft" }, { value: "rejected", label: "Rejected" }]} />
+              {documentId && <Button variant="outline" className="max-w-full" aria-label={`Clear document filter for ${documentName}`} onClick={() => go("review")}>
+                <span className="truncate">{documentName}</span><X size={16} className="shrink-0" aria-hidden="true" />
+              </Button>}
+              {selected.length > 0 && <div className="flex flex-wrap gap-2 sm:ml-auto">
+                <Button variant="outline" loading={busy} onClick={() => void act({ action: "reject", ids: selected }, "Selected products rejected.")}>Reject selected</Button>
+                <Button loading={busy} onClick={() => void act({ action: "approve", ids: selected }, "Selected products approved.")}>Approve selected ({selected.length})</Button>
+              </div>}
+            </div>
+            {review.data && <p role="status" className="text-sm font-medium text-muted">{review.data.count} {review.data.count === 1 ? "candidate" : "candidates"}</p>}
+            {review.data && !review.data.candidates.length && <Empty title="No products in this queue"><p>{documentId ? "There are no products for this document and status." : "Extracted candidates appear here when a document is ready for review."}</p></Empty>}
+            {review.data?.candidates.length ? <Card className="divide-y divide-hairline overflow-hidden">
+              {review.data.candidates.map(candidate => <article key={candidate.id} className="flex flex-wrap items-center gap-3 px-3 py-3.5 sm:flex-nowrap sm:px-4">
+                {candidate.status !== "rejected" && <input type="checkbox" className="size-4 shrink-0 accent-accent" aria-label={`Select ${candidate.fields.name || candidate.fields.sku || "unnamed candidate"}`} checked={selected.includes(candidate.id)} disabled={!candidate.fields.name || busy}
+                  onChange={event => setSelected(previous => event.target.checked ? [...previous, candidate.id] : previous.filter(id => id !== candidate.id))} />}
+                <div className="size-14 shrink-0 overflow-hidden rounded-control border border-hairline"><ProductImage url={candidate.imageUrl ?? candidate.previewUrl} /></div>
+                <div className="min-w-0 flex-1 basis-32">
+                  <p className="break-words text-sm font-semibold">{candidate.fields.name || "Unnamed product"}</p>
+                  <p className="mt-0.5 break-words text-xs text-muted">{candidate.documentName} · Page {candidate.source_page}</p>
+                  <p className="mt-1 break-words text-xs text-body">
+                    {candidate.fields.sku ? <span className="font-medium tabular-nums">{candidate.fields.sku}</span> : <span>No SKU</span>}
+                    {candidate.fields.category && <span> · {[candidate.fields.category, candidate.fields.subcategory].filter(Boolean).join(" / ")}</span>}
+                  </p>
+                  {candidate.original.confidence === "low" && candidate.status !== "rejected" && <Badge variant="warning" className="mt-1 mr-1">Low confidence</Badge>}
+                  {candidate.duplicates.length > 0 && <Badge variant="warning" className="mt-1">Possible duplicate</Badge>}
+                  {candidate.decision && <p className="mt-1 text-xs text-muted">{statusLabel(candidate.decision)}</p>}
+                </div>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => setReviewing(candidate)}>{candidate.status === "rejected" ? "View evidence" : "Review"}</Button>
+              </article>)}
+            </Card> : null}
+          </div>
+        )}
+        {pagination}
+      </div>
+      {deletingImport && <Dialog open onOpenChange={open => { if (!open && !busy) setDeletingImport(null); }}>
+        <DialogContent className="max-w-md gap-0">
+          <DialogHeader>
+            <DialogTitle>Delete PDF import?</DialogTitle>
+            <DialogDescription className="break-words">{jobName(deletingImport)}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 p-5">
+            <p className="text-sm text-body">This permanently removes the PDF and its review entries. Products already added to your library stay there.</p>
+            {deleteError && <p role="alert" className="text-sm text-danger">{deleteError}</p>}
+          </div>
+          <div className="flex justify-end gap-2 border-t border-hairline p-4">
+            <Button autoFocus variant="outline" disabled={busy} onClick={() => setDeletingImport(null)}>Cancel</Button>
+            <Button variant="danger" loading={busy} onClick={() => void deleteImport()}>Delete import</Button>
+          </div>
+        </DialogContent>
+      </Dialog>}
+      {uploading && <UploadDialog onClose={() => setUploading(false)} onQueued={(jobId, fileName) => { trackImport(jobId, fileName); go("documents"); invalidate(); }} />}
       {reviewing && <ReviewDialog candidate={reviewing}
         mergeCandidates={review.data?.candidates.filter(candidate => candidate.id !== reviewing.id &&
           candidate.document_id === reviewing.document_id && selected.includes(candidate.id)) ?? []}
@@ -442,48 +502,50 @@ function jobName(job: CatalogueJob) {
   return job.catalog_documents.hints.catalogueName || job.catalog_documents.name;
 }
 
-function DocumentDetails({ job, busy, retry, openReview }: {
-  job: CatalogueJob; busy: boolean; retry: () => void; openReview: () => void;
+function DocumentDetails({ job, busy, retry, openReview, requestDelete }: {
+  job: CatalogueJob; busy: boolean; retry: () => void; openReview: () => void; requestDelete?: () => void;
 }) {
   const document = job.catalog_documents;
-  const emptyImport = job.status === "completed" && document.catalogue_candidates?.[0]?.count === 0;
+  const found = document.catalogue_candidates?.[0]?.count;
+  const emptyImport = job.status === "completed" && found === 0;
+  const working = job.status === "queued" || job.status === "processing";
+  const customName = !!document.hints.catalogueName && document.hints.catalogueName !== document.name;
+  const fileSize = document.file_size >= 1024 ** 2
+    ? `${(document.file_size / 1024 ** 2).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(document.file_size / 1024))} KB`;
   const status = {
-    queued: { label: "Queued", variant: "outline", detail: "Waiting for the catalogue worker." },
-    processing: { label: "Processing", variant: "accent", detail: "Reading product information locally." },
+    queued: { label: "Queued", variant: "outline", detail: null },
+    processing: { label: "Processing", variant: "accent", detail: null },
     review_required: { label: "Ready for review", variant: "warning", detail: job.error_message },
-    completed: {
-      label: emptyImport ? "No products found" : "Completed",
-      variant: emptyImport ? "warning" : "success",
-      detail: emptyImport ? "Retry this import using the original PDF." : job.error_message,
-    },
+    completed: { label: emptyImport ? "No products found" : "Completed", variant: emptyImport ? "warning" : "success", detail: job.error_message },
     failed: { label: "Failed", variant: "danger", detail: job.error_message || "Extraction failed." },
   } as const;
   const state = status[job.status];
-  return <article>
-    <Card>
-      <CardHeader className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-control bg-surface-card text-muted"><FileText size={18} aria-hidden="true" /></span>
-          <div className="min-w-0">
-            <CardTitle className="break-words text-base">{jobName(job)}</CardTitle>
-            <CardDescription>{date(document.created_at)} · {Math.max(1, Math.round(document.file_size / 1024))} KB{document.page_count ? ` · ${document.page_count} pages` : ""}</CardDescription>
-            {document.hints.catalogueName && <p className="break-all text-xs text-muted">{document.name}</p>}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={state.variant}>{state.label}</Badge>
-          {(job.status === "failed" || emptyImport) && <Button size="sm" variant="outline" disabled={busy} onClick={retry}>Retry</Button>}
-          {job.status === "review_required" && <Button size="sm" onClick={openReview}>Review products <ArrowRight size={16} aria-hidden="true" /></Button>}
-        </div>
-      </CardHeader>
-      {state.detail && <CardContent className="grid gap-3 px-4 pb-4 sm:px-5 sm:pb-5">
-        <p className={job.status === "failed" ? "text-sm text-danger" : "text-sm text-muted"}>{state.detail}</p>
-        {job.status === "processing" && <div className="flex items-center gap-3">
-          <progress className="h-2 min-w-0 flex-1 accent-accent" aria-label={`Extraction progress for ${jobName(job)}`} max={100} value={job.progress} />
-          <span className="text-sm tabular-nums text-muted">{job.progress}%</span>
-        </div>}
-      </CardContent>}
-    </Card>
+  return <article className="grid gap-3 rounded-panel border border-hairline bg-surface-card p-4 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-center @2xl:gap-x-5">
+    <div className="flex min-w-0 items-start gap-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-control bg-accent-soft text-accent"><FileText size={18} aria-hidden="true" /></span>
+      <div className="min-w-0">
+        <h3 className="break-words text-sm font-semibold leading-5 text-ink">{jobName(job)}</h3>
+        <p className="mt-0.5 break-words text-xs leading-5 text-muted">
+          {customName && <span>{document.name} · </span>}{fileSize}{document.page_count ? ` · ${document.page_count} pages` : ""}
+          {" · "}<time dateTime={document.created_at}>{date(document.created_at)}</time>
+        </p>
+      </div>
+    </div>
+    <div className="flex flex-wrap items-center gap-2 @2xl:justify-end">
+      <Badge variant={state.variant}>{state.label}</Badge>
+      {!working && found !== undefined && <span className="text-xs tabular-nums text-muted">{found} {found === 1 ? "product" : "products"} found</span>}
+      {(job.status === "failed" || emptyImport) && <Button size="sm" variant="outline" disabled={busy} onClick={retry}>Retry</Button>}
+      {job.status === "review_required" && <Button size="sm" variant="outline" onClick={openReview}>Review products <ArrowRight size={14} aria-hidden="true" /></Button>}
+      {!working && requestDelete && <Button size="icon" variant="ghost" className="size-9 text-muted hover:text-danger" disabled={busy}
+        aria-label={`Delete import ${jobName(job)}`} title="Delete import" onClick={requestDelete}><Trash2 size={16} aria-hidden="true" /></Button>}
+    </div>
+    {job.status === "processing" && <div className="col-span-full flex items-center gap-3">
+      <progress className="h-1.5 min-w-0 flex-1 accent-accent" aria-label={`Extraction progress for ${jobName(job)}`} max={100} value={job.progress} />
+      <span className="text-xs tabular-nums text-muted">{job.progress}%</span>
+    </div>}
+    {state.detail && <p className={cn("col-span-full border-t border-hairline pt-2 text-xs leading-5",
+      job.status === "failed" ? "text-danger" : "text-muted")}>{state.detail}</p>}
   </article>;
 }
 
@@ -633,8 +695,9 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
 
     {activeImage && <section aria-label="Product images" className="grid gap-2">
       <div className="relative aspect-[4/3] max-h-96 overflow-hidden rounded-panel border border-hairline bg-surface-card">
-        <div className="absolute inset-0"><ProductImage url={activeImage.url} alt={`${product.name} · ${assetLabels[activeImage.asset_type]}`} /></div>
+        <div className="absolute inset-0"><ProductImage url={activeImage.url} alt={`${product.name} · ${activeImage.asset_metadata.origin === "source_page_fallback" ? "Catalogue source page" : assetLabels[activeImage.asset_type]}`} /></div>
       </div>
+      {activeImage.asset_metadata.origin === "source_page_fallback" && <p className="text-xs text-muted">Catalogue source page</p>}
       {images.length > 1 && <div role="group" aria-label="Choose product image" className="flex gap-2 overflow-x-auto p-1">
         {images.map((asset, index) => <button key={asset.id} type="button" aria-pressed={asset.id === activeImage.id}
           aria-label={`${assetLabels[asset.asset_type]} ${index + 1}`} onClick={() => setSelectedImageId(asset.id)}

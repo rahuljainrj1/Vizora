@@ -16,6 +16,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 type ToastTone = "success" | "error" | "info";
@@ -24,7 +25,9 @@ type ToastInput = {
   title: string;
   description?: string;
   tone?: ToastTone;
-  duration?: number;
+  duration?: number | null;
+  progress?: number;
+  action?: { href: string; label: string };
 };
 
 type ToastItemData = ToastInput & {
@@ -35,6 +38,7 @@ type ToastItemData = ToastInput & {
 type ToastContextValue = {
   pushToast: (toast: ToastInput) => string;
   dismissToast: (id: string) => void;
+  updateToast: (id: string, input: ToastInput) => void;
 };
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -57,7 +61,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return id;
   }, []);
 
-  const value = useMemo(() => ({ pushToast, dismissToast }), [dismissToast, pushToast]);
+  const updateToast = useCallback((id: string, input: ToastInput) => {
+    setToasts(current => current.map(toast => toast.id === id ? { ...input, id, tone: input.tone ?? "info" } : toast));
+  }, []);
+  const value = useMemo(() => ({ pushToast, dismissToast, updateToast }), [dismissToast, pushToast, updateToast]);
 
   return (
     <ToastContext.Provider value={value}>
@@ -83,6 +90,7 @@ function ToastItem({
   onDismiss: (id: string) => void;
 }) {
   useEffect(() => {
+    if (toast.duration === null) return;
     const timeout = window.setTimeout(
       () => onDismiss(toast.id),
       toast.duration ?? (toast.tone === "error" ? 7000 : 4000),
@@ -120,6 +128,14 @@ function ToastItem({
         {toast.description ? (
           <p className="mt-1 text-sm leading-5 text-muted">{toast.description}</p>
         ) : null}
+        {toast.progress !== undefined && <div className="mt-2 flex items-center gap-2">
+          <progress className="h-1.5 min-w-0 flex-1 accent-accent" aria-label={`${toast.title} progress`} max={100} value={toast.progress} />
+          <span className="text-xs tabular-nums text-muted">{toast.progress}%</span>
+        </div>}
+        {toast.action && <Link href={toast.action.href} onClick={() => onDismiss(toast.id)}
+          className="mt-2 inline-flex rounded-sm text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus-ring">
+          {toast.action.label}
+        </Link>}
       </div>
       <button
         type="button"

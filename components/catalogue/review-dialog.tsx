@@ -36,12 +36,15 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
   const readOnly = candidate.status === "rejected";
   const sources = candidate.original.sources ?? [];
   const selectedImageUrl = sourceImage === null ? candidate.imageUrl : sources[sourceImage]?.imageUrl;
+  const displayedImageUrl = (!removeImage ? selectedImageUrl : null) ?? candidate.previewUrl;
+  const usingSourcePage = !!displayedImageUrl && (removeImage || !selectedImageUrl ||
+    sourceImage === null && candidate.asset_metadata.origin === "source_page_fallback");
   const pages = [...new Set([candidate.source_page, ...sources.map(source => source.page)])];
   const categoryOptions = Object.keys(taxonomy);
   const subcategoryOptions = Object.keys(taxonomy[fields.category as keyof typeof taxonomy] ?? {});
   const warnings = [
     !fields.sku && "Missing SKU. Approval assigns a Vizora reference.",
-    (!selectedImageUrl && !image && !imageSaved || removeImage) && "Missing product image.",
+    !displayedImageUrl && !image && !imageSaved && "Missing product image.",
     (!fields.category || candidate.original.confidence === "low" && fields.category === candidate.original.fields.category) && "Verify the product category.",
     candidate.original.categoryHint && fields.category !== candidate.original.categoryHint && `Upload category suggestion: ${candidate.original.categoryHint}`,
     !fields.material && "Missing material information.",
@@ -128,13 +131,19 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
         <section aria-label="Source evidence" className="space-y-4">
           <div className="border border-hairline bg-surface-card p-3">
             <h3 className="mb-2 text-sm font-semibold">Product image</h3>
-            {selectedImageUrl && !removeImage && !imageSaved ? <img className="max-h-52 w-full object-contain" src={selectedImageUrl} alt="Extracted product" /> : <p className="py-5 text-sm text-muted">{imageSaved ? "Replacement uploaded" : "No image selected"}</p>}
+            {displayedImageUrl && !imageSaved ? <>
+              <img className="max-h-52 w-full object-contain" src={displayedImageUrl} alt={usingSourcePage ? "Source page used as product image" : "Extracted product"} />
+              {usingSourcePage && <p className="mt-1 text-xs text-muted">Source page used as product image</p>}
+            </> : <p className="py-5 text-sm text-muted">{imageSaved ? "Replacement uploaded" : "No image selected"}</p>}
             {!readOnly ? <div className="mt-2 flex flex-wrap items-end gap-2">
               <label className="grid min-w-0 flex-1 gap-1 text-xs font-medium">Replace image
                 <Input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
                   onChange={event => { setImage(event.target.files?.[0] ?? null); setSourceImage(null); setRemove(false); }} />
               </label>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => { setRemove(true); setImage(null); setSourceImage(null); setImageSaved(false); }}>Remove</Button>
+              {(selectedImageUrl || image || imageSaved) && <Button size="sm" variant="outline" disabled={busy || removeImage || usingSourcePage && !image}
+                onClick={() => { setRemove(true); setImage(null); setSourceImage(null); setImageSaved(false); }}>
+                {candidate.previewUrl ? "Use source page" : "Remove"}
+              </Button>}
             </div> : null}
             {!readOnly && sources.some(source => source.imageUrl && source.imageUrl !== candidate.imageUrl) &&
               <div className="mt-3 flex flex-wrap gap-2">

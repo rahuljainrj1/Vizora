@@ -31,6 +31,7 @@ Apply the catalogue migrations in this order, after the base schema and vendor i
 
 1. `supabase/migrations/20261130090000_catalogue_digitisation.sql` creates the catalogue tables and worker functions.
 2. `supabase/migrations/20261203120000_catalogue_review_and_checkpoints.sql` adds checkpoints, category hierarchy, and review operations.
+3. `supabase/migrations/20261204120000_catalogue_delete_import.sql` adds deletion for past imports.
 
 If the second migration reports that `public.ingestion_jobs` is missing, check the selected Supabase project and apply the first migration there before retrying. See [catalogue extraction setup](docs/catalogue-extraction.md#database-setup).
 

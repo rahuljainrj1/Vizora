@@ -201,8 +201,8 @@ function WorkspaceShell({ businessName, logoUrl, userName, userImage, dark, togg
           <WorkspaceNavigation counts={counts} onNavigate={() => setOpenMobile(false)} />
         </SheetContent>
       </Sheet>
-      <div className="min-w-0 flex-1 bg-surface-soft">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-hairline bg-surface-soft px-3 sm:gap-4 sm:px-5 xl:px-6">
+      <div className={cn(styles.contentFrame, "min-w-0 flex-1 bg-surface-soft")}>
+        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-hairline bg-surface-soft px-3 sm:gap-4 sm:px-5 xl:px-6">
           <SidebarTrigger
             ref={trigger}
             className={cn(
@@ -226,7 +226,7 @@ function WorkspaceShell({ businessName, logoUrl, userName, userImage, dark, togg
           Offline. Previously loaded data may be available.
         </p>}
         <SessionSyncStatus />
-        <main id="workspace-main" tabIndex={-1} className="min-w-0 w-full focus:outline-none">
+        <main id="workspace-main" tabIndex={-1} className={cn(styles.contentMain, "min-w-0 w-full focus:outline-none")}>
           {children}
         </main>
       </div>

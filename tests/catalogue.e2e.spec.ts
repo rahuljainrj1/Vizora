@@ -156,12 +156,16 @@ test("1. Upload a PDF, create a job and persist original, candidate and image", 
   expect(value(await admin.storage.from("product-images").download(candidate.original.sources[0].image)).size).toBeGreaterThan(1000);
   expect(value(await admin.storage.from("catalogue-sources").download(candidate.preview_path)).size).toBeGreaterThan(1000);
   expect(await active(page)).toEqual([]);
+  const completion = page.getByRole("status").filter({ hasText: "Catalogue ready for review" });
+  await expect(completion.getByRole("link", { name: "Review products" }))
+    .toHaveAttribute("href", `/catalogue?tab=review&document=${documentId}`);
 });
 
 test("2. Review the source page and save corrected product fields", async ({ page }) => {
   await login(page, owner);
   const review = await openReview(page, "manufacturer.pdf");
   await expect(review.getByRole("img", { name: "Preview of page 3" })).toBeVisible();
+  await expect(review.getByRole("img", { name: "Source page used as product image" })).toBeVisible();
   await expect(review.getByRole("link", { name: "Open original PDF" })).toBeVisible();
   await expect.poll(() => review.getByRole("img", { name: "Preview of page 3" }).evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await review.getByLabel("Product name", { exact: true }).fill("Corrected sample railing");
@@ -345,4 +349,23 @@ test("8. Apply a signed showroom texture and restore it after the product is arc
   await expect(apply).toHaveCount(0);
   await expect(summary).toContainText("Corrected sample railing · SKU RAIL-01");
   await expect.poll(async () => (await canvas.screenshot()).equals(saved)).toBe(true);
+});
+
+test("9. Approving without a product photo uses the source page as the primary image", async ({ page }) => {
+  await login(page, other);
+  const jobId = await upload(page, "source-page-fallback.pdf");
+  const review = await openReview(page, "source-page-fallback.pdf");
+  await expect(review.getByRole("img", { name: "Source page used as product image" })).toBeVisible();
+  await review.getByRole("button", { name: "Approve product" }).click();
+  await expect(review).toBeHidden();
+
+  const job = value(await admin.from("ingestion_jobs").select("document_id").eq("id", jobId).single());
+  const candidate = value(await admin.from("catalogue_candidates").select("product_id,preview_path")
+    .eq("document_id", job.document_id).single());
+  const image = value(await admin.from("product_images").select("storage_path,asset_metadata").eq("product_id", candidate.product_id)
+    .eq("is_primary", true).single());
+  expect(image.asset_metadata.origin).toBe("source_page_fallback");
+  const preview = value(await admin.storage.from("catalogue-sources").download(candidate.preview_path));
+  const primary = value(await admin.storage.from("product-images").download(image.storage_path));
+  expect(Buffer.from(await primary.arrayBuffer())).toEqual(Buffer.from(await preview.arrayBuffer()));
 });

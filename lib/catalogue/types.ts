@@ -22,7 +22,7 @@ export type ReviewCandidate = {
   decision: string | null;
   updated_at: string;
   imageUrl: string | null;
-  asset_metadata: { associationConfidence?: "low" | "medium" | "high" };
+  asset_metadata: { origin?: string; associationConfidence?: "low" | "medium" | "high" };
   previewUrl: string | null;
   originalUrl: string | null;
   documentName: string;
@@ -34,7 +34,7 @@ export type CatalogueAsset = {
   asset_metadata: {
     width?: number; height?: number; format?: string; textureStatus?: string;
     studioMaterial?: unknown;
-    sourceDocumentId?: string; sourcePage?: number; surfaces?: string[];
+    sourceDocumentId?: string; sourcePage?: number; origin?: string; surfaces?: string[];
   };
   is_primary: boolean;
   url: string | null;

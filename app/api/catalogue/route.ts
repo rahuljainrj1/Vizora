@@ -19,14 +19,14 @@ const timeZone = z.string().max(100).refine(value => {
 const querySchema = z.discriminatedUnion("view", [
   z.object({ view: z.literal("products"), offset, productId: uuid.optional(), status: z.enum(["active", "archived"]).optional(),
     category: uuid.optional(), brand: z.string().max(500).optional(), material: z.string().max(500).optional(), search: z.string().max(120).optional() }),
-  z.object({ view: z.literal("jobs"), offset }),
+  z.object({ view: z.literal("jobs"), offset, jobId: uuid.optional() }),
   z.object({ view: z.literal("review"), offset, document: uuid.optional(),
     status: z.enum(["draft", "pending_review", "rejected"]).default("pending_review") }),
   z.object({ view: z.literal("metrics") }),
   z.object({ view: z.literal("overview"), timeZone }),
 ]);
 const actionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("retry"), id: uuid }),
+  z.object({ action: z.enum(["retry", "deleteImport"]), id: uuid }),
   z.object({ action: z.literal("save"), id: uuid, version: z.string(), fields: fieldsSchema,
     draft: z.boolean().optional(), removeImage: z.boolean().optional() }),
   z.object({ action: z.enum(["approve", "reject", "duplicate", "irrelevant"]), ids: z.array(uuid).min(1).max(pageSize) }),
@@ -56,9 +56,11 @@ export async function GET(request: Request) {
       return ok({ total: total + draft + pending, active, draft, pending });
     }
     if (query.view === "jobs") {
-      const response = await client.from("ingestion_jobs")
+      let jobs = client.from("ingestion_jobs")
         .select("id,document_id,status,progress,error_message,catalog_documents!inner(name,file_size,page_count,created_at,hints,catalogue_candidates(count))", { count: "exact" })
-        .eq("vendor_id", vendor.id).order("created_at", { ascending: false }).order("id")
+        .eq("vendor_id", vendor.id);
+      if (query.jobId) jobs = jobs.eq("id", query.jobId);
+      const response = await jobs.order("created_at", { ascending: false }).order("id")
         .range(query.offset, query.offset + pageSize - 1);
       return ok({ jobs: checked(response), count: response.count });
     }
@@ -176,6 +178,32 @@ async function replaceImage({ client, vendor }: VendorContext, request: Request)
   return checked(update) ? ok(update.data) : fail("This review changed. Reopen it and try again.", 409);
 }
 
+async function attachSourcePageFallbacks({ client, vendor }: VendorContext, ids: string[]) {
+  const editableStatuses = ["draft", "pending_review"];
+  const candidates = checked(await client.from("catalogue_candidates")
+    .select("id,document_id,source_page,preview_path,updated_at")
+    .eq("vendor_id", vendor.id).in("id", ids).in("status", editableStatuses)
+    .is("image_path", null).not("preview_path", "is", null)) ?? [];
+  for (const candidate of candidates) {
+    const prefix = `${vendor.id}/${candidate.document_id}/`;
+    if (!candidate.preview_path?.startsWith(prefix)) continue;
+    const destination = `${prefix}${candidate.id}/source-page-${crypto.randomUUID()}.jpg`;
+    checked(await client.storage.from("catalogue-sources").copy(candidate.preview_path, destination, {
+      destinationBucket: "product-images",
+    }));
+    const update = await client.from("catalogue_candidates").update({
+      image_path: destination,
+      asset_metadata: { origin: "source_page_fallback", format: "jpeg", sourcePage: candidate.source_page, textureStatus: "unprepared" },
+      updated_at: new Date().toISOString(),
+    }).eq("vendor_id", vendor.id).eq("id", candidate.id).eq("updated_at", candidate.updated_at)
+      .in("status", editableStatuses).is("image_path", null).select("id").maybeSingle();
+    if (!checked(update)) {
+      await client.storage.from("product-images").remove([destination]);
+      throw new VendorAccessError("This review changed. Reopen it and try again.", 409);
+    }
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const context = await requireVendor();
@@ -184,6 +212,17 @@ export async function POST(request: Request) {
       return await (new URL(request.url).searchParams.get("upload") === "image" ? replaceImage(context, request) : upload(context, request));
     }
     const action = actionSchema.parse(await request.json());
+    if (action.action === "deleteImport") {
+      const paths = checked(await client.rpc("catalogue_delete_import", { tenant: vendor.id, job: action.id })) as string[] | null;
+      if (!paths) return fail("This import is unavailable or still running.", 409);
+      const ownedPaths = paths.filter(path => path.startsWith(`${vendor.id}/`));
+      let cleanupPending = false;
+      for (let index = 0; index < ownedPaths.length; index += 100) {
+        const { error } = await client.storage.from("catalogue-sources").remove(ownedPaths.slice(index, index + 100));
+        if (error) cleanupPending = true;
+      }
+      return ok({ cleanupPending });
+    }
     if (action.action === "retry") {
       const current = checked(await client.from("ingestion_jobs").select("status,document_id")
         .eq("vendor_id", vendor.id).eq("id", action.id).in("status", ["failed", "completed"]).maybeSingle());
@@ -234,6 +273,7 @@ export async function POST(request: Request) {
       return revised ? ok(true) : fail("The selected reviews changed or are from different PDFs. Reopen the reviews and try again.", 409);
     }
     if ("ids" in action) {
+      if (action.action === "approve") await attachSourcePageFallbacks(context, action.ids);
       const result = await client.rpc("catalogue_decide", { tenant: vendor.id, candidates: action.ids, action: action.action });
       if (result.error?.code === "23505") return fail("A product already uses this SKU. Edit the SKU or mark the candidate as a duplicate.", 409);
       if (result.error?.message === "Enter a name before approving a product") return fail(result.error.message, 422);

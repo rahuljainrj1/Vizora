@@ -56,7 +56,6 @@ const PdfDownloadButton = dynamic(
 );
 
 const DEFAULT_CATALOG_TITLE = "Client Material Edit";
-const DEFAULT_COVER_TITLE = "Materials for Review";
 const DEFAULT_CATALOG_DESCRIPTION =
   "Curated finishes, material options, and fabrication details prepared for client review.";
 const BUILDER_STEPS = [
@@ -135,14 +134,6 @@ function CatalogBuilderWorkspace({
       ? normalizeLegacyTitle(initialCatalog.title, DEFAULT_CATALOG_TITLE)
       : "",
   );
-  const [coverTitle, setCoverTitle] = useState(
-    initialCatalog
-      ? normalizeLegacyTitle(
-          initialCatalog.cover_title ?? initialCatalog.title,
-          DEFAULT_COVER_TITLE,
-        )
-      : "",
-  );
   const [description, setDescription] = useState(
     initialCatalog ? getCatalogDescription(initialCatalog) : "",
   );
@@ -189,7 +180,9 @@ function CatalogBuilderWorkspace({
   const currentStep = BUILDER_STEPS[activeStep];
   const hasTitle = Boolean(title.trim());
   const titleInvalid = titleTouched && !hasTitle;
-  const displayTitle = coverTitle.trim() || title.trim();
+  const savedCoverTitle = normalizeLegacyTitle(activeCatalog?.cover_title, "").trim();
+  const displayTitle = savedCoverTitle && savedCoverTitle !== activeCatalog?.title.trim()
+    ? savedCoverTitle : title.trim();
   const canSave = hasTitle && selectedProducts.length > 0;
   const busy = busyAction !== null;
 
@@ -364,19 +357,9 @@ function CatalogBuilderWorkspace({
                       onBlur={() => setTitleTouched(true)} required aria-invalid={titleInvalid || undefined}
                       aria-describedby={titleInvalid ? "catalog-title-error" : undefined} placeholder="e.g. Kitchen finishes" />
                   </Field>
-                  <section aria-labelledby="builder-cover-heading" className="grid gap-4 border-t border-hairline pt-5">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <h4 id="builder-cover-heading" className="text-sm font-semibold text-ink">Customer cover</h4>
-                      <span className="text-xs text-muted">Optional</span>
-                    </div>
-                    <Field id="catalog-cover-title" label="Cover title" hint="Leave blank to use the catalogue name.">
-                      <Input id="catalog-cover-title" value={coverTitle} onChange={event => setCoverTitle(event.target.value)}
-                        aria-describedby="catalog-cover-title-hint" placeholder={title || "Same as catalogue name"} />
-                    </Field>
-                    <Field id="catalog-description" label="Note for the customer">
-                      <Textarea id="catalog-description" value={description} onChange={event => setDescription(event.target.value)} rows={3} />
-                    </Field>
-                  </section>
+                  <Field id="catalog-description" label="Note for the customer (optional)">
+                    <Textarea id="catalog-description" value={description} onChange={event => setDescription(event.target.value)} rows={3} />
+                  </Field>
                 </div>
               )}
 
@@ -942,13 +925,11 @@ function PreviewProduct({
 function Field({
   id,
   label,
-  hint,
   error,
   children,
 }: {
   id: string;
   label: string;
-  hint?: string;
   error?: string;
   children: ReactNode;
 }) {
@@ -961,10 +942,6 @@ function Field({
       {error ? (
         <p id={`${id}-error`} className="text-xs leading-5 text-danger">
           {error}
-        </p>
-      ) : hint ? (
-        <p id={`${id}-hint`} className="text-xs leading-5 text-muted">
-          {hint}
         </p>
       ) : null}
     </div>

@@ -41,3 +41,15 @@
     padding-inline: 0.375rem;
   }
 }
+
+.contentFrame:has([data-catalogue-scroll]) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.contentMain:has([data-catalogue-scroll]) {
+  flex: 1;
+  min-height: 0;
+}

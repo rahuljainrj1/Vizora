@@ -162,3 +162,35 @@ begin
     then raise exception 'Browser role can call worker or review functions'; end if;
 end $$;
 rollback;
+
+begin;
+do $$
+declare
+  tenant uuid := gen_random_uuid();
+  other uuid := gen_random_uuid();
+  doc uuid := gen_random_uuid();
+  job_id uuid;
+  original text := tenant::text || '/' || doc::text || '/original.pdf';
+  preview text := tenant::text || '/' || doc::text || '/page-1.jpg';
+  paths text[];
+begin
+  insert into public.vendors(id) values (tenant), (other);
+  job_id := public.catalogue_enqueue(tenant,doc,'test.pdf',original,100,'{}');
+  if public.catalogue_delete_import(tenant,job_id) is not null then raise exception 'Queued import deleted'; end if;
+  update public.ingestion_jobs set status = 'processing' where id = job_id;
+  if public.catalogue_delete_import(tenant,job_id) is not null then raise exception 'Processing import deleted'; end if;
+  update public.ingestion_jobs set status = 'review_required' where id = job_id;
+  insert into public.catalogue_candidates(vendor_id,document_id,source_page,source_index,original,fields,preview_path)
+    values (tenant,doc,1,0,'{}','{}',preview);
+  insert into public.products(vendor_id,name,sku,source_document_id) values (tenant,'Approved product','KEEP',doc);
+  if public.catalogue_delete_import(other,job_id) is not null then raise exception 'Cross-tenant import deleted'; end if;
+  paths := public.catalogue_delete_import(tenant,job_id);
+  if paths is null or not (paths @> array[original,preview]) then raise exception 'Source paths missing'; end if;
+  if exists(select from public.catalogue_candidates where document_id = doc) or exists(select from public.ingestion_jobs where id = job_id)
+    then raise exception 'Import records remain'; end if;
+  if not exists(select from public.products where vendor_id = tenant and sku = 'KEEP' and source_document_id is null)
+    then raise exception 'Approved product lost'; end if;
+  if has_function_privilege('authenticated','public.catalogue_delete_import(uuid,uuid)','EXECUTE')
+    then raise exception 'Authenticated role can bypass review checks'; end if;
+end $$;
+rollback;

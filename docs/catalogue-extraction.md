@@ -51,7 +51,7 @@ Identification uses one matching candidate per annotated name and starting page,
 
 ## Database setup
 
-Apply the base schema and earlier migrations first. Then apply `20261130090000_catalogue_digitisation.sql` before `20261203120000_catalogue_review_and_checkpoints.sql`. Both must be applied before deploying the updated worker and application.
+Apply the base schema and earlier migrations first. Then apply `20261130090000_catalogue_digitisation.sql` before `20261203120000_catalogue_review_and_checkpoints.sql`. Apply `20261204120000_catalogue_delete_import.sql` after them to enable deletion of finished imports. Apply the catalogue migrations before deploying the updated application.
 
 If the review migration fails with `42P01: relation "public.ingestion_jobs" does not exist`, check the schema in that same Supabase project:
 
