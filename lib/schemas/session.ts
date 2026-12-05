@@ -14,11 +14,14 @@ export const sessionStatusSchema = z.object({
   expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
 });
 
+export const selectionEventTypes = ["product_shortlisted", "product_decision", "discussed", "note_added"] as const;
+
 export const sessionEventSchema = z.object({
   eventType: z.enum([
     "session_opened",
     "product_viewed",
     "product_shortlisted",
+    "product_decision",
     "compare_opened",
     "note_added",
     "discussed",

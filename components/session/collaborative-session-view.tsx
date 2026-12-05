@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { ShareSelectionButton } from "@/components/session/share-selection-button";
 import { Textarea } from "@/components/ui/textarea";
+import { customerDecisions, statusLabels, type CustomerDecision } from "@/lib/estimates/selection";
 import { cn } from "@/lib/utils";
 import type {
   Category,
@@ -63,9 +64,14 @@ export function CollaborativeSessionView({
   const [favoriteIds, setFavoriteIds] = useState(
     () => new Set(bundle.shortlistedProductIds),
   );
+  const favoriteIdsRef = useRef(favoriteIds);
   const [discussedIds, setDiscussedIds] = useState(
     () => new Set(bundle.discussedProductIds),
   );
+  const [decisions, setDecisions] = useState(bundle.decisionsByProduct ?? {});
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [eventError, setEventError] = useState<Record<string, string>>({});
+  const pendingProducts = useRef(new Set<string>());
   const [notesByProduct, setNotesByProduct] = useState(bundle.notesByProduct);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [shortlistOnly, setShortlistOnly] = useState(false);
@@ -96,6 +102,7 @@ export function CollaborativeSessionView({
     eventType:
       | "product_viewed"
       | "product_shortlisted"
+      | "product_decision"
       | "compare_opened"
       | "note_added"
       | "discussed"
@@ -103,8 +110,8 @@ export function CollaborativeSessionView({
     productId?: string,
     metadata: Record<string, unknown> = {},
   ) {
-    if (demoPath) return;
-    await fetch(`/api/session/${session.share_token}/events`, {
+    if (demoPath) return true;
+    const response = await fetch(`/api/session/${session.share_token}/events`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -114,7 +121,8 @@ export function CollaborativeSessionView({
         metadata,
       }),
       keepalive: true,
-    }).catch(() => undefined);
+    }).catch(() => null);
+    return Boolean(response?.ok);
   }
 
   useEffect(() => {
@@ -146,21 +154,49 @@ export function CollaborativeSessionView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demoPath, products.length, shortlistOnly]);
 
+  async function saveSelection(productId: string, write: () => Promise<boolean>, onSaved: () => void) {
+    if (pendingProducts.current.has(productId)) return;
+    pendingProducts.current.add(productId);
+    setPending((current) => ({ ...current, [productId]: true }));
+    setEventError((current) => ({ ...current, [productId]: "" }));
+    try {
+      if (await write()) onSaved();
+      else setEventError((current) => ({ ...current, [productId]: "Could not save this change. Try again." }));
+    } finally {
+      pendingProducts.current.delete(productId);
+      setPending((current) => ({ ...current, [productId]: false }));
+    }
+  }
+
   function toggleFavorite(productId: string) {
-    const next = new Set(favoriteIds);
-    const selected = !next.delete(productId);
-    if (selected) next.add(productId);
-    setFavoriteIds(next);
-    onShortlistChange?.([...next]);
-    void recordEvent("product_shortlisted", productId, { selected });
+    const selected = !favoriteIds.has(productId);
+    void saveSelection(productId, () => recordEvent("product_shortlisted", productId, { selected }), () => {
+      const next = new Set(favoriteIdsRef.current);
+      if (selected) next.add(productId);
+      else next.delete(productId);
+      favoriteIdsRef.current = next;
+      setFavoriteIds(next);
+      if (!selected) setDecisions((current) => ({ ...current, [productId]: "selected" }));
+      onShortlistChange?.([...next]);
+    });
+  }
+
+  function changeDecision(productId: string, decision: CustomerDecision) {
+    void saveSelection(productId, () => recordEvent("product_decision", productId, { decision }), () => {
+      setDecisions((current) => ({ ...current, [productId]: decision }));
+    });
   }
 
   function toggleDiscussed(productId: string) {
-    const next = new Set(discussedIds);
-    const selected = !next.delete(productId);
-    if (selected) next.add(productId);
-    setDiscussedIds(next);
-    void recordEvent("discussed", productId, { selected });
+    const selected = !discussedIds.has(productId);
+    void saveSelection(productId, () => recordEvent("discussed", productId, { selected }), () => {
+      setDiscussedIds((current) => {
+        const next = new Set(current);
+        if (selected) next.add(productId);
+        else next.delete(productId);
+        return next;
+      });
+    });
   }
 
   function toggleCompare(productId: string) {
@@ -173,12 +209,10 @@ export function CollaborativeSessionView({
   function addNote(productId: string) {
     const note = noteDrafts[productId]?.trim();
     if (!note) return;
-    setNotesByProduct((current) => ({
-      ...current,
-      [productId]: [...(current[productId] ?? []), note],
-    }));
-    setNoteDrafts((current) => ({ ...current, [productId]: "" }));
-    void recordEvent("note_added", productId, { note });
+    void saveSelection(productId, () => recordEvent("note_added", productId, { note }), () => {
+      setNotesByProduct((current) => ({ ...current, [productId]: [...(current[productId] ?? []), note] }));
+      setNoteDrafts((current) => current[productId]?.trim() === note ? { ...current, [productId]: "" } : current);
+    });
   }
 
   function openComparison(event: MouseEvent<HTMLButtonElement>, ids: string[]) {
@@ -272,6 +306,10 @@ export function CollaborativeSessionView({
                   compact={embedded}
                   prioritizeImage={product.id === products[0]?.id}
                   favorite={favoriteIds.has(product.id)}
+                  decision={decisions[product.id] ?? "selected"}
+                  pending={pending[product.id] ?? false}
+                  eventError={eventError[product.id] ?? ""}
+                  onDecision={(decision) => changeDecision(product.id, decision)}
                   discussed={discussedIds.has(product.id)}
                   inCompare={compareIds.includes(product.id)}
                   compareFull={compareFull}
@@ -394,6 +432,10 @@ function SessionProductCard({
   compact,
   prioritizeImage,
   favorite,
+  decision,
+  pending,
+  eventError,
+  onDecision,
   discussed,
   inCompare,
   compareFull,
@@ -410,6 +452,10 @@ function SessionProductCard({
   compact: boolean;
   prioritizeImage: boolean;
   favorite: boolean;
+  decision: CustomerDecision;
+  pending: boolean;
+  eventError: string;
+  onDecision: (decision: CustomerDecision) => void;
   discussed: boolean;
   inCompare: boolean;
   compareFull: boolean;
@@ -491,6 +537,7 @@ function SessionProductCard({
             variant="outline"
             aria-pressed={favorite}
             className={cn(productToggle, "aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-ink")}
+            disabled={pending}
             onClick={onFavorite}
           >
             <Heart className={cn("h-4 w-4", favorite && "fill-current", compact && "hidden @min-[14rem]:block")} aria-hidden="true" />
@@ -508,6 +555,17 @@ function SessionProductCard({
           </Button>
         </div>
 
+        {favorite && !compact && (
+          <label className="grid gap-1 text-xs font-medium text-body">
+            Decision
+            <select aria-label={`Decision for ${product.name}`} className="min-h-10 rounded-control border border-hairline bg-surface-card px-2"
+              disabled={pending} value={decision} onChange={(event) => onDecision(event.target.value as CustomerDecision)}>
+              {customerDecisions.map((option) => <option key={option} value={option}>{statusLabels[option]}</option>)}
+            </select>
+          </label>
+        )}
+        {eventError && <p role="alert" className="text-xs text-destructive">{eventError}</p>}
+
         {!compact && (
           <details className="border-t border-hairline">
             <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-body hover:text-ink">
@@ -520,7 +578,7 @@ function SessionProductCard({
                   {product.tags.map((tag) => <Badge key={tag} variant="outline">{tag}</Badge>)}
                 </div>
               )}
-              <Button variant="outline" aria-pressed={discussed} className={cn(productToggle, "justify-self-start px-3")} onClick={onDiscussed}>
+              <Button variant="outline" aria-pressed={discussed} className={cn(productToggle, "justify-self-start px-3")} disabled={pending} onClick={onDiscussed}>
                 <CheckCircle2 className="size-4" aria-hidden="true" />
                 Discussed
               </Button>
@@ -535,7 +593,7 @@ function SessionProductCard({
                   placeholder="Add note"
                   className="min-h-12"
                 />
-                <Button size="icon" variant="outline" onClick={onAddNote} aria-label="Add note">
+                <Button size="icon" variant="outline" disabled={pending || !noteDraft.trim()} onClick={onAddNote} aria-label="Add note">
                   <Send className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>

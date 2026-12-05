@@ -17,7 +17,6 @@ import {
   MessageSquareText,
   MoreHorizontal,
   NotebookPen,
-  Package,
   Plus,
   RotateCcw,
   Search,
@@ -52,6 +51,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
+import { SelectionSummary } from "@/components/sessions/selection-summary";
+import { SessionEstimates } from "@/components/sessions/session-estimates";
 import { apiFetch } from "@/lib/client-api";
 import { useQueueSessionStatus } from "@/components/app/session-sync";
 import { useInvalidateWorkspaceQueries, useSessionsQuery } from "@/lib/queries";
@@ -73,6 +74,7 @@ const activityLabels: Record<SessionEvent["event_type"], string> = {
   session_opened: "Session opened",
   product_viewed: "Product viewed",
   product_shortlisted: "Shortlist updated",
+  product_decision: "Customer decision updated",
   compare_opened: "Comparison opened",
   note_added: "Note added",
   discussed: "Discussion updated",
@@ -218,7 +220,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   const sessions = data?.sessions ?? [];
   const activeCount = sessions.filter((session) => session.status === "active").length;
   const createAction = (
-    <Button asChild>
+    <Button variant={selectedSession ? "outline" : "default"} asChild>
       <Link href="/sessions/create">
         <Plus className="size-4" aria-hidden="true" />
         New session
@@ -478,12 +480,6 @@ function SessionDetail({
   const whatsAppText = encodeURIComponent(
     `Here is your Vizora showroom session: ${url}`,
   );
-  const shortlistedIds = new Set(session.shortlisted_product_ids);
-  const discussedIds = new Set(session.discussed_product_ids);
-  const shortlisted = session.products.filter((product) =>
-    shortlistedIds.has(product.id),
-  );
-  const otherProducts = session.products.filter((product) => !shortlistedIds.has(product.id));
   const notes = getSessionNotes(session);
   const activity = [...session.events]
     .sort(
@@ -531,12 +527,14 @@ function SessionDetail({
           </DropdownMenu>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={onCopy}>
+        <SessionEstimates sessionId={session.id} vendorId={session.vendor_id} />
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button variant="ghost" size="sm" className="px-2" onClick={onCopy}>
             {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
             {copied ? "Copied" : "Copy customer link"}
           </Button>
-          <Button variant="outline" asChild>
+          <Button variant="ghost" size="sm" className="px-2" asChild>
             <a href={url} target="_blank" rel="noreferrer">
               <ExternalLink className="size-4" aria-hidden="true" />
               Open session
@@ -584,35 +582,7 @@ function SessionDetail({
         </div>
       </section>
 
-      <section aria-labelledby="session-shortlist-heading" className="grid gap-3">
-        <h3 id="session-shortlist-heading" className="text-sm font-semibold text-ink">
-          Shortlist · {shortlisted.length}
-        </h3>
-        {shortlisted.length ? (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {shortlisted.map((product) => (
-              <ProductSummary key={product.id} product={product} discussed={discussedIds.has(product.id)} />
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-control border border-dashed border-hairline-strong bg-surface-soft p-5 text-sm leading-6 text-muted">
-            The customer has not shortlisted a product yet.
-          </div>
-        )}
-      </section>
-
-      {otherProducts.length > 0 && (
-        <section aria-labelledby="session-products-heading" className="grid gap-3">
-          <h3 id="session-products-heading" className="text-sm font-semibold text-ink">
-            {shortlisted.length ? "Other shared products" : "Shared products"} · {otherProducts.length}
-          </h3>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {otherProducts.map((product) => (
-              <ProductSummary key={product.id} product={product} discussed={discussedIds.has(product.id)} />
-            ))}
-          </div>
-        </section>
-      )}
+      <SelectionSummary key={session.id} sessionId={session.id} vendorId={session.vendor_id} products={session.products} />
 
       <section aria-labelledby="session-notes-heading" className="grid gap-3">
         <h3 id="session-notes-heading" className="text-sm font-semibold text-ink">
@@ -679,44 +649,6 @@ function SessionDetail({
         )}
       </section>
     </article>
-  );
-}
-
-function ProductSummary({
-  product,
-  discussed,
-}: {
-  product: ProductWithImages;
-  discussed: boolean;
-}) {
-  const image = getPrimaryImage([product]);
-
-  return (
-    <div className="flex items-center gap-3 rounded-control border border-hairline bg-surface-soft p-3">
-      {image ? (
-        <img
-          src={image.public_url}
-          alt=""
-          className="size-12 shrink-0 rounded-control border border-hairline bg-surface-card object-cover"
-        />
-      ) : (
-        <span className="grid size-12 shrink-0 place-items-center rounded-control border border-hairline bg-surface-card text-muted">
-          <Package className="size-5" aria-hidden="true" />
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-ink">{product.name}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span>{product.sku}</span>
-          {discussed ? (
-            <span className="inline-flex items-center gap-1 text-accent">
-              <Heart className="size-3" aria-hidden="true" />
-              Discussed
-            </span>
-          ) : null}
-        </div>
-      </div>
-    </div>
   );
 }
 

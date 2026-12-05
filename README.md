@@ -99,3 +99,7 @@ Evaluate features by whether they improve product selection, customer collaborat
 - No AR.
 - No recommendation engine.
 - No full analytics.
+
+### Estimate worksheet
+
+See [Estimate worksheet](docs/estimate-worksheet.md) for pricing and draft recovery, and [Selection-to-estimate reconciliation](docs/selection-estimate-reconciliation.md) for customer decisions, Sales review, migrations, and tests.

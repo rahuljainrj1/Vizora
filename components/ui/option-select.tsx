@@ -6,23 +6,25 @@ import { cn } from "@/lib/utils";
 
 type Option = { value: string; label: string };
 
-export function OptionSelect({ label, value, onValueChange, options, className }: {
+export function OptionSelect({ label, value, onValueChange, options, className, disabled, placeholder }: {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
   options: readonly Option[];
   className?: string;
+  disabled?: boolean;
+  placeholder?: string;
 }) {
   return (
-    <Select.Root value={value} onValueChange={onValueChange}>
+    <Select.Root disabled={disabled} value={value} onValueChange={onValueChange}>
       <Select.Trigger
         aria-label={label}
         className={cn(
-          "flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-hairline bg-surface-soft px-3 text-left text-sm text-ink hover:border-hairline-strong focus-visible:outline-2 focus-visible:outline-focus-ring data-[state=open]:border-hairline-strong [&>span:first-child]:truncate",
+          "flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-hairline bg-surface-soft px-3 text-left text-sm text-ink disabled:opacity-60 disabled:cursor-not-allowed hover:border-hairline-strong focus-visible:outline-2 focus-visible:outline-focus-ring data-[state=open]:border-hairline-strong [&>span:first-child]:truncate",
           className,
         )}
       >
-        <Select.Value />
+        <Select.Value placeholder={placeholder} />
         <Select.Icon asChild><ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted" /></Select.Icon>
       </Select.Trigger>
       <Select.Portal>

@@ -1,3 +1,6 @@
+import { selectionEventTypes } from "@/lib/schemas/session";
+import { readAll } from "./read-all";
+import { customerDecisionSchema, type CustomerDecision } from "@/lib/estimates/selection";
 import { slugify } from "@/lib/utils";
 import type {
   BootstrapData,
@@ -270,6 +273,11 @@ export async function assertVendorRows(
   if (data?.length !== uniqueIds.length) throw new VendorAccessError("Item not found.", 404);
 }
 
+function checkProductWrite(error: { code: string; message: string } | null) {
+  if (error?.code === "23505") throw new VendorAccessError("A product already uses this SKU.", 409);
+  assertNoError(error);
+}
+
 export async function saveProduct({ client, vendor }: VendorContext, input: ProductInput, productId?: string) {
 
   await Promise.all([
@@ -331,7 +339,7 @@ export async function saveProduct({ client, vendor }: VendorContext, input: Prod
       .eq("id", productId)
       .select("*")
       .single();
-    assertNoError(error);
+    checkProductWrite(error);
     await syncProductOptions(client, vendor.id, productId, input.options);
     return data as Product;
   }
@@ -350,7 +358,7 @@ export async function saveProduct({ client, vendor }: VendorContext, input: Prod
     })
     .select("*")
     .single();
-  assertNoError(error);
+  checkProductWrite(error);
   await syncProductOptions(client, vendor.id, (data as Product).id, input.options);
   return data as Product;
 }
@@ -717,24 +725,24 @@ export async function getCollaborativeSessionBundle(
   const session = await findCustomerSession(client, token);
   if (!session) return null;
 
-  const [vendor, itemsResult, eventsResult] = await Promise.all([
+  const [vendor, membership, events] = await Promise.all([
     client.from("vendors").select("business_name,phone").eq("id", session.vendor_id).single(),
-    client.from("session_products").select("product_id")
-      .eq("vendor_id", session.vendor_id).eq("session_id", session.id).order("sort_order"),
-    client.from("session_events").select("event_type,product_id,metadata")
+    readAll<Pick<SessionProduct, "product_id">>((from, to) => client.from("session_products").select("product_id")
+      .eq("vendor_id", session.vendor_id).eq("session_id", session.id).order("sort_order").order("product_id")
+      .range(from, to)),
+    readAll<Pick<SessionEvent, "event_type" | "product_id" | "metadata">>((from, to) => client.from("session_events")
+      .select("event_type,product_id,metadata")
       .eq("vendor_id", session.vendor_id).eq("session_id", session.id)
-      .in("event_type", ["product_shortlisted", "discussed", "note_added"])
-      .order("created_at", { ascending: true }),
+      .in("event_type", selectionEventTypes)
+      .order("selection_version", { ascending: true, nullsFirst: true }).order("created_at").order("id")
+      .range(from, to)),
   ]);
   assertNoError(vendor.error);
-  assertNoError(itemsResult.error);
-  assertNoError(eventsResult.error);
 
-  const shared = await getSharedProducts(client, session.vendor_id,
-    (itemsResult.data ?? []).map((item) => item.product_id));
+  const shared = await getSharedProducts(client, session.vendor_id, membership.map((item) => item.product_id));
   const productIds = new Set(shared.products.map((product) => product.id));
-  const state = getSessionInteractionState((eventsResult.data ?? []).filter(
-    (event) => productIds.has(event.product_id),
+  const state = getSessionInteractionState(events.filter(
+    (event) => event.product_id !== null && productIds.has(event.product_id),
   ));
   const notesByProduct = Object.fromEntries(
     Object.entries(state.notesByProduct).map(([id, events]) => [
@@ -752,6 +760,7 @@ export async function getCollaborativeSessionBundle(
     shortlistedProductIds: state.shortlistedProductIds,
     discussedProductIds: state.discussedProductIds,
     notesByProduct,
+    decisionsByProduct: state.decisionsByProduct,
   };
 }
 
@@ -821,6 +830,9 @@ export async function recordCustomerSessionEvent(
   if (eventType === "product_shortlisted" || eventType === "discussed") {
     metadata.selected = input.metadata.selected !== false;
   }
+  if (eventType === "product_decision") {
+    metadata.decision = customerDecisionSchema.parse(input.metadata.decision);
+  }
   if (compareIds !== undefined) metadata.compareIds = compareIds;
 
   const { error } = await client.from("session_events").insert({
@@ -830,6 +842,7 @@ export async function recordCustomerSessionEvent(
     product_id: productId ?? null,
     metadata,
   });
+  if (error?.code === "PT409") throw new VendorAccessError(error.message, 409);
   assertNoError(error);
 }
 
@@ -932,15 +945,22 @@ async function findCustomerSession(client: SupabaseAdmin, token: string) {
 
 type InteractionEvent = Pick<SessionEvent, "event_type" | "product_id" | "metadata">;
 
-function getSessionInteractionState(events: InteractionEvent[]) {
+export function getSessionInteractionState(events: InteractionEvent[]) {
   const shortlistState = new Map<string, boolean>();
   const discussedState = new Map<string, boolean>();
+  const decisions = new Map<string, CustomerDecision>();
   const notesByProduct: Record<string, InteractionEvent[]> = {};
 
   for (const event of events) {
     if (event.event_type === "product_shortlisted" && event.product_id) {
       const metadata = getRecordMetadata(event.metadata);
       shortlistState.set(event.product_id, metadata.selected !== false);
+      if (metadata.selected === false) decisions.delete(event.product_id);
+    }
+
+    if (event.event_type === "product_decision" && event.product_id && shortlistState.get(event.product_id)) {
+      const decision = customerDecisionSchema.safeParse(getRecordMetadata(event.metadata).decision);
+      if (decision.success) decisions.set(event.product_id, decision.data);
     }
 
     if (event.event_type === "discussed" && event.product_id) {
@@ -960,10 +980,14 @@ function getSessionInteractionState(events: InteractionEvent[]) {
     shortlistedProductIds: Array.from(shortlistState.entries())
       .filter(([, selected]) => selected)
       .map(([productId]) => productId),
+    removedFromShortlistIds: Array.from(shortlistState.entries())
+      .filter(([, selected]) => !selected)
+      .map(([productId]) => productId),
     discussedProductIds: Array.from(discussedState.entries())
       .filter(([, selected]) => selected)
       .map(([productId]) => productId),
     notesByProduct,
+    decisionsByProduct: Object.fromEntries(decisions),
   };
 }
 
