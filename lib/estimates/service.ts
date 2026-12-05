@@ -53,11 +53,11 @@ export async function getEstimateLibrary({ client, vendor }: VendorContext): Pro
   for (const option of options) {
     const variants = optionsByProduct.get(option.product_id) ?? [];
     const linked = option.linked_product_id ? byId.get(option.linked_product_id) : undefined;
-    variants.push({ id: option.id, label: option.label, sku: option.sku?.trim() || linked?.sku.trim() || "" });
+    variants.push({ id: option.id, label: option.label, sku: option.sku?.trim() || linked?.sku?.trim() || "" });
     optionsByProduct.set(option.product_id, variants);
   }
   return products.map((product) => ({
-    id: product.id, name: product.name, sku: product.sku.trim(), description: product.description ?? "",
+    id: product.id, name: product.name, sku: product.sku?.trim() ?? "", description: product.description ?? "",
     finish: product.finish_color ?? "", variants: optionsByProduct.get(product.id) ?? [],
   }));
 }

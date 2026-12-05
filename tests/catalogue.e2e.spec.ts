@@ -1,6 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { spawn, type ChildProcess } from "node:child_process";
+import { createElement as el } from "react";
+import { Document, Image, Page as PdfPage, Text, renderToFile } from "@react-pdf/renderer";
+import { execFileSync } from "node:child_process";
+import sharp from "sharp";
+import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 
 const path = "tmp/pdfs/vizora-catalog-sample.pdf";
@@ -47,8 +52,9 @@ async function login(page: Page, user: UserFixture) {
   await page.getByLabel("Password", { exact: true }).fill(user.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/catalogue$/);
-  await expect(page.getByRole("heading", { name: "Saved catalogues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Saved catalogues", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "PDF imports" }).click();
+  await expect(page).toHaveURL(/tab=documents/);
   await expect(page.getByRole("button", { name: "Upload Catalogue", exact: true })).toBeVisible();
 }
 
@@ -104,13 +110,18 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (worker && worker.exitCode === null) {
+  if (worker && worker.exitCode === null && worker.signalCode === null) {
     const exited = new Promise(resolve => worker.once("exit", resolve));
     worker.kill("SIGTERM");
-    await exited;
+    const deadline = setTimeout(() => worker.kill("SIGKILL"), 12_000);
+    try {
+      await exited;
+    } finally {
+      clearTimeout(deadline);
+    }
   }
   if (!admin) return;
-  for (const user of [owner, other].filter(Boolean)) {
+  await Promise.all([owner, other].filter(Boolean).map(async user => {
     const vendorResult = await admin.from("vendors").select("id").eq("owner_user_id", user.id).maybeSingle();
     assertSuccess(vendorResult);
     const vendor = vendorResult.data;
@@ -118,19 +129,15 @@ test.afterAll(async () => {
       // Fixtures live in a disposable stack. Remove every object allocated below this test vendor's prefix.
       async function clear(bucket: string, prefix: string) {
         const objects = value(await admin.storage.from(bucket).list(prefix));
-        const paths = [];
-        for (const object of objects) {
-          if (object.id) paths.push(prefix + "/" + object.name);
-          else await clear(bucket, prefix + "/" + object.name);
-        }
+        const paths = objects.filter(object => object.id).map(object => prefix + "/" + object.name);
+        await Promise.all(objects.filter(object => !object.id).map(object => clear(bucket, prefix + "/" + object.name)));
         if (paths.length) value(await admin.storage.from(bucket).remove(paths));
       }
-      await clear("catalogue-sources", vendor.id);
-      await clear("product-images", vendor.id);
+      await Promise.all([clear("catalogue-sources", vendor.id), clear("product-images", vendor.id)]);
       assertSuccess(await admin.from("vendors").delete().eq("id", vendor.id));
     }
     assertSuccess(await admin.auth.admin.deleteUser(user.id));
-  }
+  }));
 });
 
 test("1. Upload a PDF, create a job and persist original, candidate and image", async ({ page }) => {
@@ -144,8 +151,9 @@ test("1. Upload a PDF, create a job and persist original, candidate and image", 
   const job = value(await admin.from("ingestion_jobs").select("vendor_id,document_id,status").eq("id", id).single());
   vendorId = job.vendor_id;
   documentId = job.document_id;
-  const document = value(await admin.from("catalog_documents").select("file_path,page_count").eq("id", documentId).single());
+  const document = value(await admin.from("catalog_documents").select("file_path,page_count,page_previews").eq("id", documentId).single());
   expect(document.page_count).toBe(3);
+  expect(Object.keys(document.page_previews)).toEqual(["1", "2", "3"]);
   const original = value(await admin.storage.from("catalogue-sources").download(document.file_path));
   expect(Buffer.from(await original.arrayBuffer())).toEqual(await readFile(path));
   const candidate = value(await admin.from("catalogue_candidates").select("id,image_path,preview_path,source_page,original")
@@ -153,7 +161,7 @@ test("1. Upload a PDF, create a job and persist original, candidate and image", 
   candidateId = candidate.id;
   expect(candidate.source_page).toBe(3);
   expect(candidate.image_path).toBeNull();
-  expect(value(await admin.storage.from("product-images").download(candidate.original.sources[0].image)).size).toBeGreaterThan(1000);
+  expect(value(await admin.storage.from("product-images").download(candidate.original.imageOptions[0].image)).size).toBeGreaterThan(1000);
   expect(value(await admin.storage.from("catalogue-sources").download(candidate.preview_path)).size).toBeGreaterThan(1000);
   expect(await active(page)).toEqual([]);
   const completion = page.getByRole("status").filter({ hasText: "Catalogue ready for review" });
@@ -165,16 +173,20 @@ test("2. Review the source page and save corrected product fields", async ({ pag
   await login(page, owner);
   const review = await openReview(page, "manufacturer.pdf");
   await expect(review.getByRole("img", { name: "Preview of page 3" })).toBeVisible();
-  await expect(review.getByRole("img", { name: "Source page used as product image" })).toBeVisible();
+  await expect(review.getByText("No image selected", { exact: true })).toBeVisible();
   await expect(review.getByRole("link", { name: "Open original PDF" })).toBeVisible();
   await expect.poll(() => review.getByRole("img", { name: "Preview of page 3" }).evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await review.getByRole("button", { name: "Previous page" }).click();
+  await expect(review.getByRole("img", { name: "Preview of page 2" })).toBeVisible();
+  await review.getByRole("button", { name: "Next page" }).click();
   await review.getByLabel("Product name", { exact: true }).fill("Corrected sample railing");
   await review.getByLabel("Colour", { exact: true }).fill("Pearl white");
   const before = value(await admin.from("catalogue_candidates").select("image_path,original").eq("id", candidateId).single());
-  const bytes = value(await admin.storage.from("product-images").download(before.original.sources[0].image));
+  const bytes = await sharp({ create: { width: 160, height: 120, channels: 3, background: "#ece3cc" } })
+    .png().toBuffer();
   await review.getByLabel("Category", { exact: true }).fill("Cabinet finish");
   await review.getByLabel("Replace image", { exact: true }).setInputFiles({
-    name: "correction.png", mimeType: "image/png", buffer: Buffer.from(await bytes.arrayBuffer()),
+    name: "correction.png", mimeType: "image/png", buffer: bytes,
   });
   await review.getByRole("button", { name: "Save corrections" }).click();
   await expect(review).toBeHidden();
@@ -184,12 +196,23 @@ test("2. Review the source page and save corrected product fields", async ({ pag
   expect(candidate.original.fields.name).toBe("FLUTED STONE RAILING");
   expect(candidate.original_image_path).toBe(before.image_path);
   expect(candidate.image_path).not.toBe(before.image_path);
-  expect(value(await admin.storage.from("product-images").download(candidate.image_path)).size).toBe(bytes.size);
+  expect(value(await admin.storage.from("product-images").download(candidate.image_path)).size).toBe(bytes.byteLength);
+  await page.reload();
+  await page.getByRole("button", { name: "Review", exact: true }).first().click();
+  await expect(review.getByLabel("Colour", { exact: true })).toHaveValue("Pearl white");
+  await expect(review.getByLabel("Category", { exact: true })).toHaveValue("Cabinet Finishes");
+  await expect(review.getByRole("img", { name: "Selected product image" })).toBeVisible();
+  await review.getByRole("button", { name: "Mark reviewed" }).click();
+  await expect(review).toBeHidden();
 });
 
 test("3. Bulk-approve selected products and return only active compatible products", async ({ page }) => {
   await login(page, owner);
+  await expect(page.getByText("manufacturer.pdf", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^Review queue/ }).click();
+  await expect(page.getByRole("heading", { name: "Review queue", exact: true })).toBeVisible();
+  await page.getByRole("combobox", { name: "Review status" }).click();
+  await page.getByRole("option", { name: "Ready for approval" }).click();
   await page.getByRole("checkbox", { name: "Select Corrected sample railing" }).check();
   await page.getByRole("button", { name: "Approve selected (1)" }).click();
   await expect(page.getByText("Selected products approved.")).toBeVisible();
@@ -228,6 +251,8 @@ test("4. Flag a duplicate SKU and block duplicate publication", async ({ page })
   await upload(page, "duplicate.pdf");
   const review = await openReview(page, "duplicate.pdf");
   await expect(review.getByText("Matching SKU", { exact: false })).toBeVisible();
+  const manual = await page.request.post("/api/products", { data: { sku: " rail-01 ", name: "Manual duplicate" } });
+  expect(manual.status()).toBe(409);
   await review.getByRole("button", { name: "Approve product" }).click();
   await expect(review.getByRole("alert")).toContainText("already uses this SKU");
   await review.getByRole("button", { name: "More actions" }).click();
@@ -246,6 +271,8 @@ test("5. Retry a failed extraction without duplicating candidates", async ({ pag
   value(await admin.storage.from("catalogue-sources").update(document.file_path, await readFile(path), { contentType: "application/pdf" }));
   await jobCard.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(jobCard.getByText("Ready for review")).toBeVisible();
+  const repeated = await page.request.post("/api/catalogue", { data: { action: "retry", id } });
+  expect(repeated.status()).toBe(409);
   const rows = value(await admin.from("catalogue_candidates").select("id").eq("document_id", job.document_id));
   expect(rows).toHaveLength(1);
   expect(await active(page)).toHaveLength(1);
@@ -258,6 +285,7 @@ test("6. Isolate tenant data and prevent direct access to original files and ass
   expect((await jobs.json()).data.jobs).toEqual([]);
   const review = await page.request.get("/api/catalogue?view=review&document=" + documentId);
   expect((await review.json()).data.candidates).toEqual([]);
+  expect((await page.request.get(`/api/catalogue?view=page&document=${documentId}&page=1`)).status()).toBe(404);
   const approve = await page.request.post("/api/catalogue", { data: { action: "approve", ids: [candidateId] } });
   expect(approve.status()).toBe(409);
 
@@ -273,7 +301,72 @@ test("6. Isolate tenant data and prevent direct access to original files and ass
   }
 });
 
-test("7. Search by SKU and name, filter by category and browse archived products", async ({ page }) => {
+test("7. Approve a scanned product independently and keep an unassigned image empty", async ({ page }, testInfo) => {
+  await login(page, other);
+  const source = testInfo.outputPath("scan-source.pdf");
+  const raster = testInfo.outputPath("scan");
+  const scan = testInfo.outputPath("scan.pdf");
+  const makePage = (child: React.ReactNode) => el(Document, null,
+    el(PdfPage, { size: "A5", style: { padding: 30 } }, child));
+  await renderToFile(makePage(el(Text, { style: { fontSize: 16 } },
+    `Product: Quartz Worktop
+SKU: SCAN-77
+Material: Quartz
+Finish: Polished`)), source);
+  execFileSync("pdftoppm", ["-scale-to", "1500", "-png", "-singlefile", source, raster]);
+  await renderToFile(makePage(el(Image, { src: raster + ".png", style: { width: "100%" } })), scan);
+  const jobId = await upload(page, "scanned.pdf", await readFile(scan));
+  const review = await openReview(page, "scanned.pdf");
+  await expect(review.getByText("Local OCR", { exact: true })).toBeVisible();
+  await expect(review.getByLabel("SKU", { exact: true })).toHaveValue("SCAN-77");
+  await expect(review.getByText("No image selected", { exact: true })).toBeVisible();
+  await review.getByRole("button", { name: "Approve product" }).click();
+  await expect(review).toBeHidden();
+
+  const job = value(await admin.from("ingestion_jobs").select("document_id").eq("id", jobId).single());
+  const candidate = value(await admin.from("catalogue_candidates").select("id,product_id,preview_path")
+    .eq("document_id", job.document_id).single());
+  expect(candidate.preview_path).toBeTruthy();
+  const again = await page.request.post("/api/catalogue", { data: { action: "approve", ids: [candidate.id] } });
+  expect(again.ok()).toBe(true);
+  expect(await active(page)).toHaveLength(1);
+  expect(value(await admin.from("product_images").select("id").eq("product_id", candidate.product_id))).toEqual([]);
+});
+
+test("8. Bulk approve two confirmed products and leave same-PDF SKU conflicts in review", async ({ page }, testInfo) => {
+  await login(page, other);
+  const pdf = testInfo.outputPath("same-pdf-conflicts.pdf");
+  await renderToFile(el(Document, null, el(PdfPage, { size: "A5", style: { padding: 24 } },
+    el(Text, { style: { fontSize: 13 } }, [
+      "Product: Concealed Hinge", "SKU: D-77",
+      "Product: Cabinet Hinge", "SKU: d-77",
+      "Product: Pantry Cabinet", "SKU: P-91",
+      "Product: Quartz Slab", "SKU: Q-12", "Price: INR 800 per sq ft",
+    ].join("\n")))), pdf);
+  await upload(page, "same-pdf-conflicts.pdf", await readFile(pdf));
+  const job = page.locator("article").filter({ hasText: "same-pdf-conflicts.pdf" });
+  await job.getByRole("button", { name: "Review products" }).click();
+  const review = page.getByRole("dialog");
+  for (const name of ["Pantry Cabinet", "Quartz Slab"]) {
+    await page.locator("article").filter({ hasText: name }).getByRole("button", { name: "Review", exact: true }).click();
+    await review.getByRole("button", { name: "Mark reviewed" }).click();
+    await expect(review).toBeHidden();
+  }
+  await page.locator("article").filter({ hasText: "Concealed Hinge" }).getByRole("button", { name: "Review", exact: true }).click();
+  await expect(review.getByText(/Matching candidate SKU.*Cabinet Hinge/)).toBeVisible();
+  await review.getByRole("button", { name: "Mark reviewed" }).click();
+  await expect(review).toBeHidden();
+  await page.getByRole("combobox", { name: "Review status" }).click();
+  await page.getByRole("option", { name: "Ready for approval" }).click();
+  for (const name of ["Pantry Cabinet", "Quartz Slab", "Concealed Hinge"]) {
+    await page.getByRole("checkbox", { name: `Select ${name}` }).check();
+  }
+  await page.getByRole("button", { name: "Approve selected (2)" }).click();
+  await expect(page.getByText("2 approved. 1 still require review.")).toBeVisible();
+  expect((await active(page)).map((product: { sku: string }) => product.sku).sort()).toEqual(["P-91", "Q-12", "SCAN-77"]);
+});
+
+test("9. Search by SKU and name, filter by category and browse archived products", async ({ page }) => {
   await login(page, owner);
   await page.getByRole("link", { name: "Products", exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Search products" });
@@ -284,7 +377,7 @@ test("7. Search by SKU and name, filter by category and browse archived products
   await search.fill("sample rail");
   await expect(page.getByRole("button", { name: "Corrected sample railing" })).toBeVisible();
   await page.getByRole("combobox", { name: "Category", exact: true }).click();
-  await page.getByRole("option", { name: "Cabinet finish", exact: true }).click();
+  await page.getByRole("option", { name: "Cabinet Finishes", exact: true }).click();
   await page.getByRole("button", { name: "List view", exact: true }).click();
   const product = page.getByRole("row").filter({ hasText: "Corrected sample railing" });
   await expect(product).toBeVisible();
@@ -308,7 +401,7 @@ test("7. Search by SKU and name, filter by category and browse archived products
   await expect(page.getByRole("region", { name: "Kitchen preview" })).toBeVisible();
 });
 
-test("8. Apply a signed showroom texture and restore it after the product is archived", async ({ page }) => {
+test("10. Apply a signed showroom texture and restore it after the product is archived", async ({ page }) => {
   await login(page, owner);
   const [product] = await active(page, "?surface=cabinet&search=RAIL-01");
   expect(product).toBeDefined();
@@ -349,23 +442,4 @@ test("8. Apply a signed showroom texture and restore it after the product is arc
   await expect(apply).toHaveCount(0);
   await expect(summary).toContainText("Corrected sample railing · SKU RAIL-01");
   await expect.poll(async () => (await canvas.screenshot()).equals(saved)).toBe(true);
-});
-
-test("9. Approving without a product photo uses the source page as the primary image", async ({ page }) => {
-  await login(page, other);
-  const jobId = await upload(page, "source-page-fallback.pdf");
-  const review = await openReview(page, "source-page-fallback.pdf");
-  await expect(review.getByRole("img", { name: "Source page used as product image" })).toBeVisible();
-  await review.getByRole("button", { name: "Approve product" }).click();
-  await expect(review).toBeHidden();
-
-  const job = value(await admin.from("ingestion_jobs").select("document_id").eq("id", jobId).single());
-  const candidate = value(await admin.from("catalogue_candidates").select("product_id,preview_path")
-    .eq("document_id", job.document_id).single());
-  const image = value(await admin.from("product_images").select("storage_path,asset_metadata").eq("product_id", candidate.product_id)
-    .eq("is_primary", true).single());
-  expect(image.asset_metadata.origin).toBe("source_page_fallback");
-  const preview = value(await admin.storage.from("catalogue-sources").download(candidate.preview_path));
-  const primary = value(await admin.storage.from("product-images").download(image.storage_path));
-  expect(Buffer.from(await primary.arrayBuffer())).toEqual(Buffer.from(await preview.arrayBuffer()));
 });

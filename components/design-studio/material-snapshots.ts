@@ -54,7 +54,7 @@ export async function captureSelection(
     ...option.reference,
     snapshot: {
       id, designId, surfaceId: surface, selectedAt: new Date().toISOString(),
-      name: product.name, sku: product.sku, variant: variant?.label ?? null,
+      name: product.name, sku: product.sku ?? "", variant: variant?.label ?? null,
       brand: product.brand, manufacturer: product.manufacturer, collection: product.collection,
       description: product.description, dimensions: product.catalogue_attributes?.dimensions ?? null,
       material: product.material_type, finish: product.catalogue_attributes?.finish ?? null,

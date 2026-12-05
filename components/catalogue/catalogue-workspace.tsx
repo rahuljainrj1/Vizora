@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- Existing product images use private signed URLs. */
 
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Boxes, ChevronRight, ClipboardCheck, FileText, Grid2X2, ImageIcon, List, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
@@ -23,10 +23,12 @@ import { useWorkspaceScope } from "@/components/app/query-provider";
 import { readProductColour } from "@/lib/product-colour";
 import { cn } from "@/lib/utils";
 import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
+import { taxonomy } from "@/lib/catalogue/identification.mjs";
 import type { CatalogueJob, CatalogueProduct, ProductOverviewStats, ProductPage, ReviewCandidate } from "@/lib/catalogue/types";
 import { ProductFormDialog, type ProductFormPayload } from "@/components/products/product-form-dialog";
 import { ProductPhotoUploadError, saveProductEntry } from "@/lib/product-editor";
 import { ProductOverview } from "./product-overview";
+import { SourcePagePreview } from "./source-page-preview";
 import { UploadDialog } from "./upload-dialog";
 import { ReviewDialog, catalogueAction } from "./review-dialog";
 import { useCatalogueImportNotifications } from "./import-notifications";
@@ -35,6 +37,8 @@ const endpoint = "/api/catalogue";
 const size = 24;
 const date = (value: string) => new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" });
 const statusLabel = (status: string) => status.replaceAll("_", " ").replace(/^./, letter => letter.toUpperCase());
+
+const hasSkuConflict = (candidate: ReviewCandidate) => candidate.duplicates.some(item => item.reason === "Matching SKU" || item.reason === "Matching candidate SKU");
 
 type Metrics = { total: number; active: number; draft: number; pending: number };
 
@@ -57,6 +61,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   const queryClient = useQueryClient();
   const invalidateExisting = useInvalidateWorkspaceQueries();
   const params = useSearchParams();
+  const router = useRouter();
   const isProducts = initialTab === "products";
   const isMobile = useIsMobile();
   const [mobileOverview, setMobileOverview] = useState(false);
@@ -80,6 +85,10 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("active");
   const [reviewStatus, setReviewStatus] = useState("pending_review");
+  const [reviewSearch, setReviewSearch] = useState("");
+  const [reviewCategory, setReviewCategory] = useState("");
+  const [batchCategory, setBatchCategory] = useState("");
+  const [sourceDocument, setSourceDocument] = useState<CatalogueJob | null>(null);
   const [reviewDocument, setReviewDocument] = useState<CatalogueJob | null>(null);
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
@@ -95,7 +104,10 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   const products = useCatalogue<ProductPage>("products", { search, category, status: status === "all" ? "" : status, offset: String(offset) }, tab === "products");
   const jobs = useCatalogue<{ jobs: CatalogueJob[]; count: number }>("jobs", { offset: String(tab === "documents" ? offset : 0) }, !isProducts);
   const review = useCatalogue<{ candidates: ReviewCandidate[]; count: number }>("review",
-    { document: documentId, status: reviewStatus, offset: String(offset) }, tab === "review");
+    { document: documentId, status: reviewStatus, search: reviewSearch, category: reviewCategory, offset: String(offset) }, tab === "review");
+  const selectedReviews = review.data?.candidates.filter(candidate => selected.includes(candidate.id)) ?? [];
+  const eligibleIds = selectedReviews.filter(candidate => candidate.ready && candidate.fields.name && !hasSkuConflict(candidate))
+    .map(candidate => candidate.id);
   const listedProduct = products.data?.products.find(product => product.id === activeProductId);
   const detailQuery = useCatalogue<ProductPage>("products", { productId: activeProductId ?? "" },
     isProducts && !!activeProductId && !listedProduct && !products.isLoading);
@@ -135,7 +147,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     if (document) url.searchParams.set("document", document.document_id);
     else url.searchParams.delete("document");
     if (url.href !== window.location.href) {
-      window.history.pushState(null, "", url);
+      router.push(url.pathname + url.search + url.hash, { scroll: false });
       importsScroll.current?.scrollTo({ top: 0 });
     }
     setOffset(0);
@@ -164,10 +176,10 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     setMessage("");
     setActionError("");
     try {
-      await catalogueAction(payload);
+      const result = await catalogueAction(payload) as { approved?: number; skipped?: number } | null;
       setSelected([]);
       if (clearActive) setActiveProductId(null);
-      setMessage(success);
+      setMessage(result?.skipped ? `${result.approved} approved. ${result.skipped} still require review.` : success);
       onSuccess?.();
       invalidate(true);
     } catch (failure) {
@@ -300,7 +312,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
               <div className="grid gap-3 @container">
                 {jobs.data.jobs.map(job => <DocumentDetails key={job.id} job={job} busy={busy}
                   retry={() => void act({ action: "retry", id: job.id }, "Document queued for retry.", false, () => trackImport(job.id, jobName(job)))}
-                  openReview={() => go("review", job)}
+                  openReview={() => go("review", job)} openSource={() => setSourceDocument(job)}
                   requestDelete={isOwner ? () => { setDeleteError(""); setDeletingImport(job); } : undefined} />)}
               </div>
             </>}
@@ -309,40 +321,65 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
           <div className="grid gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <OptionSelect label="Review status" className="w-full sm:w-52" value={reviewStatus} onValueChange={value => { setReviewStatus(value); setOffset(0); setSelected([]); }}
-                options={[{ value: "pending_review", label: "Pending review" }, { value: "draft", label: "Draft" }, { value: "rejected", label: "Rejected" }]} />
+                options={[{ value: "pending_review", label: "Review required" }, { value: "ready", label: "Ready for approval" },
+                  { value: "draft", label: "Draft" }, { value: "active", label: "Approved" }, { value: "rejected", label: "Rejected" }]} />
+              <Input type="search" className="w-full sm:w-56" aria-label="Search candidates" placeholder="Search name or SKU" value={reviewSearch}
+                onChange={event => { setReviewSearch(event.target.value); setOffset(0); setSelected([]); }} />
+              <OptionSelect label="Review category" className="w-full sm:w-52" value={reviewCategory || "all"}
+                onValueChange={value => { setReviewCategory(value === "all" ? "" : value); setOffset(0); setSelected([]); }}
+                options={[{ value: "all", label: "All categories" }, { value: "uncategorized", label: "Uncategorized" },
+                  ...Object.keys(taxonomy).map(value => ({ value, label: value }))]} />
               {documentId && <Button variant="outline" className="max-w-full" aria-label={`Clear document filter for ${documentName}`} onClick={() => go("review")}>
                 <span className="truncate">{documentName}</span><X size={16} className="shrink-0" aria-hidden="true" />
               </Button>}
               {selected.length > 0 && <div className="flex flex-wrap gap-2 sm:ml-auto">
                 <Button variant="outline" loading={busy} onClick={() => void act({ action: "reject", ids: selected }, "Selected products rejected.")}>Reject selected</Button>
-                <Button loading={busy} onClick={() => void act({ action: "approve", ids: selected }, "Selected products approved.")}>Approve selected ({selected.length})</Button>
+                <Button disabled={!eligibleIds.length} loading={busy} onClick={() => void act({ action: "approve", ids: eligibleIds },
+                  eligibleIds.length === selected.length ? "Selected products approved." :
+                    `${eligibleIds.length} approved. ${selected.length - eligibleIds.length} still require review.`)}>Approve selected ({eligibleIds.length})</Button>
+                <OptionSelect label="Reassign category" value={batchCategory || "choose"}
+                  onValueChange={value => setBatchCategory(value === "choose" ? "" : value)}
+                  options={[{ value: "choose", label: "Reassign category" }, { value: "uncategorized", label: "Uncategorized" },
+                    ...Object.keys(taxonomy).map(value => ({ value, label: value }))]} />
+                <Button variant="outline" disabled={!batchCategory || busy} onClick={() => void act({ action: "batchCategory",
+                  ids: selected, category: batchCategory === "uncategorized" ? null : batchCategory },
+                  "Category updated. Confirm the revised reviews before approval.", false, () => setBatchCategory(""))}>Apply category</Button>
               </div>}
             </div>
             {review.data && <p role="status" className="text-sm font-medium text-muted">{review.data.count} {review.data.count === 1 ? "candidate" : "candidates"}</p>}
             {review.data && !review.data.candidates.length && <Empty title="No products in this queue"><p>{documentId ? "There are no products for this document and status." : "Extracted candidates appear here when a document is ready for review."}</p></Empty>}
             {review.data?.candidates.length ? <Card className="divide-y divide-hairline overflow-hidden">
               {review.data.candidates.map(candidate => <article key={candidate.id} className="flex flex-wrap items-center gap-3 px-3 py-3.5 sm:flex-nowrap sm:px-4">
-                {candidate.status !== "rejected" && <input type="checkbox" className="size-4 shrink-0 accent-accent" aria-label={`Select ${candidate.fields.name || candidate.fields.sku || "unnamed candidate"}`} checked={selected.includes(candidate.id)} disabled={!candidate.fields.name || busy}
+                {candidate.status !== "rejected" && candidate.status !== "active" && <input type="checkbox" className="size-4 shrink-0 accent-accent" aria-label={`Select ${candidate.fields.name || candidate.fields.sku || "unnamed candidate"}`} checked={selected.includes(candidate.id)} disabled={busy}
                   onChange={event => setSelected(previous => event.target.checked ? [...previous, candidate.id] : previous.filter(id => id !== candidate.id))} />}
-                <div className="size-14 shrink-0 overflow-hidden rounded-control border border-hairline"><ProductImage url={candidate.imageUrl ?? candidate.previewUrl} /></div>
+                <div className="size-14 shrink-0 overflow-hidden rounded-control border border-hairline"><ProductImage url={candidate.imageUrl} /></div>
                 <div className="min-w-0 flex-1 basis-32">
                   <p className="break-words text-sm font-semibold">{candidate.fields.name || "Unnamed product"}</p>
                   <p className="mt-0.5 break-words text-xs text-muted">{candidate.documentName} · Page {candidate.source_page}</p>
                   <p className="mt-1 break-words text-xs text-body">
                     {candidate.fields.sku ? <span className="font-medium tabular-nums">{candidate.fields.sku}</span> : <span>No SKU</span>}
-                    {candidate.fields.category && <span> · {[candidate.fields.category, candidate.fields.subcategory].filter(Boolean).join(" / ")}</span>}
+                    <span> · {[candidate.fields.category, candidate.fields.subcategory].filter(Boolean).join(" / ") || "Uncategorized"}</span>
                   </p>
-                  {candidate.original.confidence === "low" && candidate.status !== "rejected" && <Badge variant="warning" className="mt-1 mr-1">Low confidence</Badge>}
+                  {candidate.status === "pending_review" && <Badge variant={candidate.ready && !hasSkuConflict(candidate) ? "success" : "warning"} className="mt-1 mr-1">
+                    {candidate.ready && !hasSkuConflict(candidate) ? "Ready for approval" : "Review required"}
+                  </Badge>}
                   {candidate.duplicates.length > 0 && <Badge variant="warning" className="mt-1">Possible duplicate</Badge>}
                   {candidate.decision && <p className="mt-1 text-xs text-muted">{statusLabel(candidate.decision)}</p>}
                 </div>
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => setReviewing(candidate)}>{candidate.status === "rejected" ? "View evidence" : "Review"}</Button>
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => setReviewing(candidate)}>{candidate.status === "rejected" || candidate.status === "active" ? "View evidence" : "Review"}</Button>
               </article>)}
             </Card> : null}
           </div>
         )}
         {pagination}
       </div>
+      {sourceDocument && <Dialog open onOpenChange={open => { if (!open) setSourceDocument(null); }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+          <DialogTitle>{jobName(sourceDocument)}</DialogTitle>
+          <DialogDescription>Inspect the uploaded source pages.</DialogDescription>
+          <SourcePagePreview documentId={sourceDocument.document_id} pageCount={sourceDocument.catalog_documents.page_count ?? 1} />
+        </DialogContent>
+      </Dialog>}
       {deletingImport && <Dialog open onOpenChange={open => { if (!open && !busy) setDeletingImport(null); }}>
         <DialogContent className="max-w-md gap-0">
           <DialogHeader>
@@ -502,8 +539,8 @@ function jobName(job: CatalogueJob) {
   return job.catalog_documents.hints.catalogueName || job.catalog_documents.name;
 }
 
-function DocumentDetails({ job, busy, retry, openReview, requestDelete }: {
-  job: CatalogueJob; busy: boolean; retry: () => void; openReview: () => void; requestDelete?: () => void;
+function DocumentDetails({ job, busy, retry, openReview, openSource, requestDelete }: {
+  job: CatalogueJob; busy: boolean; retry: () => void; openReview: () => void; openSource: () => void; requestDelete?: () => void;
 }) {
   const document = job.catalog_documents;
   const found = document.catalogue_candidates?.[0]?.count;
@@ -536,6 +573,7 @@ function DocumentDetails({ job, busy, retry, openReview, requestDelete }: {
       <Badge variant={state.variant}>{state.label}</Badge>
       {!working && found !== undefined && <span className="text-xs tabular-nums text-muted">{found} {found === 1 ? "product" : "products"} found</span>}
       {(job.status === "failed" || emptyImport) && <Button size="sm" variant="outline" disabled={busy} onClick={retry}>Retry</Button>}
+      {!working && !!document.page_count && <Button size="sm" variant="outline" onClick={openSource}>Browse source</Button>}
       {job.status === "review_required" && <Button size="sm" variant="outline" onClick={openReview}>Review products <ArrowRight size={14} aria-hidden="true" /></Button>}
       {!working && requestDelete && <Button size="icon" variant="ghost" className="size-9 text-muted hover:text-danger" disabled={busy}
         aria-label={`Delete import ${jobName(job)}`} title="Delete import" onClick={requestDelete}><Trash2 size={16} aria-hidden="true" /></Button>}
@@ -544,6 +582,12 @@ function DocumentDetails({ job, busy, retry, openReview, requestDelete }: {
       <progress className="h-1.5 min-w-0 flex-1 accent-accent" aria-label={`Extraction progress for ${jobName(job)}`} max={100} value={job.progress} />
       <span className="text-xs tabular-nums text-muted">{job.progress}%</span>
     </div>}
+    {!!job.extraction_issues?.length && <details className="col-span-full text-xs text-muted">
+      <summary className="cursor-pointer">Extraction issues ({job.extraction_issues.length})</summary>
+      <ul className="mt-1 list-disc pl-4">{job.extraction_issues.map((issue, index) => <li key={index}>
+        Page {issue.page}{issue.ordinal !== undefined ? ` · Candidate ${issue.ordinal + 1}` : ""} · {statusLabel(issue.step)}
+      </li>)}</ul>
+    </details>}
     {state.detail && <p className={cn("col-span-full border-t border-hairline pt-2 text-xs leading-5",
       job.status === "failed" ? "text-danger" : "text-muted")}>{state.detail}</p>}
   </article>;
@@ -666,6 +710,7 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
       ["Overall dimensions", attributes.dimensions], ["Thickness", attributes.thickness],
       ["Length", attributes.length], ["Width", attributes.width], ["Height", attributes.height], ["Unit", attributes.unit],
     ] },
+    { name: "Pricing", fields: [["Price", attributes.price], ["Currency", attributes.currency], ["Pricing unit", attributes.pricingUnit]] },
     { name: "Product information", fields: [
       ["Brand", product.brand], ["Manufacturer", product.manufacturer],
       ["Collection", product.collection], ["Model", attributes.model],
@@ -679,7 +724,7 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
         {product.category && <p className="mb-1 text-xs font-medium text-muted">{[product.category, attributes.subcategory].filter(Boolean).join(" / ")}</p>}
         <h2 className="break-words text-2xl font-semibold leading-tight tracking-tight @lg:text-3xl">{product.name}</h2>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <p className="break-all text-sm tabular-nums text-muted">{product.sku}</p>
+          <p className="break-all text-sm tabular-nums text-muted">{product.sku ?? "No supplier SKU"}</p>
           {product.status === "archived" && <Badge variant="outline">Archived</Badge>}
         </div>
       </div>

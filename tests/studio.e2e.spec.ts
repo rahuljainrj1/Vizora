@@ -91,7 +91,7 @@ test("browses and applies catalogue finishes independently, then saves original 
       ? [...(archived ? [] : [cabinetProduct]), photographOnly]
       : [worktopProduct]).filter(product =>
         (!params.has("productId") || params.get("productId") === product.id) &&
-        (!params.has("search") || product.sku.includes(params.get("search")!)));
+        (!params.has("search") || product.sku?.includes(params.get("search")!)));
     if (rejectCabinet && params.get("productId") === productId) products.splice(0, products.length, worktopProduct);
     return route.fulfill({ json: { data: { products, count: products.length, categories: [] } } });
   });

@@ -62,7 +62,7 @@ begin
     then raise exception 'Duplicate name and brand were not detected'; end if;
   update public.catalogue_candidates set fields = '{"name":"Second"}' where id = unnamed;
   if public.catalogue_decide(tenant,array[unnamed],'approve') <> 1 then raise exception 'Optional SKU blocked approval'; end if;
-  if not exists(select 1 from public.products where vendor_id = tenant and name = 'Second' and sku like 'VIZ-%')
+  if not exists(select 1 from public.products where vendor_id = tenant and name = 'Second' and sku is null)
     then raise exception 'Optional SKU blocked approval'; end if;
   if (select status from public.ingestion_jobs where id = job) <> 'completed' then raise exception 'Job did not complete after review'; end if;
   insert into public.products(vendor_id,sku,name) values (other,'P-100','Other tenant uses same SKU');
@@ -192,5 +192,95 @@ begin
     then raise exception 'Approved product lost'; end if;
   if has_function_privilege('authenticated','public.catalogue_delete_import(uuid,uuid)','EXECUTE')
     then raise exception 'Authenticated role can bypass review checks'; end if;
+end $$;
+rollback;
+
+begin;
+do $$
+declare
+  tenant uuid := gen_random_uuid();
+  other uuid := gen_random_uuid();
+  doc uuid := gen_random_uuid();
+  job uuid;
+  claimed public.ingestion_jobs;
+  chosen uuid;
+  duplicate uuid;
+  published uuid;
+  reviewed timestamptz := clock_timestamp();
+  summary jsonb;
+begin
+  insert into public.vendors(id,business_name) values (tenant,'Production review'), (other,'Other production review');
+  job := public.catalogue_enqueue(tenant,doc,'review.pdf',tenant::text || '/review.pdf',100,'{}');
+  select * into claimed from public.catalogue_claim();
+  if not public.catalogue_finish_review(job,claimed.lease,3, '[
+      {"page":1,"ordinal":0,"original":{"fields":{"sku":"W-1"},"sources":[{"page":1,"evidence":"SKU: W-1"}]},
+        "fields":{"name":"Worktop","sku":"W-1","price":"450","currency":"INR"},"asset":{}},
+      {"page":2,"ordinal":0,"original":{},"fields":{"name":"Other worktop","sku":" w-1 "},"asset":{}}
+    ]', jsonb_build_object('1', tenant::text || '/page-1.jpg'), '[{"page":3,"step":"preview"}]')
+    then raise exception 'Finish with partial failure failed'; end if;
+  select id into chosen from public.catalogue_candidates where document_id = doc and source_page = 1;
+  select id into duplicate from public.catalogue_candidates where document_id = doc and source_page = 2;
+  if not exists (select from public.catalogue_review_conflicts(tenant, array[chosen]) where reason = 'Matching candidate SKU')
+    then raise exception 'Case-variant candidates were not flagged'; end if;
+  if (public.catalogue_publish_review(tenant,array[chosen])->>'approved')::int <> 0 then raise exception 'Unreviewed candidate published'; end if;
+  update public.catalogue_candidates set reviewed_at = reviewed, updated_at = reviewed where id = chosen;
+  if (public.catalogue_publish_review(tenant,array[chosen])->>'approved')::int <> 0 then raise exception 'Duplicate candidate published'; end if;
+  if public.catalogue_batch_category(tenant,array[chosen],'Countertops') <> 1 then raise exception 'Batch category failed'; end if;
+  if exists(select from public.catalogue_candidates where id = chosen and reviewed_at is not null) then raise exception 'Batch edit retained approval'; end if;
+  perform public.catalogue_decide(tenant,array[duplicate],'duplicate');
+  update public.catalogue_candidates set reviewed_at = reviewed, updated_at = reviewed where id = chosen;
+  summary := public.catalogue_publish_review(tenant,array[chosen],reviewed);
+  if summary->>'approved' <> '1' then raise exception 'Reviewed product did not publish: %', summary; end if;
+  select product_id into published from public.catalogue_candidates where id = chosen;
+  if not exists (select from public.products where id = published
+    and catalogue_attributes->>'price' = '450'
+    and catalogue_attributes#>>'{importEvidence,0,sources,0,evidence}' = 'SKU: W-1') then
+    raise exception 'Product lost commercial information or source evidence';
+  end if;
+  if exists (select from public.product_images where product_id = published) then raise exception 'Unexpected product image'; end if;
+  if (public.catalogue_publish_review(tenant,array[chosen],reviewed)->>'approved')::int <> 1 then raise exception 'Approval replay failed'; end if;
+  if (public.catalogue_publish_review(other,array[chosen],reviewed)->>'approved')::int <> 0 then raise exception 'Cross-tenant approval'; end if;
+  if has_function_privilege('authenticated','public.catalogue_publish_review(uuid,uuid[],timestamptz,uuid)','EXECUTE')
+    then raise exception 'Client could publish independently of application authorization'; end if;
+end $$;
+rollback;
+
+begin;
+do $$
+declare
+  tenant uuid := gen_random_uuid();
+  doc uuid := gen_random_uuid();
+  existing uuid;
+  candidate uuid;
+  version timestamptz := clock_timestamp();
+  first_image text;
+  second_image text;
+begin
+  first_image := tenant::text || '/' || doc::text || '/front.jpg';
+  second_image := tenant::text || '/' || doc::text || '/back.jpg';
+  insert into public.vendors(id,business_name) values (tenant,'Update conflict');
+  perform public.catalogue_enqueue(tenant,doc,'update.pdf',tenant::text || '/update.pdf',100,'{}');
+  insert into public.products(vendor_id,sku,name,description) values (tenant,'Old-1','Existing','Keep this description')
+    returning id into existing;
+  insert into public.catalogue_candidates(vendor_id,document_id,source_page,source_index,original,fields,image_path,
+      asset_metadata,reviewed_at,updated_at)
+    values (tenant,doc,2,0,'{}','{"name":"Updated","sku":"old-1","category":"Hardware"}',first_image,
+      jsonb_build_object('additionalImages', jsonb_build_array(jsonb_build_object('path',second_image,'page',3))),
+      version,version)
+    returning id into candidate;
+  begin
+    perform public.catalogue_publish_review(tenant,array[candidate],version);
+    raise exception 'Existing product was updated without explicit permission';
+  exception when unique_violation then null;
+  end;
+  if (public.catalogue_publish_review(tenant,array[candidate],version,existing)->>'approved')::int <> 1 then
+    raise exception 'Explicit update failed';
+  end if;
+  if not exists (select from public.products where id = existing and name = 'Updated' and description = 'Keep this description'
+    and source_document_id = doc and source_page_number = 2) then raise exception 'Existing product lost fields or provenance'; end if;
+  if (select count(*) from public.products where vendor_id = tenant) <> 1 or
+    (select count(*) from public.product_images where product_id = existing) <> 2 then
+    raise exception 'Conflict resolution duplicated product or lost selected images';
+  end if;
 end $$;
 rollback;

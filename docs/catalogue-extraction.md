@@ -1,64 +1,67 @@
-# Catalogue extraction
+# PDF catalogue import
 
-## Audit
+## Pipeline and audit
 
-The Next.js catalogue route validates the PDF, writes the original into the private `catalogue-sources` bucket, and calls `catalogue_enqueue`. The standalone Node worker claims jobs by lease and downloads each PDF. Poppler reads the text layout and renders previews. For sparse pages, Tesseract reads rasterized pages, with an existing crop fallback. The repo's parser recognizes labelled fields, product tables, slab specification blocks, and brochure spreads. This flow runs locally on the worker without an AI API, model prompt, or Edge Function.
+The Next.js catalogue handler validates a bounded multipart upload and PDF signature, stores the original in the private `catalogue-sources` bucket, and enqueues a tenant-scoped job. The Node worker claims a lease before downloading the original. Poppler reads layout text, renders previews, and identifies embedded images. Tesseract runs on pages with very little readable text and can retry with a crop for known layouts. The parser retains the labelled product, table, slab, technical sheet, and brochure paths. Extraction uses local tools.
 
-`catalogue_finish` writes candidates by document, page, and ordinal and moves the job into review. The review route signs source and image URLs after resolving the vendor. `catalogue_decide` publishes reviewed fields to `products` and images to `product_images`. Product variants use `product_options`. Browser roles cannot query the ingestion and candidate tables or execute the catalogue RPCs.
+The Playwright product review found HTTP 500 on a manual case-variant SKU conflict. Manual creation and editing now return HTTP 409 for a unique violation. The audit also confirmed that earlier image extraction could offer a ceiling-fan advert on the sample railing page and that approval could attach the entire PDF page when no photo was selected. The sample railing now enters review without a selected photograph. Its page preview and individual embedded image choices are available for inspection.
 
-The original extractor treated all evidence as low confidence, copied the upload category when extraction did not supply one, and lacked cross-page grouping or progress checkpoints. The built-in PDF illustrates an image association failure. The largest image on the Fluted Stone Railing page is a ceiling-fan advertisement. The original extractor attached it to the railing. The test database access paths available for the configured Supabase project did not allow retrieval of stored production candidates, so this finding comes from running the original extractor on the checked-in PDF and visually examining page 3.
+## Owner workflow
 
-## Extraction and review
+1. Upload a PDF up to 20 MB and 300 pages. Watch its progress on **PDF imports**.
+2. Open **Review products** or **Browse source**. Review shows the original PDF, page previews, original text, extracted fields, document page numbers, and field-level warnings. Supplier terms remain in the evidence even when a canonical category is applied.
+3. Check the name, SKU where present, category, measurements, pricing, and images. Correct fields, upload a replacement, or select up to eight embedded images. The first selected image becomes the primary image. Approval can leave the image and supplier SKU empty.
+4. Choose **Approve product** for a single reviewed product or **Mark reviewed** to prepare it for bulk approval. Saved edits and category reassignment require a fresh confirmation. Search by name or SKU and filter by category or review status. Select candidates to reassign their category together.
+5. Resolve duplicate SKUs by correcting a code, marking the candidate as a duplicate, or explicitly updating the matching catalogue product. An update applies supplied values and selected images, retains unspecified values and existing options, and records the new source. The update requires explicit confirmation.
 
-- The parser preserves explicit model and SKU fields separately, reads technical product sheets with adjacent ordering tables, and ignores labelled reference records such as installation guides. It retains the existing labelled, brochure, slab, and OCR paths.
-- Category rules use product type, name, or description. Ambiguous and unknown types stay unclassified. The upload category remains visible as a suggestion. Approval stores the parent and child relationship, tags, and explicit variant options with their SKUs.
-- Image assignment uses Poppler bounds, caption or SKU proximity, and an ambiguity margin. A dominant image with weak association remains available for reviewer selection. The source preview is stored separately.
-- Repeated same-SKU, same-name records with compatible fields retain each page as evidence. Variants with distinct SKUs need an explicit shared model and name, consistent product fields, and distinct colours or finishes before grouping. A reviewer can merge selected candidates from the same PDF, split a candidate into two reviews, or ignore a candidate individually. The existing page-skip action can still ignore the entire page.
-- The review queue prioritizes low-confidence results. The worker controls the confidence bands with `CATALOGUE_CONFIDENCE_MEDIUM` and `CATALOGUE_CONFIDENCE_HIGH`. Scores are heuristics. Every candidate still requires explicit approval before publication.
-- Successful pages are checkpointed under the active lease and keyed by the PDF bytes, hints, thresholds, and extractor version. A failed job can retry OCR, previews, and image extraction for unfinished pages. Successful pages are reused. Partial imports can enter review with the affected page numbers listed on the upload. A partial import that has entered review currently has no targeted page retry.
+The editable review queue covers review required, ready for approval, and drafts. Approved and rejected records remain available as read-only evidence. A filled product name and an explicitly confirmed current review are required for approval. The server excludes unresolved case-insensitive SKU conflicts from bulk approval. Approved records retain document and page references and a source-evidence snapshot. Missing supplier SKUs remain SQL NULL.
 
-## Repeat the evaluation
+## Taxonomy and extraction limits
 
-Requirements are Node, the repository dependencies, Poppler including `pdftohtml`, and Tesseract with English language data. Run `npm run test:catalogue` for regression tests. Run `tests/catalogue.database.sql` in a disposable migrated database.
+The taxonomy in `lib/catalogue/identification.mjs` provides showroom categories, aliases, and subcategory patterns. The core options include Cabinet Finishes, Countertops, and Hardware. Existing cabinetry, flooring, wall covering, and fixture categories remain supported. Product material, colour, finish, brand, and variants are independent fields. Unknown category terms stay in source evidence. The uniqueness check applies to product SKUs. Review variant SKUs for supplier-code overlaps. Reviewers can choose a known category, an existing tenant category, or leave the product uncategorized.
 
-The evaluation harness includes the checked-in Vizora sample and authored pages with labelled records, a product table, an installation reference, multiple images, a repeated product, a family of variant SKUs and an image-only scan. It can also evaluate two visually annotated pages from the public Salice Futura supplier sheet. The supplier PDF is downloaded separately. Its SHA-256 is `27b5a19e8a471315ae12e98c6e6a9c823df27057c11026d244034481bca8adc0`. [Salice Futura 65500 technical sheet](https://www.salice.com/downloads/2230/984/Salice-Futura-Self-closing-65500-ENG.pdf)
+Prices use the printed amount, currency, and pricing unit where explicitly supported. Ambiguous prices remain as source text and need verification. OCR runs with English language data. Image-only pages, graphic text, stylized typography, sparse headings, mixed layouts, merged table cells, and local pricing conventions can require manual correction. Image proximity helps with captioned product cards and selected technical layouts. The worker bounds decoded image sizes and offers up to 24 embedded choices per page. Uncertain images remain selectable and require inspection. For a scan without separately extractable product images, upload a photo or leave the image empty.
 
-To compare against the extractor before this change, run from the implementation checkout with `BASE_REF` set to the pre-change revision. Omit the PDF argument to run the included corpus alone.
+Check whether apparently empty pages contain missed products. Extraction can produce partial results. The imports list shows the affected page, stage, and candidate ordinal when available. A failed import can be retried, with completed pages reused when the PDF checksum, hints, thresholds, and extractor version match. A partial import with saved candidates can proceed through review. Targeted re-extraction of pages in an existing review remains unsupported.
 
-```sh
-baseline=$(mktemp -d)
-mkdir -p "$baseline/scripts" "$baseline/lib/catalogue"
-git show "$BASE_REF:scripts/catalogue-extractor.mjs" > "$baseline/scripts/catalogue-extractor.mjs"
-git show "$BASE_REF:lib/catalogue/model.mjs" > "$baseline/lib/catalogue/model.mjs"
-ln -s "$PWD/node_modules" "$baseline/node_modules"
-node scripts/catalogue-evaluate.mjs "$baseline/scripts/catalogue-extractor.mjs" /path/to/Salice-Futura-Self-closing-65500-ENG.pdf
-```
+## Deployment and operations
 
-### Measured comparison
+Apply existing catalogue migrations before `20261205063357_catalogue_production_review.sql`, then deploy the worker and Next.js application together. The new migration adds document page previews, job extraction issues, per-version review confirmation, a tenant-scoped normalized SKU unique index, and service-only publish, conflict, and batch-category RPCs. Existing reviews require confirmation before publication. Existing signed storage access stays tenant-scoped.
 
-| Metric | Included corpus before | Included corpus after | Salice before | Salice after |
-| --- | ---: | ---: | ---: | ---: |
-| Identification precision | 5/10 | 7/7 | No predictions | 3/3 |
-| Identification recall | 5/7 | 7/7 | 0/3 | 3/3 |
-| Category and subcategory | 1/7 | 7/7 | 0/3 | 3/3 |
-| SKU field | 4/7 | 7/7 | 0/3 | 3/3 |
-| Annotated attributes | 4/9 | 9/9 | 0/4 | 4/4 |
-| Image association checks | 0/3 | 3/3 | 0/3 | 3/3 |
-| Duplicate decisions | 1/2 | 2/2 | No labelled pairs | No labelled pairs |
-| Failed PDFs | 0/3 | 0/3 | 0/1 | 0/1 |
-
-Identification uses one matching candidate per annotated name and starting page, preferring matching SKUs for ambiguous names. Field metrics count missed products as errors. The included image checks cover two fixture images and the correct decision to leave the railing image unset. The supplier image checks compare decoded image data with the manually identified images. The supplier attribute checks include the ten orderable runner SKUs and both source pages. This is a small development corpus and has no independent estimate of accuracy across unseen supplier catalogues.
-
-## Database setup
-
-Apply the base schema and earlier migrations first. Then apply `20261130090000_catalogue_digitisation.sql` before `20261203120000_catalogue_review_and_checkpoints.sql`. Apply `20261204120000_catalogue_delete_import.sql` after them to enable deletion of finished imports. Apply the catalogue migrations before deploying the updated application.
-
-If the review migration fails with `42P01: relation "public.ingestion_jobs" does not exist`, check the schema in that same Supabase project:
+Check for legacy normalized SKU collisions before migrating. Resolve them in the catalogue before retrying a failed index creation. The migration preserves product rows and requires staff to resolve conflicts.
 
 ```sql
-select to_regclass('public.ingestion_jobs') as ingestion_jobs,
-       to_regclass('public.catalog_documents') as catalog_documents,
-       to_regclass('public.catalogue_candidates') as catalogue_candidates;
+select vendor_id, lower(btrim(sku)) as normalized_sku, count(*)
+from public.products
+where sku is not null
+group by vendor_id, lower(btrim(sku))
+having count(*) > 1;
 ```
 
-If all three values are null, apply the catalogue digitisation migration, then retry the review migration. If only some are present, inspect the migration history and resolve the partial installation before retrying. The original digitisation migration creates the tables together with their constraints, policies, bucket, and RPCs. Browser-based upload, signing, and review tests require the disposable Supabase configuration specified in `playwright.catalogue.config.ts`.
+Run `npm run catalogue:worker` with Poppler and the Tesseract English language data installed. PDF commands have a 60-second timeout, OCR has a 45-second timeout per invocation, and worker storage requests have a 45-second timeout with bounded retries for transient failures. The worker checks a 30-minute job budget between pages. A retry can continue from saved pages. Job leases protect checkpoints and finish operations. An expired lease can be retried from the failed status. Temporary files are removed after a job. Consult worker logs with the job ID for extraction details.
+
+## Repeatable evaluation
+
+```sh
+npm run test:catalogue
+node scripts/catalogue-evaluate.mjs
+npm run test:catalogue:e2e -- --list
+```
+
+Run `tests/catalogue.database.sql` on a disposable database after applying the migrations. For the full browser workflow, configure `CATALOGUE_TEST_SUPABASE_URL`, `CATALOGUE_TEST_SUPABASE_ANON_KEY`, and `CATALOGUE_TEST_SUPABASE_SERVICE_ROLE_KEY` for a disposable local Supabase stack and run `npm run test:catalogue:e2e`. The suite creates separate owners and runs the real local extraction worker. Set `CATALOGUE_TEST_BROWSER_CHANNEL=chrome` to use an installed Chrome instead of the bundled browser.
+
+The fixture harness uses the checked-in sample PDF and generates catalogue cards with embedded images, a price table, unusual title and specification layouts, repeated and case-variant SKUs, missing fields, image-only scans, and a malformed document. It also simulates a failed preview write to verify page-specific reporting. Expectations are in `scripts/catalogue-evaluate.mjs`.
+
+| Check | Text-based fixtures | Scanned fixtures |
+| --- | ---: | ---: |
+| Product detection precision and recall | 9/9 each | 2/2 each |
+| Category and subcategory | 9/9 | 2/2 |
+| SKU | 9/9 | 2/2 |
+| Attributes | 7/7 | 4/4 |
+| Price, currency, and pricing unit | 6/6 | 3/3 |
+| Image assignment or correct omission | 3/3 | 2/2 |
+| Duplicate cases | 3/3 | — |
+| Localized preview failure | 1/1 | — |
+| Malformed PDF rejection | 1/1 | — |
+
+Detection matches annotated product name and start page, preferring a matching SKU where names repeat. Field checks include explicit expectations for missing values. Image checks cover both selected embedded assets and correctly unassigned images. These results describe the included development fixtures. Accuracy on unseen supplier catalogues remains unmeasured.

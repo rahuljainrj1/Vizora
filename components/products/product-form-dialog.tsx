@@ -25,7 +25,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 const formSchema = z.object({
-  sku: z.string().trim().min(1, "SKU is required"),
+  sku: z.string().trim(),
   name: z.string().trim().min(1, "Product name is required"),
   categoryId: z.string().optional(),
   newCategoryName: z.string().trim().optional(),
@@ -103,7 +103,7 @@ export function ProductFormDialog({
   );
 
   const form = useForm<ProductFormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(formSchema.refine(values => !!product || !!values.sku, { path: ["sku"], message: "SKU is required" })),
     defaultValues: {
       sku: "",
       name: "",
@@ -232,7 +232,7 @@ export function ProductFormDialog({
                 </Field>
                 <div className="grid gap-4 md:grid-cols-2">
                   <Field label="SKU" error={form.formState.errors.sku?.message}>
-                    <Input {...form.register("sku")} required placeholder="e.g. STONE-042" autoComplete="off" />
+                    <Input {...form.register("sku")} required={!product} placeholder="e.g. STONE-042" autoComplete="off" />
                   </Field>
 
                   <CategoryPicker

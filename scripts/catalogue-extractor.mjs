@@ -60,7 +60,7 @@ async function matchedImages(input, work, page, matches) {
       ? { file: join(work, file), score: 0.87, metadata: { format, textureStatus: "unprepared" } } : null;
   };
   // Ambiguous text anchors or competing nearby images need manual review.
-  const proposals = anchors.map(boxes => {
+  const rankings = anchors.map(boxes => {
     const ranked = images.flatMap(image => {
       const distances = boxes.flatMap(box => {
         const overlap = Math.min(image.left + image.width, box.left + box.width) - Math.max(image.left, box.left);
@@ -75,15 +75,17 @@ async function matchedImages(input, work, page, matches) {
       });
       return distances.length ? [{ image, distance: Math.min(...distances) }] : [];
     }).sort((left, right) => left.distance - right.distance);
-    const [best, alternative] = ranked;
-    return best && (!alternative || alternative.distance - best.distance >= 8) ? best.image : null;
+    return ranked;
   });
-  const assigned = new Map(proposals.flatMap((image, index) => {
-    if (!image || proposals.indexOf(image) !== proposals.lastIndexOf(image)) return [];
-    const asset = embedded(image);
+  const assigned = new Map(rankings.flatMap(([best, alternative], index) => {
+    if (!best || alternative && alternative.distance - best.distance < 8 ||
+      rankings.some((ranked, other) => other !== index &&
+        ranked.some(entry => entry.image === best.image && entry.distance < best.distance + 8))) return [];
+    const asset = embedded(best.image);
     return asset ? [[index, asset]] : [];
   }));
-  return { assigned, options: images.map(embedded).filter(Boolean) };
+  return { assigned, options: [...new Map([...assigned.values(), ...images.map(embedded).filter(Boolean)]
+    .map(option => [option.file, option])).values()].slice(0, 24) };
 }
 
 async function poppler(binary, args) {
@@ -147,7 +149,7 @@ function catalogueSections(pageTexts) {
   return results;
 }
 
-export async function extractPdf(input, work, hints, persist, progress, { onIssue, checkpoints = {}, savePage } = {}) {
+export async function extractPdf(input, work, hints, persist, progress, { onIssue, checkpoints = {}, savePage, deadline = Infinity } = {}) {
   const info = await poppler("pdfinfo", [input]);
   const pages = Number(info.match(/^Pages:\s+(\d+)/m)?.[1]);
   if (!pages || pages > 300) throw new Error("Use an unlocked PDF with 1–300 pages.");
@@ -167,11 +169,13 @@ export async function extractPdf(input, work, hints, persist, progress, { onIssu
     onIssue?.(issue);
   };
   for (let index = 0; index < pages; index++) {
+    if (Date.now() >= deadline) throw new Error("Processing time limit reached. Retry to continue from saved pages.");
     const page = index + 1;
     const percent = Math.min(99, Math.floor(100 * page / pages));
-    if (Object.hasOwn(checkpoints, page) && checkpoints[page][0]?.preview) {
-      previews[page] = checkpoints[page][0].preview;
-      candidates.push(...checkpoints[page]);
+    const checkpoint = checkpoints[page];
+    if (checkpoint?.preview) {
+      previews[page] = checkpoint.preview;
+      candidates.push(...checkpoint.candidates);
       if (candidates.length > 2000) throw new Error("Split this catalogue into smaller PDFs before processing.");
       continue;
     }
@@ -227,7 +231,11 @@ export async function extractPdf(input, work, hints, persist, progress, { onIssu
         const preview = previews[page] ?? null;
         let images = { assigned: new Map(), options: [] };
         try {
-          if (method === "pdf-text") images = await matchedImages(input, work, page, matches);
+          if (method === "pdf-text") {
+            images = await matchedImages(input, work, page, matches);
+            // A single generic page heading does not reliably identify its illustration.
+            if (matches.length === 1 && !sheet) images.assigned.clear();
+          }
         } catch (error) {
           report({ page, step: "image", reason: error.message });
         }
@@ -245,11 +253,12 @@ export async function extractPdf(input, work, hints, persist, progress, { onIssu
         }
         for (const [ordinal, match] of matches.entries()) {
           const parsed = fieldsSchema.safeParse(match.fields);
-          if (!parsed.success) {
-            report({ page, ordinal, reason: "Product fields exceed their supported limits." });
-            continue;
-          }
-          const original = parsed.data;
+          const failedFields = parsed.success ? [] : [...new Set(parsed.error.issues.map(issue => issue.path[0]))];
+          if (failedFields.length) report({ page, ordinal, step: "fields",
+            reason: "Could not store extracted fields: " + failedFields.join(", ") });
+          const original = parsed.success ? parsed.data : fieldsSchema.parse(Object.fromEntries(
+            Object.entries(match.fields).filter(([field]) => !failedFields.includes(field)),
+          ));
           const fields = { ...original };
           const category = classifyProduct(original);
           const categoryScore = category?.score ?? (original.category ? 0.45 : 0);
@@ -290,7 +299,7 @@ export async function extractPdf(input, work, hints, persist, progress, { onIssu
           const associatedImage = imageScore >= thresholds.high ? image : null;
           candidates.push({ page, ordinal, preview, image: associatedImage, asset: associatedImage ? asset : {}, fields,
             original: { fields: original, evidence: match.evidence, confidence, method, scores, fieldScores, thresholds,
-              imageOptions,
+              imageOptions, failedFields,
               reviewPriority: confidence === "low" ? 0 : confidence === "medium" ? 1 : 2,
               sources: [{ page, ordinal, method, evidence: match.evidence, fields: original, image },
                 ...(match.continuation ? [{ page: page + 1, ordinal: 0, method: "pdf-text", evidence: match.continuation }] : [])],
@@ -298,14 +307,14 @@ export async function extractPdf(input, work, hints, persist, progress, { onIssu
         }
       }
     } catch (error) {
-      report({ page, reason: error.message.startsWith("Local OCR") ? error.message : "Page extraction or preview failed." });
+      report({ page, step: error.message.startsWith("Local OCR") ? "ocr" : "text", reason: error.message });
     }
     for (const name of await readdir(work)) {
       if (name === `layout-${page}.xml` || name.startsWith(`layout-${page}-`)) await rm(join(work, name), { force: true });
     }
     if (candidates.length > 2000) throw new Error("Split this catalogue into smaller PDFs before processing.");
     if (savePage && issues.length === issuesBeforePage) {
-      await savePage(page, candidates.slice(start), percent);
+      await savePage(page, { candidates: candidates.slice(start), preview: previews[page] }, percent);
     } else {
       await progress(percent);
     }

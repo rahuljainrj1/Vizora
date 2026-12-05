@@ -11,7 +11,7 @@ const productOptionSchema = z.object({
 });
 
 export const productSchema = z.object({
-  sku: z.string().trim().min(1, "SKU is required"),
+  sku: z.string().trim(),
   name: z.string().trim().min(1, "Product name is required"),
   categoryId: z.string().uuid().nullable().optional(),
   newCategoryName: z.string().trim().optional(),

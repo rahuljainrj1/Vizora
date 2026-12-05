@@ -47,6 +47,10 @@ test("labelled products and product tables produce separate candidates", () => {
   const tables = extractPage("Product   SKU        Finish\nStone     ST-441     Polished\nQuartz    ST-442     Satin");
   assert.equal(tables.length, 2);
   assert.equal(tables[1].fields.finish, "Satin");
+  const mixed = extractPage("Product: Hinge\nSKU: H-1\nProduct   SKU      Finish    Price\nStone     ST-442             EUR 80 per piece");
+  assert.deepEqual(mixed.map(item => item.fields.sku), ["H-1", "ST-442"]);
+  assert.equal(mixed[1].fields.finish, undefined);
+  assert.equal(mixed[1].fields.price, "80");
   assert.deepEqual(extractPage("Contact us\nShowroom brochure 2026"), []);
 });
 
@@ -85,7 +89,7 @@ test("sample PDF yields a product, source preview and unverified embedded image"
   const assets = [];
   const progress = [];
   try {
-    const { pages, candidates } = await extractPdf(resolve("tmp/pdfs/vizora-catalog-sample.pdf"), work, { brand: "Test hint" },
+    const { pages, candidates, previews } = await extractPdf(resolve("tmp/pdfs/vizora-catalog-sample.pdf"), work, { brand: "Test hint" },
       async (kind, name, bytes, mime) => {
         assets.push({ kind, name, length: bytes.length, mime });
         return kind + "/" + name;
@@ -103,8 +107,9 @@ test("sample PDF yields a product, source preview and unverified embedded image"
     assert.equal(candidate.original.method, "pdf-text");
     assert.ok(candidate.preview);
     assert.equal(candidate.image, null);
-    assert.ok(candidate.original.sources[0].image);
-    assert.deepEqual(assets.map(asset => asset.mime), ["image/jpeg", "image/png"]);
+    assert.ok(candidate.original.imageOptions.length);
+    assert.deepEqual(Object.keys(previews), ["1", "2", "3"]);
+    assert.equal(assets.filter(asset => asset.kind === "source").length, 3);
     assert.ok(assets.every(asset => asset.length > 1000));
   } finally {
     await rm(work, { recursive: true, force: true });
@@ -175,12 +180,13 @@ test("a resumed extraction skips completed pages and retains their candidate evi
         if (page === 3) throw new Error("Worker stopped after checkpoint");
       },
     }), /Worker stopped after checkpoint/);
-    assert.equal(uploads.length, 2);
+    assert.ok(uploads.length >= 4);
     uploads.length = 0;
     const resumed = await extractPdf(input, work, {}, persist, async () => {}, { checkpoints });
     assert.deepEqual(uploads, []);
     assert.equal(resumed.candidates[0].original.sources[0].page, 3);
-    assert.ok(resumed.candidates[0].original.sources[0].image);
+    assert.ok(resumed.candidates[0].original.imageOptions.length);
+    assert.deepEqual(Object.keys(resumed.previews), ["1", "2", "3"]);
   } finally {
     await rm(work, { recursive: true, force: true });
   }
@@ -233,6 +239,59 @@ test("image-only railing sheet yields a review candidate from the heading and sp
     assert.equal(candidate.fields.subcategory, "Railings");
     assert.equal(candidate.original.method, "local-ocr");
     assert.match(candidate.fields.specifications, /12 mm Glass Thickness/i);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});
+
+
+test("commercial information keeps supplier evidence and ambiguous prices", () => {
+  const [priced, ambiguous] = extractPage(`Product: Door
+SKU: D-1
+Supplier: Acme
+Price: INR 1,250.50 per sq ft
+Product: Slab
+Price: $100–$150`);
+  assert.equal(priced.fields.price, "1250.50");
+  assert.equal(priced.fields.currency, "INR");
+  assert.equal(priced.fields.pricingUnit, "sq ft");
+  assert.equal(priced.fields.brand, "Acme");
+  assert.match(priced.evidence, /Price: INR 1,250.50 per sq ft/);
+  assert.equal(ambiguous.fields.price, "$100–$150");
+  assert.equal(ambiguous.fields.currency, undefined);
+});
+
+test("a failed preview does not hide the candidate or other pages", async () => {
+  const work = await mkdtemp(join(tmpdir(), "catalogue-preview-failure-"));
+  try {
+    const result = await extractPdf(resolve("tmp/pdfs/vizora-catalog-sample.pdf"), work, {},
+      async (kind, name) => {
+        if (kind === "source" && name === "page-3.jpg") throw new Error("Fixture storage failure");
+        return kind + "/" + name;
+      }, async () => {});
+    assert.equal(result.candidates[0].page, 3);
+    assert.equal(result.candidates[0].preview, null);
+    assert.deepEqual(Object.keys(result.previews), ["1", "2"]);
+    assert.deepEqual(result.issues.map(({ page, step }) => [page, step]), [[3, "preview"]]);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+});
+
+test("a field over the supported limit keeps the candidate and its source evidence", async () => {
+  const work = await mkdtemp(join(tmpdir(), "catalogue-field-failure-"));
+  const input = join(work, "oversize-field.pdf");
+  try {
+    const size = "A4";
+    const value = "red".repeat(170);
+    await renderToFile(createElement(Document, null, createElement(Page, { size, orientation: "landscape" },
+      createElement(Text, { style: { fontSize: 2 } }, `Product: Countertop\nSKU: CPT-10\nColour: ${value}`))), input);
+    const result = await extractPdf(input, work, {}, async (kind, name) => kind + "/" + name, async () => {});
+    assert.equal(result.candidates[0].fields.sku, "CPT-10");
+    assert.equal(result.candidates[0].fields.colour, null);
+    assert.deepEqual(result.candidates[0].original.failedFields, ["colour"]);
+    assert.ok(result.candidates[0].original.evidence.includes(value));
+    assert.deepEqual(result.issues.map(({ page, ordinal, step }) => [page, ordinal, step]), [[1, 0, "fields"]]);
   } finally {
     await rm(work, { recursive: true, force: true });
   }

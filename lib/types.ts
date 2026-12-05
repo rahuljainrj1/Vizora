@@ -62,7 +62,7 @@ export type Product = {
   id: string;
   vendor_id: string;
   category_id: string | null;
-  sku: string;
+  sku: string | null;
   name: string;
   material_type: string | null;
   finish_color: string | null;

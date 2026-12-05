@@ -498,7 +498,8 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
                   </h3>
                   <button
                     type="button"
-                    onClick={() => void copy(selectedProduct.sku, selectedProduct.id, "SKU copied")}
+                    disabled={!selectedProduct.sku}
+                    onClick={() => { if (selectedProduct.sku) void copy(selectedProduct.sku, selectedProduct.id, "SKU copied"); }}
                     className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-xs font-medium text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     {copiedKey === selectedProduct.id ? (

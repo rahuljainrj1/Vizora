@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -42,16 +42,26 @@ try {
   await render("mixed", [
     page(text("Product: Installation Guide\nSKU: GUIDE-1")),
     page(card("Concealed Hinge", "HINGE-1", "red"), card("Pantry Cabinet", "CAB-2", "blue")),
-    page(text("Product Name     Item Code    Color\nQuartz Slab         Q1                  White\nVinyl Plank         F2                  Oak", { fontFamily: "Courier" })),
+    page(text([
+      ["Product Name", "Item Code", "Color", "Price"],
+      ["Quartz Slab", "Q1", "White", "INR 450 per sq ft"],
+      ["Vinyl Plank", "F2", "Oak", "EUR 20 per piece"],
+    ].map(row => row.map((value, index) => index < 3 ? value.padEnd([15, 13, 9][index]) : value).join("")).join("\n"),
+    { fontFamily: "Courier", fontSize: 10 })),
     page(text("Product: Concealed Hinge\nSKU: HINGE-1\nMaterial: Steel")),
     page(text("Kitchen inspiration\nA look at our latest interiors")),
     page(text("Product: Drawer Runner\nModel: Glide 50\nSKU: GL-50-B\nColour: Black\nProduct: Drawer Runner\nModel: Glide 50\nSKU: GL-50-W\nColour: White")),
   ]);
-  await render("scan-source", [page(text("Quartz Sample\nSize - 79x300cm\nSurface - Polish\nThickness - 15mm\nType - Color body"))]);
+  await render("scan-source", [
+    page(text("Quartz Sample\nSize - 79x300cm\nSurface - Polish\nThickness - 15mm\nType - Color body")),
+    page(text("Product: Quartz Worktop\nSKU: SCAN-77\nMaterial: Quartz\nPrice: EUR 80 per piece", { fontSize: 16 })),
+  ]);
   const raster = join(work, "scan");
-  execFileSync("pdftoppm", ["-scale-to", "1500", "-png", "-singlefile", join(work, "scan-source.pdf"), raster]);
-  await render("scan", [page(el(Image, { src: raster + ".png", style: { width: "100%" } }))]);
+  execFileSync("pdftoppm", ["-scale-to", "1500", "-png", join(work, "scan-source.pdf"), raster]);
+  await render("scan", [1, 2].map(number => page(el(Image, { src: raster + "-" + number + ".png", style: { width: "100%" } }))));
 
+  await render("duplicates", [page(text("Product: Concealed Hinge\nSKU: DUP-1\nProduct: Cabinet Hinge\nSKU: dup-1"))]);
+  await writeFile(join(work, "corrupt.pdf"), "%PDF-1.4\ntruncated body");
   // Explicit expectations for the checked-in PDF and the authored fixtures.
   const cases = [
     { file: resolve("tmp/pdfs/vizora-catalog-sample.pdf"), products: [
@@ -62,38 +72,55 @@ try {
       { page: 2, pages: [2, 4], name: "Concealed Hinge", sku: "HINGE-1", category: "Hardware", subcategory: "Hinges",
         attributes: { material: "Steel" }, image: "red" },
       { page: 2, name: "Pantry Cabinet", sku: "CAB-2", category: "Cabinets", subcategory: "Tall Units", image: "blue" },
-      { page: 3, name: "Quartz Slab", sku: "Q1", category: "Countertops", subcategory: "Slabs", attributes: { colour: "White" } },
-      { page: 3, name: "Vinyl Plank", sku: "F2", category: "Flooring", subcategory: "Floor Planks", attributes: { colour: "Oak" } },
+      { page: 3, name: "Quartz Slab", sku: "Q1", category: "Countertops", subcategory: "Slabs", attributes: { colour: "White" }, commercial: { price: "450", currency: "INR", pricingUnit: "sq ft" } },
+      { page: 3, name: "Vinyl Plank", sku: "F2", category: "Flooring", subcategory: "Floor Planks", attributes: { colour: "Oak" }, commercial: { price: "20", currency: "EUR", pricingUnit: "piece" } },
       { page: 6, name: "Drawer Runner", sku: null, category: "Hardware", subcategory: "Drawer Systems",
         attributes: { model: "Glide 50", variants: "GL-50-B | Black\nGL-50-W | White" } },
     ], duplicatePairs: [{ name: "Concealed Hinge", pages: [2, 4], same: true },
       { name: "Pantry Cabinet", pages: [2, 4], same: false }] },
-    { file: join(work, "scan.pdf"), products: [
+    { file: join(work, "duplicates.pdf"), products: [
+      { page: 1, name: "Concealed Hinge", sku: "DUP-1", category: "Hardware", subcategory: "Hinges", attributes: { finish: null } },
+      { page: 1, name: "Cabinet Hinge", sku: "dup-1", category: "Hardware", subcategory: "Hinges" },
+    ], conflictingSku: "dup-1" },
+    { file: resolve("tmp/pdfs/vizora-catalog-sample.pdf"), previewFailure: 3, products: [
+      { page: 3, name: "Fluted Stone Railing", sku: "RAIL-01", category: "Fixtures", subcategory: "Railings" },
+    ] },
+    { file: join(work, "corrupt.pdf"), rejects: true, products: [] },
+    { file: join(work, "scan.pdf"), scanned: true, products: [
       { page: 1, name: "Quartz Sample", sku: null, category: null, subcategory: null,
-        attributes: { dimensions: "79x300cm", thickness: "15mm", finish: "Polish" } },
+        attributes: { dimensions: "79x300cm", thickness: "15mm", finish: "Polish" }, image: null },
+      { page: 2, name: "Quartz Worktop", sku: "SCAN-77", category: "Countertops", subcategory: "Worktops",
+        attributes: { material: "Quartz" }, commercial: { price: "80", currency: "EUR", pricingUnit: "piece" }, image: null },
     ] },
   ];
 
   async function score(fixtures, extract, version) {
     const counts = { predicted: 0, expected: 0, matched: 0, failures: 0, pageOrProductIssues: 0 };
-    const metrics = Object.fromEntries(["category", "sku", "attribute", "image", "duplicate"].map(key => [key, [0, 0]]));
+    const metrics = Object.fromEntries(["category", "sku", "attribute", "commercial", "image", "duplicate", "pageFailure", "corrupt"].map(key => [key, [0, 0]]));
     const record = (key, correct) => { metrics[key][0] += Number(correct); metrics[key][1]++; };
     for (const [index, fixture] of fixtures.entries()) {
       const scratch = join(work, `${version}-${index}`);
       await mkdir(scratch);
       const assets = new Map();
       let rows = [];
+      let rejected = false;
       try {
         const extraction = await extract(fixture.file, scratch, {}, async (kind, name, bytes) => {
+          if (kind === "source" && name === `page-${fixture.previewFailure}.jpg`) throw new Error("Fixture failure");
           assets.set(name, bytes);
           return name;
         }, async () => {});
         rows = extraction.candidates;
         counts.pageOrProductIssues += extraction.issues?.length ?? 0;
+        if (fixture.previewFailure) record("pageFailure", extraction.issues?.some(issue =>
+          issue.page === fixture.previewFailure && issue.step === "preview") && !!rows.length);
       } catch (error) {
-        counts.failures++;
-        console.error(`Evaluation failed on ${version} fixture ${index + 1}`, error.message);
+        rejected = true;
+        if (!fixture.rejects) counts.failures++;
+        if (!fixture.rejects) console.error(`Evaluation failed on ${version} fixture ${index + 1}`, error.message);
       }
+      if (fixture.rejects) record("corrupt", rejected);
+      if (fixture.conflictingSku) record("duplicate", rows.filter(row => compare(row.fields.sku, fixture.conflictingSku)).length === 2);
       counts.predicted += rows.length;
       counts.expected += fixture.products.length;
       const consumed = new Set();
@@ -107,6 +134,7 @@ try {
         record("category", !!match && compare(match.fields.category, expected.category) && compare(match.fields.subcategory, expected.subcategory));
         record("sku", !!match && compare(match.fields.sku, expected.sku));
         for (const [key, value] of Object.entries(expected.attributes ?? {})) record("attribute", !!match && compare(match.fields[key], value));
+        for (const [key, value] of Object.entries(expected.commercial ?? {})) record("commercial", !!match && compare(match.fields[key], value));
         if (expected.variantSkus) record("attribute", expected.variantSkus.join() ===
           match?.fields.variants?.split("\n").map(line => line.split(" | ")[0]).join());
         if (expected.sourcePages) record("attribute", expected.sourcePages.join() ===
@@ -137,12 +165,30 @@ try {
       ...Object.fromEntries(Object.entries(metrics).map(([key, value]) => [key, value.join("/")])),
     };
   }
-  console.table({ ...(baseline ? { baseline: await score(cases, baseline, "baseline") } : {}),
-    updated: await score(cases, extractPdf, "updated") });
-  if (supplier.length) console.table({
-    ...(baseline ? { supplierBaseline: await score(supplier, baseline, "supplier-baseline") } : {}),
-    supplierUpdated: await score(supplier, extractPdf, "supplier-updated"),
+  const byText = cases.filter(fixture => !fixture.scanned);
+  const byScan = cases.filter(fixture => fixture.scanned);
+  const textResults = await score(byText, extractPdf, "text-updated");
+  const scanResults = await score(byScan, extractPdf, "scan-updated");
+  const passes = result => !result.failures && Object.values(result).every(value => {
+    if (typeof value !== "string") return true;
+    const [correct, expected] = value.split("/");
+    return correct === expected;
   });
+  console.table({
+    ...(baseline ? { textBaseline: await score(byText, baseline, "text-baseline"),
+      scanBaseline: await score(byScan, baseline, "scan-baseline") } : {}),
+    text: textResults,
+    scanned: scanResults,
+  });
+  if (!passes(textResults) || !passes(scanResults)) process.exitCode = 1;
+  if (supplier.length) {
+    const supplierResults = await score(supplier, extractPdf, "supplier-updated");
+    console.table({
+      ...(baseline ? { supplierBaseline: await score(supplier, baseline, "supplier-baseline") } : {}),
+      supplierUpdated: supplierResults,
+    });
+    if (!passes(supplierResults)) process.exitCode = 1;
+  }
 } finally {
   await rm(work, { recursive: true, force: true });
 }

@@ -279,6 +279,7 @@ function checkProductWrite(error: { code: string; message: string } | null) {
 }
 
 export async function saveProduct({ client, vendor }: VendorContext, input: ProductInput, productId?: string) {
+  if (!productId && !input.sku) throw new VendorAccessError("SKU is required.", 422);
 
   await Promise.all([
     assertVendorRows(client, vendor.id, "products", [
@@ -321,7 +322,7 @@ export async function saveProduct({ client, vendor }: VendorContext, input: Prod
   const payload = {
     vendor_id: vendor.id,
     category_id: categoryId,
-    sku: input.sku,
+    sku: input.sku || null,
     name: input.name,
     material_type: input.materialType || null,
     finish_color: input.finishColor || null,
