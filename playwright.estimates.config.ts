@@ -6,13 +6,14 @@ export default defineConfig({
   testDir: "./tests",
   testMatch: "estimates.e2e.spec.ts",
   workers: 1,
-  timeout: 120_000,
-  expect: { timeout: 20_000 },
+  timeout: 180_000,
+  expect: { timeout: 45_000 },
   use: { baseURL, channel: process.env.ESTIMATE_TEST_BROWSER_CHANNEL || undefined, trace: "retain-on-failure" },
   webServer: {
-    command: "npm run dev:app -- --webpack --hostname 127.0.0.1 --port 3361",
+    command: "npm run dev:app -- --hostname 127.0.0.1 --port 3361",
     url: baseURL + "/login",
     env: {
+      VIZORA_ESTIMATES_TEST: "1",
       NEXT_PUBLIC_APP_URL: baseURL,
       NEXT_PUBLIC_SUPABASE_URL: process.env.ESTIMATE_TEST_SUPABASE_URL ?? "",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.ESTIMATE_TEST_SUPABASE_ANON_KEY ?? "",

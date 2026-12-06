@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, Plus, Trash2 } from "lucide-react";
 import { Fragment, useRef, useState, useSyncExternalStore } from "react";
+import { EstimateDocuments } from "./estimate-documents";
+import type { EstimateDocumentEntry } from "@/lib/estimates/document-service";
 import { EstimateReconciliation } from "./estimate-reconciliation";
 import type { EstimateReview } from "@/lib/estimates/selection";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +25,7 @@ type Props = {
   vendorId: string;
   session: { title: string; customerName: string | null; status: "active" | "archived" };
   library: ProductSnapshot[];
+  documents: EstimateDocumentEntry[];
   notes: { id: string; text: string; product?: string }[];
 };
 
@@ -54,7 +57,7 @@ export function EstimateWorksheet(props: Props) {
   return hydrated ? <WorksheetEditor {...props} /> : <p className="p-6" role="status">Loading estimate…</p>;
 }
 
-function WorksheetEditor({ estimate, vendorId, session, library, notes }: Props) {
+function WorksheetEditor({ estimate, vendorId, session, library, notes, documents }: Props) {
   const key = `vizora:estimate:v1:${vendorId}:${estimate.id}`;
   const path = `/sessions/${estimate.session_id}/estimates/${estimate.id}`;
   const [confirmed, setConfirmed] = useState(estimate);
@@ -193,6 +196,17 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes }: Props)
             <Button className="px-3 sm:px-5" disabled={!draft || locked || Boolean(review) || openingReview} onClick={() => void save()}>Save Estimate</Button>
           </div>
         </div>
+        <EstimateDocuments
+          path={`/api${path}/documents`}
+          vendorId={vendorId}
+          version={confirmed.version}
+          documents={documents}
+          blocked={draft || saving || review || openingReview || conflict
+            ? "Save changes and finish any open review before generating a PDF."
+            : confirmed.totals.grandTotal === null
+              ? "Complete pricing and product details before generating a PDF."
+              : undefined}
+        />
         {reviewFailure && <p role="alert" className="text-sm text-destructive">{reviewFailure}</p>}
         {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
         {storageFailed && <p role="alert" className="text-sm text-destructive">Browser recovery storage is unavailable. Save before leaving this page.</p>}
@@ -389,12 +403,23 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes }: Props)
             {!!notes.length && <ul className="grid gap-2 text-sm text-body">{notes.map(({ id, text, product }) => (
               <li key={id} className="whitespace-pre-wrap break-words">{product && <strong>{product} · </strong>}{text}</li>
             ))}</ul>}
-            <label className={fieldClass}>Estimate notes
+            <label className={fieldClass}>Estimate notes (internal)
               <Textarea value={pricing.notes} maxLength={4000} onChange={(event) => changePricing({ notes: event.target.value })} />
             </label>
-            <label className={fieldClass}>Assumptions
+            <label className={fieldClass}>Assumptions (internal)
               <Textarea value={pricing.assumptions} maxLength={4000} onChange={(event) => changePricing({ assumptions: event.target.value })} />
             </label>
+            {([
+              ["customerNotes", "Customer-facing notes"],
+              ["customerAssumptions", "Customer-facing pricing assumptions"],
+              ["customerExclusions", "Customer-facing exclusions"],
+              ["customerDecisions", "Customer-facing unresolved decisions"],
+            ] as const).map(([field, label]) => (
+              <label key={field} className={fieldClass}>{label}
+                <Textarea value={pricing[field] ?? ""} maxLength={4000}
+                  onChange={(event) => changePricing({ [field]: event.target.value })} />
+              </label>
+            ))}
           </div>
         </details>
       </fieldset>

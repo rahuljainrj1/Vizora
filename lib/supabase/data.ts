@@ -14,6 +14,7 @@ import type {
   ProductImage,
   ProductOption,
   ProductWithImages,
+  SessionActivityEvent,
   SessionEvent,
   SessionProduct,
   SessionBundle,
@@ -66,10 +67,6 @@ function asCustomerSessions(value: unknown) {
 
 function asSessionProducts(value: unknown) {
   return (value ?? []) as SessionProduct[];
-}
-
-function asSessionEvents(value: unknown) {
-  return (value ?? []) as SessionEvent[];
 }
 
 function assertNoError(error: { message: string } | null) {
@@ -503,7 +500,7 @@ export async function createCatalogSession({ client, vendor }: VendorContext, ca
 }
 
 export async function getCustomerSessionSummaries({ client, vendor }: VendorContext) {
-  const [bootstrap, sessionsResult, sessionProductsResult, eventsResult] = await Promise.all([
+  const [bootstrap, sessionsResult, sessionProductsResult, summaryEvents] = await Promise.all([
     getVendorBootstrap(client, vendor, false),
     client
       .from("sessions")
@@ -511,16 +508,15 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
       .eq("vendor_id", vendor.id)
       .order("updated_at", { ascending: false }),
     client.from("session_products").select("*").eq("vendor_id", vendor.id).order("sort_order"),
-    client
-      .from("session_events")
-      .select("*")
+    readAll<SessionEvent>((from, to) => client.from("session_events").select("*")
       .eq("vendor_id", vendor.id)
-      .order("created_at", { ascending: false }),
+      .in("event_type", [...selectionEventTypes, "session_opened", "revisit"])
+      .order("created_at", { ascending: false }).order("id", { ascending: false })
+      .range(from, to).returns<SessionEvent[]>()),
   ]);
 
   assertNoError(sessionsResult.error);
   assertNoError(sessionProductsResult.error);
-  assertNoError(eventsResult.error);
 
   const sessions = asCustomerSessions(sessionsResult.data);
   const productsBySession = new Map<string, SessionProduct[]>();
@@ -530,7 +526,7 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
     if (products) products.push(item);
     else productsBySession.set(item.session_id, [item]);
   }
-  for (const event of asSessionEvents(eventsResult.data)) {
+  for (const event of summaryEvents) {
     const events = eventsBySession.get(event.session_id);
     if (events) events.push(event);
     else eventsBySession.set(event.session_id, [event]);
@@ -563,6 +559,14 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
       };
     }),
   };
+}
+
+export async function getCustomerSessionActivity({ client, vendor }: VendorContext, sessionId: string) {
+  await assertVendorRows(client, vendor.id, "sessions", [sessionId]);
+  return readAll<SessionActivityEvent>((from, to) => client.from("session_events").select("id,event_type,product_id,created_at")
+    .eq("vendor_id", vendor.id).eq("session_id", sessionId)
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .range(from, to).returns<SessionActivityEvent[]>());
 }
 
 export async function createCustomerSession({ client, vendor }: VendorContext, input: SessionCreateInput) {

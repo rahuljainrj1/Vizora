@@ -2,8 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { ChevronRight } from "lucide-react";
 import { useRef, useState } from "react";
+import { ErrorState } from "@/components/app/workspace-feedback";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { useSessionEstimates } from "./use-session-estimates";
 import { Button } from "@/components/ui/button";
 import { workspaceFetch } from "@/lib/client-api";
 import type { EstimateReference } from "@/lib/estimates/service";
@@ -12,10 +16,7 @@ export function SessionEstimates({ sessionId, vendorId }: { sessionId: string; v
   const router = useRouter();
   const path = `/sessions/${sessionId}/estimates`;
   const api = `/api${path}`;
-  const drafts = useQuery({
-    queryKey: ["session-estimates", vendorId, sessionId],
-    queryFn: () => workspaceFetch<EstimateReference[]>(vendorId, api),
-  });
+  const drafts = useSessionEstimates(sessionId, vendorId);
   const request = useRef<number | null>(null);
   const active = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -43,8 +44,8 @@ export function SessionEstimates({ sessionId, vendorId }: { sessionId: string; v
 
   return (
     <section aria-label="Estimates" className="grid gap-2">
-      {drafts.isPending && <p className="text-sm text-muted">Loading estimates…</p>}
-      {drafts.isError && <Button variant="outline" onClick={() => void drafts.refetch()}>Retry loading estimates</Button>}
+      {drafts.isPending && <p role="status" className="text-sm text-muted">Loading estimates…</p>}
+      {drafts.isError && <ErrorState title="Couldn’t load estimates" description="Try loading the estimate list again." onRetry={() => void drafts.refetch()} />}
       {drafts.data && (
         <div className="flex flex-wrap items-center gap-2">
           {drafts.data[0] && (
@@ -59,19 +60,43 @@ export function SessionEstimates({ sessionId, vendorId }: { sessionId: string; v
         </div>
       )}
       {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
+      {drafts.data?.length === 0 && (
+        <Card className="p-4 text-sm text-muted">No estimates have been created for this session.</Card>
+      )}
       {!!drafts.data?.length && (
-        <details className="text-sm text-body">
-          <summary className="cursor-pointer">Estimate history</summary>
-          <ul className="mt-2 grid gap-1">
-            {drafts.data.map((draft) => (
+        <Card className="mt-2 overflow-hidden">
+          <h3 className="border-b border-hairline px-4 py-3 text-sm font-semibold">Estimate revisions</h3>
+          <ul className="divide-y divide-hairline">
+            {drafts.data.map((draft, index) => (
               <li key={draft.id}>
-                <Link className="underline" href={`${path}/${draft.id}`}>
-                  EST-{draft.estimate_number} · Revision {draft.revision} · <span className="capitalize">{draft.status}</span>
+                <Link
+                  href={`${path}/${draft.id}`}
+                  prefetch={false}
+                  className="flex items-center gap-3 px-4 py-3 hover:bg-surface-card focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
+                >
+                  <div className="grid min-w-0 flex-1 gap-1">
+                    <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                      EST-{draft.estimate_number}
+                      {index === 0 && <Badge variant="accent">Latest</Badge>}
+                      <Badge variant="outline" className="capitalize">{draft.status}</Badge>
+                    </span>
+                    <span className="text-xs text-muted">
+                      Revision {draft.revision} · <time dateTime={draft.created_at}>
+                        {new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(draft.created_at))}
+                      </time>
+                    </span>
+                  </div>
+                  <span className="max-w-[40%] break-words text-right text-sm tabular-nums">
+                    {draft.grand_total === null
+                      ? <span className="text-xs text-muted">Total pending</span>
+                      : `${draft.currency} ${draft.grand_total}`}
+                  </span>
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted" />
                 </Link>
               </li>
             ))}
           </ul>
-        </details>
+        </Card>
       )}
     </section>
   );

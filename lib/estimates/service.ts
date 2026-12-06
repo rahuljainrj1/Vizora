@@ -3,8 +3,9 @@ import "server-only";
 import { z } from "zod";
 import { VendorAccessError, type VendorContext } from "@/lib/supabase/auth";
 import { getSelectionSource } from "./selection-source";
+import { readProductColour } from "@/lib/product-colour";
 import { readAll } from "@/lib/supabase/read-all";
-import type { Product, ProductOption } from "@/lib/types";
+import type { Product, ProductImage, ProductOption } from "@/lib/types";
 import {
   calculateEstimate, needsProductDetails, newEstimateLine, saveSchema,
   type Estimate, type ProductSnapshot, type Worksheet,
@@ -21,16 +22,22 @@ function missing(): never {
   throw new VendorAccessError("Estimate or customer session not found.", 404);
 }
 
+export type EstimateListItem = EstimateReference & Pick<Estimate, "created_at"> & {
+  updated_at: string;
+  currency: Worksheet["pricing"]["currency"];
+  grand_total: Estimate["totals"]["grandTotal"];
+};
+
 export async function listEstimates({ client, vendor }: VendorContext, sessionId: string) {
-  const [session, drafts] = await Promise.all([
-    client.from("sessions").select("id").eq("vendor_id", vendor.id).eq("id", sessionId).maybeSingle(),
-    client.from("estimates").select(estimateReference).eq("vendor_id", vendor.id)
-      .eq("session_id", sessionId).order("revision", { ascending: false }),
-  ]);
+  const session = await client.from("sessions").select("id").eq("vendor_id", vendor.id)
+    .eq("id", sessionId).maybeSingle();
   if (session.error) throw new Error(session.error.message);
   if (!session.data) missing();
-  if (drafts.error) throw new Error(drafts.error.message);
-  return drafts.data as EstimateReference[];
+
+  return readAll<EstimateListItem>((from, to) => client.from("estimates")
+    .select(`${estimateReference},created_at,updated_at,currency:worksheet->pricing->>currency,grand_total:totals->>grandTotal`)
+    .eq("vendor_id", vendor.id).eq("session_id", sessionId)
+    .order("revision", { ascending: false }).range(from, to).returns<EstimateListItem[]>());
 }
 
 export async function getEstimate(context: VendorContext, sessionId: string, estimateId: string) {
@@ -40,25 +47,32 @@ export async function getEstimate(context: VendorContext, sessionId: string, est
 }
 
 export async function getEstimateLibrary({ client, vendor }: VendorContext): Promise<ProductSnapshot[]> {
-  const [products, options] = await Promise.all([
-    readAll<Pick<Product, "id" | "name" | "sku" | "description" | "finish_color">>((from, to) =>
-      client.from("products").select("id,name,sku,description,finish_color")
+  const [products, options, images] = await Promise.all([
+    readAll<Pick<Product, "id" | "name" | "sku" | "description" | "finish_color" | "material_type"> & { catalogue_attributes: unknown }>((from, to) =>
+      client.from("products").select("id,name,sku,description,finish_color,material_type,catalogue_attributes")
         .eq("vendor_id", vendor.id).order("name").order("id").range(from, to)),
-    readAll<Pick<ProductOption, "id" | "product_id" | "label" | "sku" | "linked_product_id">>((from, to) =>
-      client.from("product_options").select("id,product_id,label,sku,linked_product_id")
+    readAll<Pick<ProductOption, "id" | "product_id" | "label" | "sku" | "linked_product_id" | "finish_color">>((from, to) =>
+      client.from("product_options").select("id,product_id,label,sku,linked_product_id,finish_color")
         .eq("vendor_id", vendor.id).order("sort_order").order("id").range(from, to)),
+    readAll<Pick<ProductImage, "storage_path" | "product_id">>((from, to) =>
+      client.from("product_images").select("product_id,storage_path")
+        .eq("vendor_id", vendor.id).order("is_primary", { ascending: false }).order("sort_order").order("id").range(from, to)),
   ]);
+  const imageByProduct = new Map<string, string>();
+  for (const image of images) {
+    if (!imageByProduct.has(image.product_id)) imageByProduct.set(image.product_id, image.storage_path);
+  }
   const byId = new Map(products.map((product) => [product.id, product]));
   const optionsByProduct = new Map<string, ProductSnapshot["variants"]>();
   for (const option of options) {
     const variants = optionsByProduct.get(option.product_id) ?? [];
     const linked = option.linked_product_id ? byId.get(option.linked_product_id) : undefined;
-    variants.push({ id: option.id, label: option.label, sku: option.sku?.trim() || linked?.sku?.trim() || "" });
+    variants.push({ id: option.id, label: option.label, sku: option.sku?.trim() || linked?.sku?.trim() || "", finish: option.finish_color ?? "" });
     optionsByProduct.set(option.product_id, variants);
   }
   return products.map((product) => ({
     id: product.id, name: product.name, sku: product.sku?.trim() ?? "", description: product.description ?? "",
-    finish: product.finish_color ?? "", variants: optionsByProduct.get(product.id) ?? [],
+    finish: product.finish_color ?? "", material: product.material_type ?? "", colour: readProductColour(product.catalogue_attributes).name, imagePath: imageByProduct.get(product.id), variants: optionsByProduct.get(product.id) ?? [],
   }));
 }
 

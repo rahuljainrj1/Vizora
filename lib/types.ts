@@ -149,6 +149,8 @@ export type SessionEvent = {
   created_at: string;
 };
 
+export type SessionActivityEvent = Pick<SessionEvent, "id" | "event_type" | "product_id" | "created_at">;
+
 export type CustomerSessionSummary = CustomerSession & {
   products: ProductWithImages[];
   events: SessionEvent[];

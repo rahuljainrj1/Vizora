@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import sharp from "sharp";
 import { test, expect, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -26,6 +29,7 @@ const fixture = test.extend<{
     owner: string; other: string; vendorId: string; sessionId: string; emptyId: string;
     cabinet: string; top: string; extra: string; olive: string;
     admin: SupabaseClient;
+    assets: { bucket: string; path: string }[];
   };
 }>({
   showroom: async ({}, run) => {
@@ -34,6 +38,7 @@ const fixture = test.extend<{
     }
     const admin = createClient(url, service, { auth: { persistSession: false } });
     const users: string[] = [];
+    const assets: { bucket: string; path: string }[] = [];
     async function createUser(name: string) {
       const email = `${name}-${crypto.randomUUID()}@vizora.test`;
       const { data: { user }, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
@@ -78,8 +83,15 @@ const fixture = test.extend<{
           ({ vendor_id: vendorId, session_id: sessionId, product_id, event_type: "product_decision", metadata: { decision: "confirmed" } })),
         { vendor_id: vendorId, session_id: sessionId, product_id: cabinet, event_type: "note_added", metadata: { note: "Can installation happen in June?" } },
       ]).select("id"));
-      await run({ owner: owner.email, other: other.email, vendorId, sessionId, emptyId, cabinet, top, extra, olive, admin });
+      await run({ owner: owner.email, other: other.email, vendorId, sessionId, emptyId, cabinet, top, extra, olive, admin, assets });
     } finally {
+      const vendors = assets.length ? checked(await admin.from("vendors").select("id").in("owner_user_id", users)) : [];
+      if (vendors.length) {
+        const documents = checked(await admin.from("estimate_documents").select("storage_path")
+          .in("vendor_id", vendors.map(({ id }) => id)));
+        if (documents.length) checked(await admin.storage.from("estimate-documents").remove(documents.map(({ storage_path }) => storage_path)));
+      }
+      for (const { bucket, path } of assets) checked(await admin.storage.from(bucket).remove([path]));
       for (const id of users) {
         checked(await admin.from("vendors").delete().eq("owner_user_id", id).select("id"));
         const { error } = await admin.auth.admin.deleteUser(id);
@@ -98,6 +110,7 @@ fixture("prices the shortlist, recovers a failed save, and preserves selections 
   await expect(original.getByText("Quartz Countertop")).toBeVisible();
 
   const creation = page.waitForResponse((response) => response.url().endsWith(api) && response.request().method() === "POST");
+  await page.getByRole("tab", { name: "Estimates", exact: true }).click();
   await page.getByRole("button", { name: "Create Estimate", exact: true }).click();
   const created = await creation;
   expect(created.ok()).toBeTruthy();
@@ -204,6 +217,7 @@ fixture("prices the shortlist, recovers a failed save, and preserves selections 
   }).eq("id", showroom.cabinet).select("id"));
   checked(await showroom.admin.from("product_options").update({ label: "New Olive", sku: "NEW-OLIVE" })
     .eq("id", showroom.olive).select("id"));
+  await page.getByRole("tab", { name: "Estimates", exact: true }).click();
   await page.getByRole("link", { name: "Open Latest Estimate" }).click();
   await expect(table.getByText("Cabinet", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Details for line 1" }).click();
@@ -228,6 +242,7 @@ fixture("prices the shortlist, recovers a failed save, and preserves selections 
 
 fixture("opens an empty draft, adds library products, reconciles a later selection and creates a new revision", async ({ page, showroom }) => {
   await login(page, showroom.owner, `/sessions?session=${showroom.emptyId}`);
+  await page.getByRole("tab", { name: "Estimates", exact: true }).click();
   await page.getByRole("button", { name: "Create Estimate", exact: true }).click();
   await expect(page.getByText("Add a product or charge to start this estimate.", { exact: true })).toBeVisible();
   await expect(page.getByTestId("estimate-total")).toHaveText("—");
@@ -272,11 +287,28 @@ fixture("opens an empty draft, adds library products, reconciles a later selecti
   await page.getByRole("button", { name: "Apply estimate changes" }).click();
   await expect(page.getByRole("table").getByText("Quartz Countertop")).toBeVisible();
   await page.getByRole("link", { name: "Back to customer session" }).click();
+  await page.getByRole("tab", { name: "Estimates", exact: true }).click();
   await page.getByRole("button", { name: "Create New Draft" }).click();
   await expect(page.getByText(/Revision 2 · Created/)).toBeVisible();
   expect(page.url()).not.toBe(first);
   await expect(page.getByRole("table").getByText("Quartz Countertop")).toBeVisible();
   await expect(page.getByRole("table").getByText("Brass Pull")).toHaveCount(0);
+  const second = page.url();
+  await page.getByRole("link", { name: "Back to customer session" }).click();
+  await expect(page.getByRole("tab", { name: "Overview / Activity" })).toHaveAttribute("aria-selected", "true");
+  const sessionUrl = page.url();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("tab", { name: "Customer", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Customer details" })).toBeVisible();
+  await page.getByRole("tab", { name: "Recent Activity" }).click();
+  await expect(page.getByText("Estimate revision created", { exact: true })).toBeVisible();
+  await expect(page.getByText("Estimate updated", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(sessionUrl);
+  await page.getByRole("tab", { name: "Estimates", exact: true }).click();
+  const revisions = page.getByRole("list").filter({ has: page.getByRole("link", { name: /EST-.*Revision 1/ }) });
+  await expect(revisions.getByRole("link", { name: /Latest.*Revision 2/ })).toHaveAttribute("href", new URL(second).pathname);
+  await revisions.getByRole("link", { name: /EST-.*Revision 1/ }).click();
+  await expect(page).toHaveURL(first);
 });
 
 fixture("reconciles a customer conversation, preserving pricing, notes, and previous lines", async ({ page, browser, baseURL, showroom }) => {
@@ -333,12 +365,14 @@ fixture("reconciles a customer conversation, preserving pricing, notes, and prev
     await page.goto(sessionPath);
     const summary = page.getByRole("region", { name: "Customer selections" });
     await expect(summary.getByRole("heading", { name: "Kitchen finishes" })).toBeVisible();
-    await summary.getByLabel("Filter selections").selectOption("Confirmed");
+    const confirmed = summary.getByRole("button", { name: "Confirmed", exact: true });
+    await confirmed.click();
+    await expect(confirmed).toHaveAttribute("aria-pressed", "true");
     await expect(summary.getByText("Cabinet")).toBeVisible();
     await expect(summary.getByText("Quartz Countertop")).toHaveCount(0);
-    await summary.getByLabel("Filter selections").selectOption("Alternatives");
+    await summary.getByRole("button", { name: "Alternatives", exact: true }).click();
     await expect(summary.getByText("Quartz Countertop")).toBeVisible();
-    await summary.getByLabel("Filter selections").selectOption("Undecided");
+    await summary.getByRole("button", { name: "Undecided", exact: true }).click();
     const brass = summary.getByRole("listitem").filter({ hasText: "Brass Pull" });
     await expect(brass.getByText("Will the brass match the tap?")).toBeVisible();
     await brass.getByText("Edit sales notes").click();
@@ -347,6 +381,7 @@ fixture("reconciles a customer conversation, preserving pricing, notes, and prev
     await brass.getByRole("button", { name: "Save sales notes" }).click();
     await expect(brass.getByText("Private discount discussion", { exact: false })).toBeVisible();
 
+    await page.getByRole("tab", { name: "Estimates", exact: true }).click();
     await page.getByRole("button", { name: "Create Estimate", exact: true }).click();
     const table = page.getByRole("table");
     await expect(table.getByText("Cabinet", { exact: true })).toBeVisible();
@@ -417,12 +452,12 @@ fixture("reconciles a customer conversation, preserving pricing, notes, and prev
     await review.getByText("Reconciliation history", { exact: true }).click();
     await expect(review.getByText(/Replaced Cabinet with Quartz Countertop/)).toBeVisible();
     await page.getByRole("link", { name: "Back to customer session" }).click();
-    await summary.getByLabel("Filter selections").selectOption("Included in estimate");
+    await summary.getByRole("button", { name: "Included in estimate", exact: true }).click();
     await expect(summary.getByText("Quartz Countertop")).toBeVisible();
     await expect(summary.getByText("Oak Panel")).toBeVisible();
     await expect(summary.getByText("Brass Pull")).toHaveCount(0);
-    await summary.getByLabel("Filter selections").selectOption("Not included in estimate");
-    await expect(summary.getByText("Private discount discussion", { exact: false })).toBeVisible();
+    await summary.getByRole("button", { name: "Not included in estimate", exact: true }).click();
+    await expect(summary.locator("p").filter({ hasText: "Internal salesperson note · Private discount discussion" })).toBeVisible();
     const customerEvents = checked(await showroom.admin.from("session_events").select("event_type,metadata")
       .eq("session_id", session.id).in("event_type", ["product_shortlisted", "product_decision", "note_added"]));
     expect(customerEvents.filter(({ event_type }) => event_type === "note_added")).toHaveLength(1);
@@ -562,3 +597,179 @@ fixture("rejects invalid and stale reconciliation requests and applies concurren
   expect((await page.request.post(reconcileApi, { data: { ...retry, actions: [add(cabinet)] } })).status()).toBe(409);
   expect((await latestReview()).history).toHaveLength(race[0].ok() ? 2 : 1);
 });
+
+fixture("downloads immutable customer PDFs, blocks incomplete pricing, and isolates documents by showroom",
+  async ({ page, browser, baseURL, showroom }, testInfo) => {
+    test.slow();
+    const { admin, vendorId, sessionId, cabinet, assets } = showroom;
+    const productName = "Café & Co. — Crème Oak";
+    const description = "The cabinet specification includes solid timber and a soft-close hinge. ".repeat(260) +
+      "End of the long cabinet specification.";
+    checked(await admin.from("vendors").update({
+      address: "24 Market Road", email: "sales@showroom.test", phone: "+91 222 111 4444",
+    }).eq("id", vendorId).select("id"));
+    checked(await admin.from("products").update({
+      name: productName, description, material_type: "Oak", finish_color: "Satin finish", catalogue_attributes: { colour: "Honey oak" },
+    }).eq("id", cabinet).select("id"));
+    const png = await sharp({
+      create: { width: 80, height: 45, channels: 3, background: "#6b513e" },
+    }).png().toBuffer();
+    const productPath = `${vendorId}/estimate-pdf-product.png`;
+    checked(await admin.storage.from("product-images").upload(productPath, png, { contentType: "image/png" }));
+    assets.push({ bucket: "product-images", path: productPath });
+    checked(await admin.from("product_images").insert({
+      vendor_id: vendorId, product_id: cabinet, storage_path: productPath, public_url: "",
+      is_primary: true,
+    }).select("id"));
+
+    const api = `/api/sessions/${sessionId}/estimates`;
+    await login(page, showroom.owner, `/sessions?session=${sessionId}`);
+    const creation = page.waitForResponse((response) => response.url().endsWith(api) && response.request().method() === "POST");
+    await page.getByRole("tab", { name: "Estimates", exact: true }).click();
+    await page.getByRole("button", { name: "Create Estimate", exact: true }).click();
+    const estimate = (await (await creation).json()).data;
+    const estimateApi = `${api}/${estimate.id}`;
+    const documentApi = `${estimateApi}/documents`;
+    const estimatePath = estimateApi.slice(4);
+    await expect(page).toHaveURL(new RegExp(estimatePath + "$"));
+    await expect(page.getByRole("table").getByText(productName, { exact: true })).toBeVisible();
+    const generate = page.getByRole("button", { name: "Generate PDF", exact: true });
+    await expect(generate).toBeDisabled();
+    const incomplete = await page.request.post(documentApi, { data: { version: 1 } });
+    expect(incomplete.status()).toBe(422);
+    expect((await incomplete.json()).error).toContain("lines 1, 2");
+
+    const { data: saved } = await (await page.request.get(estimateApi)).json();
+    const priced = await page.request.put(estimateApi, {
+      data: {
+        version: saved.version, saveId: crypto.randomUUID(),
+        pricing: {
+          ...saved.worksheet.pricing, currency: "USD", discountType: "percent", discountValue: "10", taxRate: "5",
+          notes: "PRIVATE_ESTIMATE_NOTE", assumptions: "PRIVATE_WORKSHEET_ASSUMPTION",
+          customerNotes: "", customerAssumptions: "Based on supplied dimensions.",
+          customerExclusions: "Removal of old cabinetry is excluded.", customerDecisions: "Confirm handle placement.",
+        },
+        lines: [
+          { ...saved.worksheet.lines[0], variantId: showroom.olive, enteredSku: "CAB-101", quantity: "2", unitPrice: "123.45", notes: "PRIVATE_LINE_NOTE" },
+          { ...saved.worksheet.lines[1], quantity: "3", unitPrice: "10" },
+          { id: crypto.randomUUID(), productId: null, name: "Installation", variantId: null, enteredSku: "", quantity: "1", unit: "Fixed amount", customUnit: "", unitPrice: "20", notes: "" },
+        ],
+      },
+    });
+    expect(priced.ok()).toBeTruthy();
+    checked(await admin.from("products").update({ name: "Live catalogue replacement", sku: "LIVE-SKU" })
+      .eq("id", cabinet).select("id"));
+
+    await page.reload();
+    await expect(page.getByRole("table").getByText(productName, { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Unit price for line 1")).toHaveValue("123.45");
+    await expect(page.getByTestId("estimate-total")).toHaveText("USD 280.57");
+
+    // Fail an actual storage upload on this isolated stack, then restore the bucket and retry.
+    checked(await admin.storage.updateBucket("estimate-documents", {
+      public: false, fileSizeLimit: 26214400, allowedMimeTypes: ["text/plain"],
+    }));
+    try {
+      const failed = page.waitForResponse((response) => response.url().endsWith(documentApi) && response.request().method() === "POST");
+      await generate.click();
+      expect((await failed).status()).toBe(500);
+      await expect(page.getByRole("alert").filter({ hasText: "Could not generate the PDF" })).toBeVisible();
+      const [attempt] = checked(await admin.from("estimate_documents").select("id,status,generated_at,storage_path")
+        .eq("estimate_id", estimate.id));
+      expect(attempt).toMatchObject({ status: "failed", generated_at: null });
+      expect((await admin.storage.from("estimate-documents").download(attempt.storage_path)).error).toBeTruthy();
+      expect((await page.request.get(`${documentApi}/${attempt.id}`)).status()).toBe(404);
+    } finally {
+      checked(await admin.storage.updateBucket("estimate-documents", {
+        public: false, fileSizeLimit: 26214400, allowedMimeTypes: ["application/pdf"],
+      }));
+    }
+
+    async function generateAndDownload(version: number) {
+      const created = page.waitForResponse((response) => response.url().endsWith(documentApi) && response.request().method() === "POST");
+      await generate.click();
+      const response = await created;
+      expect(response.status()).toBe(201);
+      const { data } = await response.json();
+      expect(data).toMatchObject({ estimate_version: version, status: "ready" });
+      const download = page.waitForEvent("download");
+      await page.getByRole("link", { name: `Download PDF for saved version ${version}` }).click();
+      const file = await download;
+      expect(file.suggestedFilename()).toMatch(new RegExp(`-v${version}-.*\\.pdf$`));
+      const path = testInfo.outputPath(`estimate-v${version}.pdf`);
+      await file.saveAs(path);
+      const text = execFileSync("pdftotext", ["-layout", path, "-"], { encoding: "utf8" });
+      const images = execFileSync("pdfimages", ["-list", path], { encoding: "utf8" })
+        .split("\n").filter((line) => /^\s*\d+\s+\d+\s+image\s+80\s+45\b/.test(line));
+      return { id: data.id as string, path, text, images, bytes: await readFile(path) };
+    }
+
+    const first = await generateAndDownload(2);
+    const pages = first.text.split("\f").filter((part) => part.trim());
+    expect(pages.length).toBeGreaterThan(2);
+    for (const part of pages) expect(part).toContain("SKU / Variant");
+    expect(first.text).toContain("estimate-owner");
+    expect(first.text).toContain("24 Market Road");
+    expect(first.text).toContain("sales@showroom.test");
+    expect(first.text).toContain("Mira Shah");
+    expect(first.text).toContain("Kitchen visit");
+    expect(first.text).toContain(productName);
+    expect(first.text).toMatch(/CAB-101\s+2\s+Each\s+USD 123\.45\s+USD 246\.90/);
+    expect(first.text).toContain("QTZ-201");
+    expect(first.text).toContain("Satin finish");
+    expect(first.text).toContain("Honey oak");
+    expect(first.text).toContain("End of the long cabinet specification.");
+    expect(first.text).toMatch(/Product subtotal\s+USD 276\.90/);
+    expect(first.text).toMatch(/Additional charges\s+USD 20\.00/);
+    expect(first.text).toMatch(/Discount\s+- USD 29\.69/);
+    expect(first.text).toMatch(/Tax\s+USD 13\.36/);
+    expect(first.text).toMatch(/Estimated grand total\s+USD 280\.57/);
+    expect(first.text).toContain("Based on supplied dimensions.");
+    expect(first.text).toContain("Removal of old cabinetry is excluded.");
+    expect(first.text).toContain("Confirm handle placement.");
+    expect(first.text).not.toMatch(/Customer notes|PRIVATE_|Live catalogue replacement|installation happen in June/);
+    expect(first.images).toHaveLength(1);
+    await testInfo.attach("Original estimate PDF", { path: first.path, contentType: "application/pdf" });
+
+    const logoPath = `${vendorId}/logo/estimate-pdf-logo.png`;
+    checked(await admin.storage.from("catalog-assets").upload(logoPath, png, { contentType: "image/png" }));
+    assets.push({ bucket: "catalog-assets", path: logoPath });
+    checked(await admin.from("vendors").update({ logo_path: logoPath }).eq("id", vendorId).select("id"));
+    await page.getByLabel("Quantity for line 1").fill("4");
+    await page.getByText(/^Notes and assumptions/).click();
+    await page.getByLabel("Customer-facing notes", { exact: true }).fill("Please confirm delivery access.");
+    await expect(generate).toBeDisabled();
+    const saving = page.waitForResponse((response) => response.url().endsWith(estimateApi) && response.request().method() === "PUT");
+    await page.getByRole("button", { name: "Save Estimate" }).click();
+    expect((await saving).ok()).toBeTruthy();
+    await expect(generate).toBeEnabled();
+    expect((await page.request.post(documentApi, { data: { version: 2 } })).status()).toBe(409);
+    const second = await generateAndDownload(3);
+    expect(second.id).not.toBe(first.id);
+    expect(second.images).toHaveLength(2);
+    expect(second.text).toContain("Please confirm delivery access.");
+    expect(second.text).toMatch(/CAB-101\s+4\s+Each\s+USD 123\.45\s+USD 493\.80/);
+    expect(second.text).toMatch(/Estimated grand total\s+USD 513\.89/);
+    await page.reload();
+    await page.getByText("PDF history", { exact: true }).click();
+    await expect(page.getByRole("link", { name: `Download ${first.id.slice(0, 8)}` })).toBeVisible();
+    const original = await page.request.get(`${documentApi}/${first.id}`);
+    expect(original.headers()["cache-control"]).toContain("no-store");
+    expect(await original.body()).toEqual(first.bytes);
+
+    const outsider = await browser.newContext({ baseURL });
+    try {
+      expect((await outsider.request.get(`${documentApi}/${first.id}`)).status()).toBe(401);
+      const other = await outsider.newPage();
+      await login(other, showroom.other);
+      expect((await outsider.request.get(`${documentApi}/${first.id}`)).status()).toBe(404);
+      expect((await outsider.request.post(documentApi, { data: { version: 3 } })).status()).toBe(404);
+      const client = createClient(url!, anon!, { auth: { persistSession: false } });
+      expect((await client.auth.signInWithPassword({ email: showroom.other, password })).error).toBeNull();
+      const record = checked(await admin.from("estimate_documents").select("storage_path").eq("id", first.id).single());
+      expect((await client.from("estimate_documents").select("id").eq("id", first.id)).error).toBeTruthy();
+      expect((await client.storage.from("estimate-documents").download(record.storage_path)).error).toBeTruthy();
+    } finally {
+      await outsider.close();
+    }
+  });

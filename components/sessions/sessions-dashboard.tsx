@@ -7,16 +7,13 @@ import {
   Archive,
   ChevronLeft,
   Check,
-  Clock3,
   Copy,
   CopyPlus,
   ExternalLink,
   Eye,
   Heart,
   MessageCircle,
-  MessageSquareText,
   MoreHorizontal,
-  NotebookPen,
   Plus,
   RotateCcw,
   Search,
@@ -35,6 +32,9 @@ import {
   SessionMigrationNotice,
 } from "@/components/sessions/session-migration-notice";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SessionActivity, SessionActivityPreview } from "@/components/sessions/session-activity";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -61,7 +61,6 @@ import type {
   CustomerSession,
   CustomerSessionSummary,
   ProductWithImages,
-  SessionEvent,
 } from "@/lib/types";
 
 const statusOptions = [
@@ -69,17 +68,6 @@ const statusOptions = [
   { value: "archived", label: "Archived" },
   { value: "all", label: "All sessions" },
 ];
-
-const activityLabels: Record<SessionEvent["event_type"], string> = {
-  session_opened: "Session opened",
-  product_viewed: "Product viewed",
-  product_shortlisted: "Shortlist updated",
-  product_decision: "Customer decision updated",
-  compare_opened: "Comparison opened",
-  note_added: "Note added",
-  discussed: "Discussion updated",
-  revisit: "Customer returned",
-};
 
 export function SessionsDashboard({ appUrl, initialStatus = "active", initialSessionId }: {
   appUrl: string;
@@ -480,174 +468,112 @@ function SessionDetail({
   const whatsAppText = encodeURIComponent(
     `Here is your Vizora showroom session: ${url}`,
   );
-  const notes = getSessionNotes(session);
-  const activity = [...session.events]
-    .sort(
-      (first, second) =>
-        new Date(second.created_at).getTime() -
-        new Date(first.created_at).getTime(),
-    )
-    .slice(0, 8);
   const isBusy = Boolean(busyAction?.startsWith(`${session.id}:`));
 
   return (
-    <article className="grid gap-6">
-      <header className="grid gap-4 border-b border-hairline pb-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            {session.status === "archived" && <Badge variant="outline">Archived</Badge>}
-            <h2 className="mt-2 break-words text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">{session.title}</h2>
-            {session.customer_name && <p className="mt-1 text-sm text-body">{session.customer_name}</p>}
+    <article className="grid gap-3">
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Badge variant={session.status === "active" ? "accent" : "outline"} className="capitalize">{session.status}</Badge>
+          <div className="mt-1 flex items-center gap-1">
+            <h2 className="min-w-0 break-words text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">{session.title}</h2>
+            <Button variant="ghost" size="icon" className="shrink-0 border-transparent bg-transparent" asChild>
+              <a href={url} target="_blank" rel="noreferrer" aria-label="Open session" title="Open session">
+                <ExternalLink className="size-4" aria-hidden="true" />
+              </a>
+            </Button>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="More session actions" className="shrink-0" loading={isBusy}>
-                <MoreHorizontal className="size-4" aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild>
-                <a href={`https://wa.me/?text=${whatsAppText}`} target="_blank" rel="noreferrer">
-                  <MessageCircle aria-hidden="true" /> Share via WhatsApp
-                </a>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onDuplicate}>
-                <CopyPlus aria-hidden="true" /> Duplicate session
-              </DropdownMenuItem>
-              {session.status === "active" ? (
-                <DropdownMenuItem onSelect={onArchive}>
-                  <Archive aria-hidden="true" /> Archive session
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem onSelect={onReopen}>
-                  <RotateCcw aria-hidden="true" /> Reopen session
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
-
-        <SessionEstimates sessionId={session.id} vendorId={session.vendor_id} />
-
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Button variant="ghost" size="sm" className="px-2" onClick={onCopy}>
-            {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-            {copied ? "Copied" : "Copy customer link"}
-          </Button>
-          <Button variant="ghost" size="sm" className="px-2" asChild>
-            <a href={url} target="_blank" rel="noreferrer">
-              <ExternalLink className="size-4" aria-hidden="true" />
-              Open session
-            </a>
-          </Button>
-        </div>
-
-        <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-muted">Created</dt>
-            <dd className="mt-0.5 text-ink">{formatDate(session.created_at)}</dd>
-          </div>
-          <div>
-            <dt className="text-muted">Updated</dt>
-            <dd className="mt-0.5 text-ink">{formatDate(session.updated_at)}</dd>
-          </div>
-          <div>
-            <dt className="text-muted">Last opened</dt>
-            <dd className="mt-0.5 text-ink">{session.last_opened_at ? formatDate(session.last_opened_at) : "Not opened yet"}</dd>
-          </div>
-        </dl>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="More session actions" className="shrink-0" loading={isBusy}>
+              <MoreHorizontal className="size-4" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onCopy}>
+              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+              {copied ? "Copied" : "Copy customer link"}
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href={`https://wa.me/?text=${whatsAppText}`} target="_blank" rel="noreferrer">
+                <MessageCircle aria-hidden="true" /> Share via WhatsApp
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onDuplicate}>
+              <CopyPlus aria-hidden="true" /> Duplicate session
+            </DropdownMenuItem>
+            {session.status === "active" ? (
+              <DropdownMenuItem onSelect={onArchive}>
+                <Archive aria-hidden="true" /> Archive session
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onSelect={onReopen}>
+                <RotateCcw aria-hidden="true" /> Reopen session
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </header>
 
-      <section aria-labelledby="session-activity-heading" className="grid gap-3">
-        <h3 id="session-activity-heading" className="text-sm font-semibold text-ink">
-          Activity
-        </h3>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Metric icon={<Eye />} label="Opens" value={String(session.open_count)} />
-          <Metric
-            icon={<RotateCcw />}
-            label="Revisits"
-            value={String(session.revisit_count)}
-          />
-          <Metric
-            icon={<MessageSquareText />}
-            label="Discussed"
-            value={String(session.discussed_product_ids.length)}
-          />
-          <Metric
-            icon={<NotebookPen />}
-            label="Notes"
-            value={String(session.note_count)}
-          />
-        </div>
-      </section>
+      <Tabs defaultValue="overview" activationMode="manual" className="@container grid min-w-0 gap-4">
+        <TabsList aria-label="Session details">
+          <TabsTrigger value="overview">Overview / Activity</TabsTrigger>
+          <TabsTrigger value="customer">Customer</TabsTrigger>
+          <TabsTrigger value="activity">Recent Activity</TabsTrigger>
+          <TabsTrigger value="estimates">Estimates</TabsTrigger>
+        </TabsList>
 
-      <SelectionSummary key={session.id} sessionId={session.id} vendorId={session.vendor_id} products={session.products} />
+        <TabsContent value="overview" className="data-[state=active]:grid gap-5">
+          <dl className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
+            <div>
+              <dt className="text-xs text-muted">Created</dt>
+              <dd className="mt-0.5 font-medium text-ink">{formatDate(session.created_at)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Last opened</dt>
+              <dd className="mt-0.5 font-medium text-ink">{session.last_opened_at ? formatDate(session.last_opened_at) : "Not opened yet"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Opens</dt>
+              <dd className="mt-0.5 font-medium tabular-nums text-ink">{session.open_count}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">Revisits</dt>
+              <dd className="mt-0.5 font-medium tabular-nums text-ink">{session.revisit_count}</dd>
+            </div>
+          </dl>
 
-      <section aria-labelledby="session-notes-heading" className="grid gap-3">
-        <h3 id="session-notes-heading" className="text-sm font-semibold text-ink">
-          Customer notes · {notes.length}
-        </h3>
-        {notes.length ? (
-          <div className="grid gap-3">
-            {notes.map((note) => (
-              <blockquote
-                key={note.event.id}
-                className="rounded-control border border-hairline bg-surface-soft p-4"
-              >
-                <p className="text-sm leading-6 text-body">“{note.text}”</p>
-                <footer className="mt-2 text-xs text-muted">
-                  {note.productName ?? "Session"} · {formatDateTime(note.event.created_at)}
-                </footer>
-              </blockquote>
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-control border border-dashed border-hairline-strong bg-surface-soft p-5 text-sm leading-6 text-muted">
-            Notes added by the customer will appear here.
-          </div>
-        )}
-      </section>
+          <section aria-labelledby="session-timeline-heading" className="grid gap-2">
+            <h3 id="session-timeline-heading" className="text-sm font-semibold text-ink">Latest activity</h3>
+            <SessionActivityPreview session={session} />
+          </section>
 
-      <section aria-labelledby="session-timeline-heading" className="grid gap-3">
-        <h3 id="session-timeline-heading" className="text-sm font-semibold text-ink">
-          Recent activity
-        </h3>
-        {activity.length ? (
-          <ol className="grid gap-0 overflow-hidden rounded-panel border border-hairline bg-surface-soft">
-            {activity.map((event) => {
-              const product = session.products.find(
-                (item) => item.id === event.product_id,
-              );
-              return (
-                <li
-                  key={event.id}
-                  className="flex items-start gap-3 border-b border-hairline p-3.5 last:border-b-0"
-                >
-                  <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-control bg-surface-card text-muted">
-                    <Clock3 className="size-4" aria-hidden="true" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-ink">
-                      {activityLabels[event.event_type]}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-muted">
-                      {product?.name ?? "Customer session"}
-                    </p>
-                  </div>
-                  <time className="shrink-0 text-xs text-muted" dateTime={event.created_at}>
-                    {formatDateTime(event.created_at)}
-                  </time>
-                </li>
-              );
-            })}
-          </ol>
-        ) : (
-          <div className="rounded-control border border-dashed border-hairline-strong bg-surface-soft p-5 text-sm leading-6 text-muted">
-            Customer activity will appear after the session is opened.
-          </div>
-        )}
-      </section>
+          <SelectionSummary sessionId={session.id} vendorId={session.vendor_id} products={session.products} />
+        </TabsContent>
+
+        <TabsContent value="customer">
+          <Card className="p-4">
+            <h3 className="text-sm font-semibold text-ink">Customer details</h3>
+            {session.customer_name ? (
+              <dl className="mt-3 grid gap-1 text-sm">
+                <dt className="text-muted">Name</dt>
+                <dd className="break-words text-ink">{session.customer_name}</dd>
+              </dl>
+            ) : (
+              <p className="mt-2 text-sm text-muted">No customer information has been added to this session.</p>
+            )}
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="activity">
+          <SessionActivity session={session} />
+        </TabsContent>
+
+        <TabsContent value="estimates">
+          <SessionEstimates sessionId={session.id} vendorId={session.vendor_id} />
+        </TabsContent>
+      </Tabs>
     </article>
   );
 }
@@ -681,43 +607,10 @@ function getPrimaryImage(products: ProductWithImages[]) {
   return null;
 }
 
-function getSessionNotes(session: CustomerSessionSummary) {
-  return session.events
-    .filter((event) => event.event_type === "note_added")
-    .flatMap((event) => {
-      const text = getEventNote(event);
-      if (!text) return [];
-      const product = session.products.find((item) => item.id === event.product_id);
-      return [{ event, text, productName: product?.name }];
-    })
-    .sort(
-      (first, second) =>
-        new Date(second.event.created_at).getTime() -
-        new Date(first.event.created_at).getTime(),
-    );
-}
-
-function getEventNote(event: SessionEvent) {
-  if (!event.metadata || typeof event.metadata !== "object" || Array.isArray(event.metadata)) {
-    return null;
-  }
-  const note = (event.metadata as Record<string, unknown>).note;
-  return typeof note === "string" && note.trim() ? note.trim() : null;
-}
-
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en", {
     day: "2-digit",
     month: "short",
     year: "numeric",
-  }).format(new Date(value));
-}
-
-function formatDateTime(value: string) {
-  return new Intl.DateTimeFormat("en", {
-    day: "2-digit",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
   }).format(new Date(value));
 }

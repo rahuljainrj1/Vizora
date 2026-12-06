@@ -20,6 +20,10 @@ export const pricingSchema = z.object({
   taxRate: rate,
   notes,
   assumptions: notes,
+  customerNotes: notes.optional(),
+  customerAssumptions: notes.optional(),
+  customerExclusions: notes.optional(),
+  customerDecisions: notes.optional(),
 }).superRefine(({ discountType, discountValue }, ctx) => {
   if (discountType === "percent" && scaled(discountValue) > BigInt(1_000_000)) {
     ctx.addIssue({ code: "custom", message: "Percentage discount must be between 0 and 100." });
@@ -51,8 +55,8 @@ export const saveSchema = z.object({
 
 export type Pricing = z.infer<typeof pricingSchema>;
 export type LineInput = z.infer<typeof lineInputSchema>;
-export type Variant = { id: string; label: string; sku: string };
-export type ProductSnapshot = { id: string; name: string; sku: string; description: string; finish: string; variants: Variant[] };
+export type Variant = { id: string; label: string; sku: string; finish?: string };
+export type ProductSnapshot = { id: string; name: string; sku: string; description: string; finish: string; material?: string; colour?: string; imagePath?: string; variants: Variant[] };
 export type EstimateLine = LineInput & { snapshot: ProductSnapshot | null };
 export type Worksheet = { pricing: Pricing; lines: EstimateLine[] };
 export type Estimate = {

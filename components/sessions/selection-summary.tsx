@@ -53,15 +53,24 @@ export function SelectionSummary({ vendorId, sessionId, products }: {
     <section aria-label="Customer selections" className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold text-ink">Customer selections</h3>
-        <div className="flex flex-wrap gap-2">
-          <select aria-label="Filter selections" className="min-h-9 rounded-control border border-hairline bg-surface-card px-2 text-sm"
-            value={filter} onChange={(event) => setFilter(event.target.value as Filter)}>
-            {filters.map((option) => <option key={option}>{option}</option>)}
-          </select>
-          <Button type="button" size="sm" variant="outline" disabled={summary.isFetching} onClick={() => void summary.refetch()}>
-            Refresh selections
+        <Button type="button" size="sm" variant="ghost" disabled={summary.isFetching} onClick={() => void summary.refetch()}>
+          Refresh selections
+        </Button>
+      </div>
+      <div role="group" aria-label="Filter selections" className="flex flex-wrap gap-1.5">
+        {filters.map((option) => (
+          <Button
+            key={option}
+            type="button"
+            size="sm"
+            variant={filter === option ? "default" : "outline"}
+            aria-pressed={filter === option}
+            className="min-h-8 rounded-badge px-2.5 shadow-none"
+            onClick={() => setFilter(option)}
+          >
+            {option}
           </Button>
-        </div>
+        ))}
       </div>
       {summary.isPending && <p role="status" className="text-sm text-muted">Loading selections…</p>}
       {summary.isError && <p role="alert" className="text-sm text-destructive">{summary.error.message}</p>}

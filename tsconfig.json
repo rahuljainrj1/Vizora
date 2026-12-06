@@ -30,6 +30,8 @@
     ".next/dev/types/**/*.ts",
     ".next/studio-test/types/**/*.ts",
     ".next/studio-test/dev/types/**/*.ts",
+    ".next/estimates-test/types/**/*.ts",
+    ".next/estimates-test/dev/types/**/*.ts",
     "**/*.mts"
   ],
   "exclude": ["node_modules", "supabase/functions"]

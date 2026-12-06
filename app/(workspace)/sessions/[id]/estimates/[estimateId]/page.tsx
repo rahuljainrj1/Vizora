@@ -1,3 +1,4 @@
+import { listEstimateDocuments } from "@/lib/estimates/document-service";
 import { getSelectionSource } from "@/lib/estimates/selection-source";
 import { notFound } from "next/navigation";
 import { EstimateWorksheet } from "@/components/sessions/estimate-worksheet";
@@ -11,7 +12,9 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
   const estimate = await getEstimate(context, id, estimateId);
   if (!estimate) notFound();
 
-  const [source, library] = await Promise.all([getSelectionSource(context, id), getEstimateLibrary(context)]);
+  const [source, library, documents] = await Promise.all([
+    getSelectionSource(context, id), getEstimateLibrary(context), listEstimateDocuments(context, estimate.id),
+  ]);
   if (!source) notFound();
   const { session } = source;
   const names = new Map(library.map(({ id, name }) => [id, name]));
@@ -29,6 +32,7 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
       session={{ title: session.title, customerName: session.customer_name, status: session.status }}
       library={library}
       notes={notes}
+      documents={documents}
     />
   );
 }
