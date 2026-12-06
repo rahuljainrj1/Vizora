@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUp, Check, Plus } from "lucide-react";
 import { ProductShowcase } from "@/components/marketing/product-showcase";
+import { MarketingHeader } from "@/components/marketing/marketing-header";
+import { getMarketingAction } from "@/lib/supabase/marketing";
 import { Button } from "@/components/ui/button";
 import { getMarketingOrigin } from "@/lib/marketing-url";
 import { marketingSans } from "./marketing-font";
@@ -14,7 +15,6 @@ import CostOfLostDetails from "@/components/marketing/cost-of-lost-details";
 const title = "Showroom Sales and Product Selection Software";
 const description = "Compare finishes with customers during the showroom visit and keep their choices in one record your team can quote from. Share the selection when a decision needs to wait.";
 const origin = getMarketingOrigin();
-const signup = "/login?mode=signup";
 const container = "mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12";
 const footerLink = "inline-flex min-h-11 items-center rounded-sm text-sm text-on-primary/75 transition-colors hover:text-on-primary hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-on-primary";
 
@@ -50,19 +50,6 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image", title: `${title} | Vizora`, description },
 };
-
-const navLink =
-  "inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-body " +
-  "transition-colors duration-150 hover:bg-black/5 hover:text-ink " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] " +
-  "focus-visible:ring-offset-2 motion-reduce:transition-none sm:min-h-10";
-
-const ctaLink =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-[var(--accent)] px-4 " +
-  "text-sm font-semibold text-white shadow-sm transition-all duration-150 " +
-  "hover:bg-[var(--accent-hover)] hover:shadow-md active:scale-[0.98] " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] " +
-  "focus-visible:ring-offset-2 motion-reduce:transition-none sm:min-h-10";
 
 const workflow = [
   {
@@ -118,24 +105,17 @@ const questions = [
   ["Can Vizora guarantee more closed projects?", "No. Vizora reduces the work of confirming and recalling product choices. Sales outcomes depend on your products, prices, sales process, and customer decisions."],
 ];
 
-function Wordmark() {
-  return (
-    <Link href="/" aria-label="Vizora home" className={`${styles.wordmark} inline-flex min-h-11 items-center gap-2 leading-none text-current`}>
-      <Image src="/brand/vizora-mark.svg" alt="" width={28} height={28} />
-      Vizora
-    </Link>
-  );
-}
+type MarketingAction = Awaited<ReturnType<typeof getMarketingAction>>;
 
-function TryButton() {
+function TryButton({ action }: { action: MarketingAction }) {
   return (
     <Button asChild variant="ink" className={`${styles.primary} h-12 rounded-lg px-4 text-sm`}>
-      <Link href={signup}>Start free <ArrowRight size={16} aria-hidden="true" /></Link>
+      <a href={action.href}>{action.label} <ArrowRight size={16} aria-hidden="true" /></a>
     </Button>
   );
 }
 
-function MarketingFooter() {
+function MarketingFooter({ action }: { action: MarketingAction }) {
   return (
     <footer className="bg-ink text-on-primary">
       <div className={container}>
@@ -157,7 +137,7 @@ function MarketingFooter() {
               <ul className="mt-1" role="list">
                 <li><a className={footerLink} href="#built-for">Who it’s for</a></li>
                 <li><a className={footerLink} href="#faq">FAQ</a></li>
-                <li><Link className={footerLink} href="/login">Sign in</Link></li>
+                <li><a className={footerLink} href={action.signedIn ? action.href : "/login"}>{action.signedIn ? action.label : "Sign in"}</a></li>
               </ul>
             </div>
           </nav>
@@ -174,39 +154,25 @@ function MarketingFooter() {
           </a>
         </div>
         <div className="@container pt-1 pb-3 sm:pb-5">
-          <Link
-            href="/"
+          <a
+            href="#top"
             aria-label="Vizora home"
             className={`${styles.footerWordmark} block rounded-sm text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-on-primary`}
           >
             <span className={styles.footerWordmarkText}>VIZORA</span>
-          </Link>
+          </a>
         </div>
       </div>
     </footer>
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const action = await getMarketingAction();
   return (
     <div className={`${styles.site} ${marketingSans.variable}`}>
       <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-4 focus:z-50 focus:bg-surface-soft focus:p-3">Skip to content</a>
-      <header id="top" className={styles.masthead}>
-        <div className={`${container} flex min-h-16 items-center justify-between gap-3 sm:min-h-[72px]`}>
-          <Wordmark />
-
-          <nav aria-label="Main navigation" className="flex items-center gap-1 sm:gap-2">
-            <a className={`${navLink} hidden sm:inline-flex`} href="#how-it-works">How it works</a>
-            <a className={navLink} href="#demo">Demo</a>
-            <a className={navLink} href="#pricing">Pricing</a>
-          </nav>
-
-          <div className="flex items-center gap-1 sm:gap-2">
-            <Link href="/login" className={`${navLink} hidden sm:inline-flex`}>Sign in</Link>
-            <Link href={signup} className={ctaLink}>Start free</Link>
-          </div>
-        </div>
-      </header>
+      <MarketingHeader action={action} home />
 
       <main id="main-content" tabIndex={-1}>
         <section className={`${container} ${styles.hero}`}>
@@ -220,9 +186,9 @@ export default function HomePage() {
               <Button asChild variant="ink" className={`${styles.primary} h-12 rounded-lg px-4 text-sm`}>
                 <a href="#demo">Try the interactive demo <ArrowDown size={16} aria-hidden="true" /></a>
               </Button>
-              <Link href={signup} className={styles.heroLink}>Start free <ArrowRight size={15} aria-hidden="true" /></Link>
+              <a href={action.href} className={styles.heroLink}>{action.label} <ArrowRight size={15} aria-hidden="true" /></a>
             </div>
-            <p className="mt-3 text-sm text-body">No payment required to get started.</p>
+            {!action.signedIn && <p className="mt-3 text-sm text-body">No payment required to get started.</p>}
           </div>
           <div className={styles.heroPhoto}>
             {/* <Image
@@ -306,10 +272,8 @@ export default function HomePage() {
         </p>
         <p className="mt-3 text-sm text-body">{planStatus}</p>
         <div className="mt-6 lg:mt-auto lg:pt-6">
-          <TryButton />
-          <p className="mt-2.5 text-sm text-body">
-            No payment needed to start. 
-          </p>
+          <TryButton action={action} />
+          {!action.signedIn && <p className="mt-2.5 text-sm text-body">No payment needed to start.</p>}
         </div>
       </div>
 
@@ -357,12 +321,12 @@ export default function HomePage() {
                 Add a few products, build a selection, and share the link if the customer needs more time.
               </p>
             </div>
-            <TryButton />
+            <TryButton action={action} />
           </div>
         </section>
       </main>
 
-      <MarketingFooter />
+      <MarketingFooter action={action} />
     </div>
   );
 }

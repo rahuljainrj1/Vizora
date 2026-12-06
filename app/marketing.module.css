@@ -79,6 +79,8 @@
 }
 
 .masthead {
+  position: relative;
+  z-index: 45;
   background: var(--surface-soft);
   border-bottom: 1px solid var(--hairline);
 }
@@ -220,5 +222,71 @@
 
   .heroPhoto {
     aspect-ratio: 1.52;
+  }
+}
+
+
+.menuToggle:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+.menuBackdrop,
+.mobileNav {
+  display: none;
+}
+
+@media (width < 40rem) {
+  html:has(.masthead[data-menu-open="true"]),
+  body:has(.masthead[data-menu-open="true"]) {
+    overflow: hidden;
+  }
+
+  .menuBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgb(23 30 44 / 32%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease;
+  }
+
+  .mobileNav {
+    display: grid;
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    top: 100%;
+    max-height: calc(100dvh - 4rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.5rem 0.75rem 0.75rem;
+    background: var(--surface-soft);
+    border-bottom: 1px solid var(--hairline);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-0.375rem);
+    transition: opacity 160ms ease, transform 160ms ease, visibility 160ms;
+  }
+
+  .masthead[data-menu-open="true"] .menuBackdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .masthead[data-menu-open="true"] .mobileNav {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mobileNav,
+    .menuBackdrop {
+      transition: none;
+    }
   }
 }

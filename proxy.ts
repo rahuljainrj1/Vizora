@@ -13,7 +13,8 @@ export async function proxy(request: NextRequest) {
   }
 
   const path = request.nextUrl.pathname;
-  const page = !path.startsWith("/api/") && path !== "/auth/session";
+  const marketing = path === "/" || path === "/demo/selection";
+  const page = !marketing && !path.startsWith("/api/") && path !== "/auth/session";
   const forward = () => {
     const headers = new Headers(request.headers);
     headers.delete("x-vizora-destination");
@@ -62,7 +63,9 @@ export async function proxy(request: NextRequest) {
     if (error?.status === 400 || error?.status === 401 || error?.status === 403) {
       const response = read && (page || path === "/auth/session")
         ? loginRedirect()
-        : NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
+        : marketing
+          ? forward()
+          : NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
       writeSession(response, null);
       response.headers.set("Cache-Control", "private, no-store");
       return response;
@@ -76,6 +79,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/", "/demo/selection",
     "/products/:path*", "/catalogue/:path*", "/catalog/:path*", "/sessions/:path*", "/settings/:path*",
     "/design-studio/:path*", "/projects", "/dashboard",
     "/auth/session", "/api/workspace/navigation", "/api/design-studio/photo-layout",
