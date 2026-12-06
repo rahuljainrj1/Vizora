@@ -105,6 +105,7 @@ fixture("prices the shortlist, recovers a failed save, and preserves selections 
   const sessionPath = `/sessions?session=${showroom.sessionId}`;
   const api = `/api/sessions/${showroom.sessionId}/estimates`;
   await login(page, showroom.owner, sessionPath);
+  await page.getByRole("tab", { name: "Customer", exact: true }).click();
   const original = page.getByRole("region", { name: "Customer selections" });
   await expect(original.getByText("Cabinet")).toBeVisible();
   await expect(original.getByText("Quartz Countertop")).toBeVisible();
@@ -210,6 +211,7 @@ fixture("prices the shortlist, recovers a failed save, and preserves selections 
   await page.getByRole("button", { name: "Save Estimate" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
   await page.getByRole("link", { name: "Back to customer session" }).click();
+  await page.getByRole("tab", { name: "Customer", exact: true }).click();
   await expect(original.getByText("Quartz Countertop")).toBeVisible();
 
   checked(await showroom.admin.from("products").update({
@@ -295,7 +297,9 @@ fixture("opens an empty draft, adds library products, reconciles a later selecti
   await expect(page.getByRole("table").getByText("Brass Pull")).toHaveCount(0);
   const second = page.url();
   await page.getByRole("link", { name: "Back to customer session" }).click();
-  await expect(page.getByRole("tab", { name: "Overview / Activity" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Overview", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel", { name: "Overview" }).getByText("Shortlisted", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Customer selections" })).toHaveCount(0);
   const sessionUrl = page.url();
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("tab", { name: "Customer", exact: true }).click();
@@ -363,6 +367,7 @@ fixture("reconciles a customer conversation, preserving pricing, notes, and prev
     await expect(card("Brass Pull").getByText("Will the brass match the tap?")).toBeVisible();
 
     await page.goto(sessionPath);
+    await page.getByRole("tab", { name: "Customer", exact: true }).click();
     const summary = page.getByRole("region", { name: "Customer selections" });
     await expect(summary.getByRole("heading", { name: "Kitchen finishes" })).toBeVisible();
     const confirmed = summary.getByRole("button", { name: "Confirmed", exact: true });
@@ -452,6 +457,7 @@ fixture("reconciles a customer conversation, preserving pricing, notes, and prev
     await review.getByText("Reconciliation history", { exact: true }).click();
     await expect(review.getByText(/Replaced Cabinet with Quartz Countertop/)).toBeVisible();
     await page.getByRole("link", { name: "Back to customer session" }).click();
+    await page.getByRole("tab", { name: "Customer", exact: true }).click();
     await summary.getByRole("button", { name: "Included in estimate", exact: true }).click();
     await expect(summary.getByText("Quartz Countertop")).toBeVisible();
     await expect(summary.getByText("Oak Panel")).toBeVisible();

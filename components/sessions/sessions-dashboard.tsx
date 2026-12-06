@@ -34,7 +34,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { SessionActivity, SessionActivityPreview } from "@/components/sessions/session-activity";
+import { SessionActivity } from "@/components/sessions/session-activity";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -242,6 +242,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
           className="h-auto min-h-0 flex-1"
           listLabel="Customer session list"
           detailLabel={selectedSession?.title ?? "Session details"}
+          insetDetail={!selectedSession}
           listHidden={!sessions.length}
           hideDetailOnMobile={!selectedSession}
           hideListOnMobile={Boolean(selectedSession)}
@@ -328,22 +329,23 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
             </>
           }
           detail={selectedSession ? (
-            <div key={selectedSession.id} className="grid gap-4">
-              <Button ref={backRef} variant="ghost" className="w-fit px-0 md:hidden" onClick={showSessionList}>
-                <ChevronLeft className="size-4" aria-hidden="true" />
-                Back to sessions
-              </Button>
-              <SessionDetail
-                session={selectedSession}
-                url={sessionUrl(selectedSession)}
-                busyAction={busyAction}
-                copied={copiedKey === selectedSession.id}
-                onCopy={() => void copy(sessionUrl(selectedSession), selectedSession.id, "Session link copied")}
-                onDuplicate={() => void duplicateSession(selectedSession)}
-                onArchive={() => setArchiveTarget(selectedSession)}
-                onReopen={() => void updateStatus(selectedSession, "active")}
-              />
-            </div>
+            <SessionDetail
+              key={selectedSession.id}
+              session={selectedSession}
+              url={sessionUrl(selectedSession)}
+              busyAction={busyAction}
+              copied={copiedKey === selectedSession.id}
+              backAction={(
+                <Button ref={backRef} variant="ghost" className="mx-3 mt-2 w-fit px-0 sm:mx-5 md:hidden" onClick={showSessionList}>
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                  Back to sessions
+                </Button>
+              )}
+              onCopy={() => void copy(sessionUrl(selectedSession), selectedSession.id, "Session link copied")}
+              onDuplicate={() => void duplicateSession(selectedSession)}
+              onArchive={() => setArchiveTarget(selectedSession)}
+              onReopen={() => void updateStatus(selectedSession, "active")}
+            />
           ) : null}
         />
       )}
@@ -451,6 +453,7 @@ function SessionDetail({
   url,
   busyAction,
   copied,
+  backAction,
   onCopy,
   onDuplicate,
   onArchive,
@@ -460,6 +463,7 @@ function SessionDetail({
   url: string;
   busyAction: string | null;
   copied: boolean;
+  backAction: React.ReactNode;
   onCopy: () => void;
   onDuplicate: () => void;
   onArchive: () => void;
@@ -471,88 +475,80 @@ function SessionDetail({
   const isBusy = Boolean(busyAction?.startsWith(`${session.id}:`));
 
   return (
-    <article className="grid gap-3">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Badge variant={session.status === "active" ? "accent" : "outline"} className="capitalize">{session.status}</Badge>
-          <div className="mt-1 flex items-center gap-1">
-            <h2 className="min-w-0 break-words text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">{session.title}</h2>
-            <Button variant="ghost" size="icon" className="shrink-0 border-transparent bg-transparent" asChild>
-              <a href={url} target="_blank" rel="noreferrer" aria-label="Open session" title="Open session">
-                <ExternalLink className="size-4" aria-hidden="true" />
-              </a>
-            </Button>
-          </div>
+    <article>
+      <Tabs defaultValue="overview" activationMode="manual" className="@container min-w-0">
+        <div className="sticky top-0 z-10 bg-canvas">
+          {backAction}
+          <header className="flex items-start justify-between gap-3 px-3 pt-3 sm:px-5 sm:pt-5 xl:px-6 xl:pt-6">
+            <div className="min-w-0">
+              <Badge variant={session.status === "active" ? "accent" : "outline"} className="capitalize">{session.status}</Badge>
+              <div className="mt-1 flex items-center gap-1">
+                <h2 className="min-w-0 break-words text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">{session.title}</h2>
+                <Button variant="ghost" size="icon" className="shrink-0 border-transparent bg-transparent" asChild>
+                  <a href={url} target="_blank" rel="noreferrer" aria-label="Open session" title="Open session">
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                  </a>
+                </Button>
+              </div>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="More session actions" className="shrink-0" loading={isBusy}>
+                  <MoreHorizontal className="size-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={onCopy}>
+                  {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                  {copied ? "Copied" : "Copy customer link"}
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href={`https://wa.me/?text=${whatsAppText}`} target="_blank" rel="noreferrer">
+                    <MessageCircle aria-hidden="true" /> Share via WhatsApp
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onDuplicate}>
+                  <CopyPlus aria-hidden="true" /> Duplicate session
+                </DropdownMenuItem>
+                {session.status === "active" ? (
+                  <DropdownMenuItem onSelect={onArchive}>
+                    <Archive aria-hidden="true" /> Archive session
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem onSelect={onReopen}>
+                    <RotateCcw aria-hidden="true" /> Reopen session
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </header>
+          <TabsList aria-label="Session details" className="px-3 sm:px-5 xl:px-6">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="customer">Customer</TabsTrigger>
+            <TabsTrigger value="activity">Recent Activity</TabsTrigger>
+            <TabsTrigger value="estimates">Estimates</TabsTrigger>
+          </TabsList>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" aria-label="More session actions" className="shrink-0" loading={isBusy}>
-              <MoreHorizontal className="size-4" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={onCopy}>
-              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-              {copied ? "Copied" : "Copy customer link"}
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a href={`https://wa.me/?text=${whatsAppText}`} target="_blank" rel="noreferrer">
-                <MessageCircle aria-hidden="true" /> Share via WhatsApp
-              </a>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onDuplicate}>
-              <CopyPlus aria-hidden="true" /> Duplicate session
-            </DropdownMenuItem>
-            {session.status === "active" ? (
-              <DropdownMenuItem onSelect={onArchive}>
-                <Archive aria-hidden="true" /> Archive session
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem onSelect={onReopen}>
-                <RotateCcw aria-hidden="true" /> Reopen session
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </header>
 
-      <Tabs defaultValue="overview" activationMode="manual" className="@container grid min-w-0 gap-4">
-        <TabsList aria-label="Session details">
-          <TabsTrigger value="overview">Overview / Activity</TabsTrigger>
-          <TabsTrigger value="customer">Customer</TabsTrigger>
-          <TabsTrigger value="activity">Recent Activity</TabsTrigger>
-          <TabsTrigger value="estimates">Estimates</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="overview" className="data-[state=active]:grid gap-5">
-          <dl className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
-            <div>
-              <dt className="text-xs text-muted">Created</dt>
-              <dd className="mt-0.5 font-medium text-ink">{formatDate(session.created_at)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Last opened</dt>
-              <dd className="mt-0.5 font-medium text-ink">{session.last_opened_at ? formatDate(session.last_opened_at) : "Not opened yet"}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Opens</dt>
-              <dd className="mt-0.5 font-medium tabular-nums text-ink">{session.open_count}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">Revisits</dt>
-              <dd className="mt-0.5 font-medium tabular-nums text-ink">{session.revisit_count}</dd>
-            </div>
+        <TabsContent value="overview" className="p-3 sm:p-5 xl:p-6">
+          <dl className="grid grid-cols-2 gap-2 @lg:grid-cols-3 @3xl:grid-cols-6">
+            {[
+              ["Products", session.products.length],
+              ["Shortlisted", session.shortlisted_product_ids.length],
+              ["Discussed", session.discussed_product_ids.length],
+              ["Notes", session.note_count],
+              ["Opens", session.open_count],
+              ["Revisits", session.revisit_count],
+            ].map(([label, count]) => (
+              <div key={label} className="rounded-control border border-hairline bg-surface-soft p-3">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="mt-1 text-lg font-semibold tabular-nums text-ink">{count}</dd>
+              </div>
+            ))}
           </dl>
-
-          <section aria-labelledby="session-timeline-heading" className="grid gap-2">
-            <h3 id="session-timeline-heading" className="text-sm font-semibold text-ink">Latest activity</h3>
-            <SessionActivityPreview session={session} />
-          </section>
-
-          <SelectionSummary sessionId={session.id} vendorId={session.vendor_id} products={session.products} />
         </TabsContent>
 
-        <TabsContent value="customer">
+        <TabsContent value="customer" className="p-3 sm:p-5 xl:p-6">
           <Card className="p-4">
             <h3 className="text-sm font-semibold text-ink">Customer details</h3>
             {session.customer_name ? (
@@ -564,13 +560,16 @@ function SessionDetail({
               <p className="mt-2 text-sm text-muted">No customer information has been added to this session.</p>
             )}
           </Card>
+          <div className="mt-5">
+            <SelectionSummary sessionId={session.id} vendorId={session.vendor_id} products={session.products} />
+          </div>
         </TabsContent>
 
-        <TabsContent value="activity">
+        <TabsContent value="activity" className="p-3 sm:p-5 xl:p-6">
           <SessionActivity session={session} />
         </TabsContent>
 
-        <TabsContent value="estimates">
+        <TabsContent value="estimates" className="p-3 sm:p-5 xl:p-6">
           <SessionEstimates sessionId={session.id} vendorId={session.vendor_id} />
         </TabsContent>
       </Tabs>

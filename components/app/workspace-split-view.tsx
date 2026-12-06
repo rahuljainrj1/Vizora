@@ -11,6 +11,7 @@ export function WorkspaceSplitView({
   listFooter,
   listLabel = "Items",
   detailLabel = "Item details",
+  insetDetail = true,
   className,
 }: {
   list: ReactNode;
@@ -22,6 +23,7 @@ export function WorkspaceSplitView({
   listFooter?: ReactNode;
   listLabel?: string;
   detailLabel?: string;
+  insetDetail?: boolean;
   className?: string;
 }) {
   return (
@@ -42,7 +44,7 @@ export function WorkspaceSplitView({
       ) : null}
 
       <section aria-label={detailLabel} className={cn("scrollbar-thin min-h-0 min-w-0 overflow-auto bg-canvas", hideDetailOnMobile && !listHidden && "max-md:hidden")}>
-        <div className="min-h-full min-w-0 p-3 [overflow-wrap:anywhere] sm:p-5 xl:p-6">
+        <div className={cn("min-h-full min-w-0 [overflow-wrap:anywhere]", insetDetail && "p-3 sm:p-5 xl:p-6")}>
           {detail ?? emptyDetail}
         </div>
       </section>

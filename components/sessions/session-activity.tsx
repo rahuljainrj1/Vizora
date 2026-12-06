@@ -39,10 +39,6 @@ function customerActivity(session: CustomerSessionSummary, events: SessionActivi
   }));
 }
 
-export function SessionActivityPreview({ session }: { session: CustomerSessionSummary }) {
-  return <ActivityTimeline items={customerActivity(session, session.events.slice(0, 2))} />;
-}
-
 export function SessionActivity({ session }: { session: CustomerSessionSummary }) {
   const events = useQuery({
     queryKey: ["session-activity", session.vendor_id, session.id],
