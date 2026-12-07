@@ -4,13 +4,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, ChevronDown, Plus, Search, Trash2, Upload, X } from "lucide-react";
-import { cloneElement, isValidElement, useEffect, useId, useMemo, useState } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { productHexPattern, readProductColour } from "@/lib/product-colour";
 import { cn } from "@/lib/utils";
 import type { Category, ProductImage, ProductWithImages } from "@/lib/types";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +22,42 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+
+// Exact values from the Vizora mockup's :root.
+// Dialog and popover content render in a portal outside the page wrapper,
+// so these are applied directly on DialogContent and PopoverContent via `style`.
+const vizoraTokens = {
+  "--bg-surface": "#ffffff",
+  "--bg-page": "#f7f6f8",
+  "--bg-sidebar": "#fdfcfe",
+  "--bg-kpi": "#f8f6f8",
+  "--bg-chip": "#f7f7f7",
+  "--bg-action-chip": "#f8f8f8",
+  "--bg-row-selected": "#fafafa",
+  "--ink-primary": "#111111",
+  "--ink-dashboard": "#151515",
+  "--ink-secondary": "#777777",
+  "--ink-muted": "#999999",
+  "--border-card": "#e6e6e6",
+  "--border-rule": "#eeeeee",
+  "--border-input": "#dddddd",
+  "--accent-tan": "#957053",
+  "--btn-dark": "#141414",
+  "--btn-dark-hover": "#2a2a2a",
+  "--status-lost-bg": "#fde8e8",
+  "--status-lost-ink": "#b04a4a",
+} as CSSProperties;
+
+const controlBase = "w-full rounded-[9px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-[11px] text-[13px] text-[var(--ink-primary)] shadow-none outline-none transition-colors duration-150 placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] focus-visible:ring-0 motion-reduce:transition-none";
+const inputClass = `${controlBase} h-[35px] min-h-0 py-2`;
+const nameInputClass = `${controlBase} h-10 min-h-0 py-2 text-[15px] font-semibold`;
+const textareaClass = `${controlBase} min-h-[84px] py-2 resize-y`;
+
+const btnBase = "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-3.5 text-[12.5px] font-medium transition-[background-color,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-[var(--accent-tan)] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none";
+const btnPrimary = `${btnBase} bg-[var(--btn-dark)] text-white hover:bg-[var(--btn-dark-hover)]`;
+const btnSecondary = `${btnBase} border border-[var(--border-input)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-chip)]`;
+const btnChip = "inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-card)] bg-[var(--bg-action-chip)] px-2.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-input)] hover:bg-[var(--bg-chip)] focus-visible:outline-2 focus-visible:outline-[var(--accent-tan)] disabled:pointer-events-none disabled:opacity-50";
+const iconBtn = "inline-flex size-[30px] shrink-0 items-center justify-center rounded-lg text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-tan)] motion-reduce:transition-none";
 
 const formSchema = z.object({
   sku: z.string().trim(),
@@ -214,79 +249,199 @@ export function ProductFormDialog({
         if (!busy) onOpenChange(nextOpen);
       }}
     >
-      <DialogContent className="flex max-w-4xl flex-col overflow-hidden max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0" onCloseAutoFocus={onCloseAutoFocus}>
-        <DialogHeader className="shrink-0">
-          <DialogTitle>{product ? "Edit product" : "Add product"}</DialogTitle>
-          <DialogDescription>{product ? product.name : "Product name and SKU are required."}</DialogDescription>
+      <DialogContent
+        style={vizoraTokens}
+        className="flex max-w-4xl flex-col gap-0 overflow-hidden rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-0 text-[13px] leading-[1.45] text-[var(--ink-dashboard)] shadow-[0_20px_50px_rgba(17,17,17,0.14)] max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
+        <DialogHeader className="shrink-0 gap-1 px-6 pt-5 pb-4 text-left">
+          <DialogTitle className="text-base font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{product ? "Edit product" : "Add product"}</DialogTitle>
+          <DialogDescription className="text-xs text-[var(--ink-secondary)]">{product ? product.name : "Product name and SKU are required."}</DialogDescription>
         </DialogHeader>
         <form
           noValidate
           onSubmit={form.handleSubmit(submit)}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain bg-canvas p-4 sm:p-6">
-            <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-              <FormSection title="Product details" className="@3xl:col-start-1 @3xl:row-start-1">
-                <Field label="Product name" error={form.formState.errors.name?.message}>
-                  <Input {...form.register("name")} required placeholder="e.g. Fluted stone panel" />
-                </Field>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <Field label="SKU" error={form.formState.errors.sku?.message}>
-                    <Input {...form.register("sku")} required={!product} placeholder="e.g. STONE-042" autoComplete="off" />
+          <div className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="grid @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+              {/* Primary column: identity first, appearance second, optional last. */}
+              <div className="grid min-w-0 content-start gap-7 px-6 pt-2 pb-6">
+                <Group title="Product">
+                  <Field label="Product name" error={form.formState.errors.name?.message}>
+                    <Input {...form.register("name")} required placeholder="e.g. Fluted stone panel" className={nameInputClass} />
                   </Field>
+                  <div className="grid gap-3.5 md:grid-cols-2">
+                    <Field label="SKU" error={form.formState.errors.sku?.message}>
+                      <Input {...form.register("sku")} required={!product} placeholder="e.g. STONE-042" autoComplete="off" className={inputClass} />
+                    </Field>
 
-                  <CategoryPicker
-                    categories={categories}
-                    categoryId={watchedCategoryId ?? ""}
-                    newCategoryName={watchedNewCategoryName ?? ""}
-                    onExistingCategory={(categoryId) => {
-                      form.setValue("categoryId", categoryId, { shouldDirty: true });
-                      form.setValue("newCategoryName", "", { shouldDirty: true });
-                    }}
-                    onNewCategory={(categoryName) => {
-                      form.setValue("categoryId", "", { shouldDirty: true });
-                      form.setValue("newCategoryName", categoryName, { shouldDirty: true });
-                    }}
-                  />
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2">
-                  <Field label="Material">
-                    <Input {...form.register("materialType")} placeholder="Veneer, stone, metal" />
-                  </Field>
-                  <Field label="Finish">
-                    <Input {...form.register("finishColor")} placeholder="e.g. Matte" />
-                  </Field>
-                </div>
-                <div className="grid gap-4 border-t border-hairline pt-4 md:grid-cols-2">
-                  <Field label="Colour name" error={form.formState.errors.colourName?.message}>
-                    <Input {...form.register("colourName")} placeholder="e.g. Warm oak" maxLength={120} />
-                  </Field>
-                  <div className="flex items-end gap-2">
-                    <div className="min-w-0 flex-1">
-                      <Field label="Hex code" error={form.formState.errors.colourHex?.message}>
-                        <Input {...form.register("colourHex")} placeholder="#B88A60" autoComplete="off" spellCheck={false} maxLength={7} className="font-mono" />
-                      </Field>
-                    </div>
-                    <label className="relative grid size-11 shrink-0 place-items-center rounded-control border border-hairline bg-surface-card focus-within:ring-2 focus-within:ring-focus-ring"
-                      style={validHex ? { backgroundColor: validHex } : undefined}>
-                      {!validHex && <span aria-hidden="true" className="text-xs text-muted">Hex</span>}
-                      <input type="color" aria-label="Pick product colour" value={validHex || "#b88a60"}
-                        onChange={event => form.setValue("colourHex", event.target.value.toUpperCase(), { shouldDirty: true, shouldValidate: true })}
-                        className="absolute inset-0 size-full cursor-pointer opacity-0" />
-                    </label>
+                    <CategoryPicker
+                      categories={categories}
+                      categoryId={watchedCategoryId ?? ""}
+                      newCategoryName={watchedNewCategoryName ?? ""}
+                      onExistingCategory={(categoryId) => {
+                        form.setValue("categoryId", categoryId, { shouldDirty: true });
+                        form.setValue("newCategoryName", "", { shouldDirty: true });
+                      }}
+                      onNewCategory={(categoryName) => {
+                        form.setValue("categoryId", "", { shouldDirty: true });
+                        form.setValue("newCategoryName", categoryName, { shouldDirty: true });
+                      }}
+                    />
                   </div>
-                </div>
-              </FormSection>
+                </Group>
 
-              <FormSection title="Photos" className="@3xl:col-start-2 @3xl:row-start-1 @3xl:row-span-2 @3xl:self-start">
+                <Group title="Material & colour">
+                  <div className="grid gap-3.5 md:grid-cols-2">
+                    <Field label="Material">
+                      <Input {...form.register("materialType")} placeholder="Veneer, stone, metal" className={inputClass} />
+                    </Field>
+                    <Field label="Finish">
+                      <Input {...form.register("finishColor")} placeholder="e.g. Matte" className={inputClass} />
+                    </Field>
+                    <Field label="Colour name" error={form.formState.errors.colourName?.message}>
+                      <Input {...form.register("colourName")} placeholder="e.g. Warm oak" maxLength={120} className={inputClass} />
+                    </Field>
+                    <div className="flex items-end gap-2">
+                      <div className="min-w-0 flex-1">
+                        <Field label="Hex code" error={form.formState.errors.colourHex?.message}>
+                          <Input {...form.register("colourHex")} placeholder="#B88A60" autoComplete="off" spellCheck={false} maxLength={7} className={cn(inputClass, "font-mono")} />
+                        </Field>
+                      </div>
+                      <label className="relative grid size-[35px] shrink-0 place-items-center rounded-[9px] border border-[var(--border-input)] bg-[var(--bg-kpi)] focus-within:border-[var(--accent-tan)]"
+                        style={validHex ? { backgroundColor: validHex } : undefined}>
+                        {!validHex && <span aria-hidden="true" className="text-[11px] text-[var(--ink-muted)]">Hex</span>}
+                        <input type="color" aria-label="Pick product colour" value={validHex || "#b88a60"}
+                          onChange={event => form.setValue("colourHex", event.target.value.toUpperCase(), { shouldDirty: true, shouldValidate: true })}
+                          className="absolute inset-0 size-full cursor-pointer opacity-0" />
+                      </label>
+                    </div>
+                  </div>
+                </Group>
+
+                <div className="grid gap-3">
+                  <Disclosure title="Description & tags">
+                    <Field label="Description">
+                      <Textarea
+                        {...form.register("description")}
+                        placeholder="Describe the material, finish, or intended use"
+                        rows={4}
+                        className={textareaClass}
+                      />
+                    </Field>
+                    <div className="grid gap-1.5">
+                      <Field label="Tags">
+                        <Input
+                          {...form.register("tagsText")}
+                          placeholder="e.g. wall panel, kitchen"
+                          aria-describedby="product-tags-help"
+                          className={inputClass}
+                        />
+                      </Field>
+                      <span id="product-tags-help" className="text-[11.5px] text-[var(--ink-muted)]">
+                        Separate tags with commas.
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <p className="text-[13px] font-medium text-[var(--ink-primary)]">Featured product</p>
+                      <Switch
+                        aria-label="Featured product"
+                        checked={featured}
+                        onCheckedChange={(checked) =>
+                          form.setValue("featured", checked, { shouldDirty: true })
+                        }
+                      />
+                    </div>
+                  </Disclosure>
+
+                  <Disclosure
+                    title="Finish options"
+                    defaultOpen={Boolean(product?.options.length)}
+                    count={optionFields.fields.length}
+                  >
+                    {optionFields.fields.length ? (
+                      <div className="grid gap-3">
+                        {optionFields.fields.map((field, index) => (
+                          <div
+                            key={field.id}
+                            className="grid gap-3.5 rounded-[10px] bg-[var(--bg-kpi)] p-3.5"
+                          >
+                            <div className="flex items-center justify-between gap-3">
+                              <p className="text-[13px] font-semibold text-[var(--ink-primary)]">Finish {index + 1}</p>
+                              <button
+                                type="button"
+                                aria-label={`Remove finish ${index + 1}`}
+                                className={iconBtn}
+                                onClick={() => optionFields.remove(index)}
+                              >
+                                <Trash2 className="size-4" aria-hidden="true" />
+                              </button>
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <Field label="Display name">
+                                <Input
+                                  {...form.register(`options.${index}.label`)}
+                                  placeholder="Champagne gold"
+                                  className={inputClass}
+                                />
+                              </Field>
+                              <Field label="Variant SKU">
+                                <Input {...form.register(`options.${index}.sku`)} maxLength={500} className={inputClass} />
+                              </Field>
+                              <Field label="Finish / color">
+                                <Input
+                                  {...form.register(`options.${index}.finishColor`)}
+                                  placeholder="Brushed warm gold"
+                                  className={inputClass}
+                                />
+                              </Field>
+                            </div>
+                            <ImageLinkPicker
+                              images={product?.images ?? []}
+                              value={watchedOptions?.[index]?.imageId ?? ""}
+                              onChange={(imageId) =>
+                                form.setValue(`options.${index}.imageId`, imageId, {
+                                  shouldDirty: true,
+                                })
+                              }
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    <div>
+                      <button
+                        type="button"
+                        className={btnChip}
+                        onClick={() =>
+                          optionFields.append({
+                            label: "",
+                            sku: "",
+                            finishColor: "",
+                            imageId: "",
+                            linkedProductId: "",
+                          })
+                        }
+                      >
+                        <Plus className="size-3.5" aria-hidden="true" />
+                        Add finish
+                      </button>
+                    </div>
+                  </Disclosure>
+                </div>
+              </div>
+
+              {/* Secondary column: a tinted pane replaces the card border. */}
+              <aside aria-label="Photos" className="grid min-w-0 content-start gap-4 bg-[var(--bg-kpi)] px-6 pt-5 pb-6 @3xl:pt-2">
+                <h3 className="text-[13px] font-semibold text-[var(--ink-primary)]">Photos</h3>
                 <label
                   htmlFor={uploadId}
-                  className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-control border border-dashed border-hairline-strong bg-surface-card px-6 py-6 text-center transition-colors hover:border-accent hover:bg-accent-soft/40 focus-within:ring-2 focus-within:ring-focus-ring"
+                  className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-input)] bg-[var(--bg-surface)] p-6 text-center transition-colors duration-150 hover:border-[var(--accent-tan)] focus-within:border-[var(--accent-tan)] motion-reduce:transition-none"
                 >
-                  <Upload className="mb-3 size-6 text-body" aria-hidden="true" />
-                  <span className="text-sm font-semibold text-ink">Choose photos</span>
-                  <span className="mt-1 text-xs text-muted">You can add more than one.</span>
+                  <Upload className="mb-2 size-5 text-[var(--ink-secondary)]" aria-hidden="true" />
+                  <span className="mb-1 text-[13px] font-semibold text-[var(--ink-primary)]">Choose photos</span>
+                  <span className="text-xs text-[var(--ink-muted)]">You can add more than one.</span>
                   <input
                     id={uploadId}
                     type="file"
@@ -302,16 +457,12 @@ export function ProductFormDialog({
                 </label>
 
                 {previews.length ? (
-                  <div className="grid gap-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium text-ink">
+                  <div className="grid gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[12.5px] font-medium text-[var(--ink-primary)]">
                         {previews.length} new {previews.length === 1 ? "image" : "images"}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => setFiles([])}
-                        className="min-h-11 text-xs font-semibold text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                      >
+                      <button type="button" onClick={() => setFiles([])} className={btnChip}>
                         Clear selection
                       </button>
                     </div>
@@ -319,21 +470,21 @@ export function ProductFormDialog({
                       {previews.map((preview, index) => (
                         <div
                           key={preview.url}
-                          className={cn("relative overflow-hidden rounded-control border border-hairline bg-canvas", index === 0 && "col-span-3")}
+                          className={cn("relative overflow-hidden rounded-lg bg-[var(--bg-surface)]", index === 0 && "col-span-3")}
                         >
                           <img
                             src={preview.url}
                             alt={preview.name}
                             className={cn("w-full object-cover", index === 0 ? "aspect-[4/3]" : "aspect-square")}
                           />
-                          {index === 0 && !product?.images.length && <span className="absolute bottom-2 left-2 rounded-control bg-surface-soft px-2 py-1 text-xs font-medium">Cover photo</span>}
+                          {index === 0 && !product?.images.length && <span className="absolute bottom-2 left-2 inline-flex items-center rounded-3xl bg-[var(--bg-surface)] px-[9px] py-0.5 text-[11px] font-semibold text-[var(--ink-primary)]">Cover photo</span>}
                           <button
                             type="button"
                             aria-label={`Remove ${preview.name}`}
                             onClick={() =>
                               setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))
                             }
-                            className="absolute right-1 top-1 grid size-11 place-items-center rounded-control bg-surface-soft/95 text-body shadow-sm hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                            className={cn(iconBtn, "absolute top-1 right-1 bg-[var(--bg-surface)]/95 shadow-sm")}
                           >
                             <X className="size-4" aria-hidden="true" />
                           </button>
@@ -344,20 +495,17 @@ export function ProductFormDialog({
                 ) : null}
 
                 {product?.images.length ? (
-                  <div className="grid gap-3">
-                    <p className="text-sm font-medium text-ink">Existing images</p>
+                  <div className="grid gap-2.5">
+                    <p className="text-[12.5px] font-medium text-[var(--ink-primary)]">Existing images</p>
                     <div className="grid grid-cols-3 gap-2">
                       {product.images.map((image, index) => (
-                        <figure
-                          key={image.id}
-                          className="overflow-hidden rounded-control border border-hairline bg-canvas"
-                        >
+                        <figure key={image.id} className="overflow-hidden rounded-lg bg-[var(--bg-surface)]">
                           <img
                             src={image.public_url}
                             alt={image.alt_text ?? `Product image ${index + 1}`}
                             className="aspect-square w-full object-cover"
                           />
-                          <figcaption className="px-2.5 py-2 text-xs text-muted">
+                          <figcaption className="px-2 py-1.5 text-[11.5px] text-[var(--ink-muted)]">
                             Image {index + 1}
                           </figcaption>
                         </figure>
@@ -365,132 +513,23 @@ export function ProductFormDialog({
                     </div>
                   </div>
                 ) : null}
-              </FormSection>
-
-              <div className="grid min-w-0 gap-3 @3xl:col-start-1 @3xl:row-start-2">
-                <OptionalSection title="Description & tags">
-                  <Field label="Description">
-                    <Textarea
-                      {...form.register("description")}
-                      placeholder="Describe the material, finish, or intended use"
-                      rows={4}
-                    />
-                  </Field>
-                  <div className="grid gap-2">
-                    <Field label="Tags">
-                      <Input
-                        {...form.register("tagsText")}
-                        placeholder="e.g. wall panel, kitchen"
-                        aria-describedby="product-tags-help"
-                      />
-                    </Field>
-                    <span id="product-tags-help" className="-mt-1 text-xs leading-5 text-muted">
-                      Separate tags with commas.
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 rounded-control border border-hairline bg-surface-card p-4">
-                    <div>
-                      <p className="text-sm font-medium text-ink">Featured product</p>
-                    </div>
-                    <Switch
-                      aria-label="Featured product"
-                      checked={featured}
-                      onCheckedChange={(checked) =>
-                        form.setValue("featured", checked, { shouldDirty: true })
-                      }
-                    />
-                  </div>
-                </OptionalSection>
-
-                <OptionalSection title="Finish options" defaultOpen={Boolean(product?.options.length)}>
-
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        optionFields.append({
-                          label: "",
-                          sku: "",
-                          finishColor: "",
-                          imageId: "",
-                          linkedProductId: "",
-                        })
-                      }
-                    >
-                      <Plus className="size-4" aria-hidden="true" />
-                      Add finish
-                    </Button>
-                  </div>
-
-                  {optionFields.fields.length ? (
-                    <div className="grid gap-3">
-                      {optionFields.fields.map((field, index) => (
-                        <div
-                          key={field.id}
-                          className="grid gap-4 rounded-panel border border-hairline bg-surface-card p-4 sm:p-5"
-                        >
-                          <div className="flex items-center justify-between gap-3">
-                            <p className="text-sm font-semibold text-ink">Finish {index + 1}</p>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              aria-label={`Remove finish ${index + 1}`}
-                              onClick={() => optionFields.remove(index)}
-                            >
-                              <Trash2 className="size-4" aria-hidden="true" />
-                            </Button>
-                          </div>
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            <Field label="Display name">
-                              <Input
-                                {...form.register(`options.${index}.label`)}
-                                placeholder="Champagne gold"
-                              />
-                            </Field>
-                            <Field label="Variant SKU">
-                              <Input {...form.register(`options.${index}.sku`)} maxLength={500} />
-                            </Field>
-                            <Field label="Finish / color">
-                              <Input
-                                {...form.register(`options.${index}.finishColor`)}
-                                placeholder="Brushed warm gold"
-                              />
-                            </Field>
-                          </div>
-                          <ImageLinkPicker
-                            images={product?.images ?? []}
-                            value={watchedOptions?.[index]?.imageId ?? ""}
-                            onChange={(imageId) =>
-                              form.setValue(`options.${index}.imageId`, imageId, {
-                                shouldDirty: true,
-                              })
-                            }
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                </OptionalSection>
-              </div>
+              </aside>
             </div>
           </div>
 
-          {error && <p role="alert" className="mx-4 my-2 shrink-0 rounded-control border border-danger/20 bg-danger-soft p-3 text-sm text-danger sm:mx-6">{error}</p>}
-          <footer className="grid shrink-0 grid-cols-[auto_1fr] gap-2 border-t border-hairline bg-surface-soft px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex sm:justify-end sm:px-6">
-            <Button
+          {error && <p role="alert" className="mx-6 my-2 shrink-0 rounded-[9px] bg-[var(--status-lost-bg)] p-3 text-xs font-medium text-[var(--status-lost-ink)]">{error}</p>}
+          <footer className="grid shrink-0 grid-cols-[auto_1fr] gap-2 border-t border-[var(--border-rule)] bg-[var(--bg-sidebar)] px-6 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex sm:justify-end">
+            <button
               type="button"
-              variant="outline"
+              className={btnSecondary}
               disabled={busy}
               onClick={() => onOpenChange(false)}
             >
               Cancel
-            </Button>
-            <Button type="submit" loading={busy}>
+            </button>
+            <button type="submit" className={btnPrimary} disabled={busy}>
               {busy ? "Saving…" : product ? "Save product" : "Create product"}
-            </Button>
+            </button>
           </footer>
         </form>
       </DialogContent>
@@ -498,20 +537,24 @@ export function ProductFormDialog({
   );
 }
 
-function FormSection({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
-  return <section className={cn("grid min-w-0 gap-4 rounded-panel border border-hairline bg-surface-soft p-4 sm:p-5", className)}>
-    <h3 className="text-base font-semibold tracking-tight">{title}</h3>
+// A group is a heading plus spacing. No box, no rule: proximity does the grouping.
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="grid min-w-0 gap-3.5">
+    <h3 className="text-[13px] font-semibold text-[var(--ink-primary)]">{title}</h3>
     {children}
   </section>;
 }
 
-function OptionalSection({ title, defaultOpen = false, children }: { title: string; defaultOpen?: boolean; children: React.ReactNode }) {
+// Optional content stays collapsed so the required fields stay the focus.
+function Disclosure({ title, defaultOpen = false, count, children }: { title: string; defaultOpen?: boolean; count?: number; children: React.ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
-  return <details className="group rounded-panel border border-hairline bg-surface-soft" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
-      {title}<ChevronDown size={16} aria-hidden="true" className="shrink-0 text-muted group-open:rotate-180" />
+  return <details className="group" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg py-1 text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-tan)] [&::-webkit-details-marker]:hidden">
+      <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-[var(--ink-muted)] -rotate-90 transition-transform duration-150 group-open:rotate-0 motion-reduce:transition-none" />
+      {title}
+      {count ? <span className="rounded-full bg-[var(--bg-kpi)] px-1.5 text-[11px] font-semibold text-[var(--ink-secondary)]">{count}</span> : null}
     </summary>
-    <div className="grid gap-4 border-t border-hairline p-4">{children}</div>
+    <div className="grid gap-3.5 pt-3.5">{children}</div>
   </details>;
 }
 
@@ -542,11 +585,11 @@ function Field({
     : children;
 
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={fieldId}>{label}</Label>
+    <div className="grid gap-[5px]">
+      <Label htmlFor={fieldId} className="text-xs font-medium text-[var(--ink-secondary)]">{label}</Label>
       {control}
       {error ? (
-        <span id={errorId} role="alert" className="text-sm text-danger">
+        <span id={errorId} role="alert" className="text-xs text-[var(--status-lost-ink)]">
           {error}
         </span>
       ) : null}
@@ -585,21 +628,21 @@ function CategoryPicker({
   const canAdd = Boolean(query.trim()) && !exactMatch;
 
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={triggerId}>Category</Label>
+    <div className="grid gap-[5px]">
+      <Label htmlFor={triggerId} className="text-xs font-medium text-[var(--ink-secondary)]">Category</Label>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             id={triggerId}
             type="button"
             aria-expanded={open}
-            className="flex min-h-11 w-full items-center justify-between rounded-control border border-hairline bg-surface-soft px-3.5 py-2.5 text-left text-sm text-ink shadow-xs outline-none transition-colors hover:border-hairline-strong focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-focus-ring"
+            className="flex h-[35px] w-full items-center justify-between gap-2 rounded-[9px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-[11px] text-left text-[13px] text-[var(--ink-primary)] outline-none transition-colors duration-150 hover:border-[var(--ink-muted)] focus-visible:border-[var(--accent-tan)] motion-reduce:transition-none"
           >
             <span className="truncate">{selectedLabel}</span>
             <ChevronDown
               aria-hidden="true"
               className={cn(
-                "h-4 w-4 shrink-0 text-body transition-transform duration-150",
+                "size-4 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 motion-reduce:transition-none",
                 open ? "rotate-180" : "",
               )}
             />
@@ -607,20 +650,21 @@ function CategoryPicker({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-[var(--radix-popover-trigger-width)] p-2"
+          style={vizoraTokens}
+          className="w-[var(--radix-popover-trigger-width)] rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-2 text-[13px] shadow-[0_12px_32px_rgba(17,17,17,0.08)]"
         >
           <label className="relative block">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
             <Input
               aria-label="Search or add category"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search or add category"
-              className="bg-surface-soft pl-9"
+              className={cn(inputClass, "h-[34px] rounded-[20px] pl-8 text-[12.5px]")}
             />
           </label>
 
-          <div className="mt-2 grid max-h-64 gap-1 overflow-y-auto">
+          <div className="mt-2 grid max-h-64 gap-0.5 overflow-y-auto">
             <CategoryOption
               active={!categoryId && !newCategoryName}
               label="Uncategorized"
@@ -645,14 +689,14 @@ function CategoryPicker({
             {canAdd ? (
               <button
                 type="button"
-                className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink transition-colors hover:bg-surface-card focus-visible:outline-2 focus-visible:outline-accent"
+                className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-tan)] motion-reduce:transition-none"
                 onClick={() => {
                   onNewCategory(query.trim());
                   setQuery("");
                   setOpen(false);
                 }}
               >
-                <Plus className="h-4 w-4 text-accent" aria-hidden="true" />
+                <Plus className="size-4 text-[var(--accent-tan)]" aria-hidden="true" />
                 Add “{query.trim()}”
               </button>
             ) : null}
@@ -660,7 +704,7 @@ function CategoryPicker({
         </PopoverContent>
       </Popover>
       {newCategoryName ? (
-        <p className="text-sm text-muted">
+        <p className="text-[11.5px] text-[var(--ink-muted)]">
           New category will be created when this SKU is saved.
         </p>
       ) : null}
@@ -681,13 +725,13 @@ function CategoryOption({
     <button
       type="button"
       className={cn(
-        "flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-surface-card focus-visible:outline-2 focus-visible:outline-accent",
-        active ? "bg-accent-soft text-ink" : "text-body",
+        "flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-tan)] motion-reduce:transition-none",
+        active ? "bg-[var(--bg-kpi)] font-semibold text-[var(--ink-primary)]" : "font-medium text-[var(--ink-secondary)]",
       )}
       onClick={onClick}
     >
-      <span className="truncate font-medium">{label}</span>
-      {active ? <Check className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" /> : null}
+      <span className="truncate">{label}</span>
+      {active ? <Check className="size-4 shrink-0 text-[var(--accent-tan)]" aria-hidden="true" /> : null}
     </button>
   );
 }
@@ -705,37 +749,34 @@ function ImageLinkPicker({
 
   if (!images.length) {
     return (
-      <div className="rounded-control border border-dashed border-hairline bg-surface-soft px-4 py-4 text-sm leading-6 text-muted">
+      <p className="text-xs leading-5 text-[var(--ink-secondary)]">
         Upload and save product images first, then reopen this SKU to attach a
         finish option to a specific image.
-      </div>
+      </p>
     );
   }
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-2.5">
       <div className="flex items-center justify-between gap-3">
-        <Label>Linked image</Label>
+        <Label className="text-xs font-medium text-[var(--ink-secondary)]">Linked image</Label>
         {value ? (
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-            onClick={() => onChange("")}
-          >
+          <button type="button" className={btnChip} onClick={() => onChange("")}>
             Clear image
           </button>
         ) : null}
       </div>
-      <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
         {images.map((image, index) => {
           const active = image.id === value;
           return (
             <button
               key={image.id}
               type="button"
+              aria-pressed={active}
               className={cn(
-                "overflow-hidden rounded-control border-2 bg-surface-soft text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring",
-                active ? "border-accent" : "border-hairline hover:border-hairline-strong",
+                "overflow-hidden rounded-lg border-2 bg-[var(--bg-surface)] text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--accent-tan)] motion-reduce:transition-none",
+                active ? "border-[var(--accent-tan)]" : "border-transparent hover:border-[var(--border-input)]",
               )}
               onClick={() => onChange(image.id)}
             >
@@ -744,15 +785,15 @@ function ImageLinkPicker({
                 alt={image.alt_text ?? `Product image ${index + 1}`}
                 className="photo-ratio w-full object-cover"
               />
-              <span className="flex items-center justify-between gap-2 px-2 py-1 text-xs text-body">
+              <span className="flex items-center justify-between gap-2 px-2 py-1 text-[11.5px] text-[var(--ink-secondary)]">
                 Image {index + 1}
-                {active ? <Check className="h-3.5 w-3.5 text-accent" aria-hidden="true" /> : null}
+                {active ? <Check className="size-3.5 text-[var(--accent-tan)]" aria-hidden="true" /> : null}
               </span>
             </button>
           );
         })}
       </div>
-      <p className="text-xs text-muted">
+      <p className="text-[11.5px] text-[var(--ink-muted)]">
         {selectedIndex >= 0
           ? `Linked to image ${selectedIndex + 1}.`
           : "Optional. Leave empty when the main product image is enough."}
