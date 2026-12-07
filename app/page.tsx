@@ -134,9 +134,33 @@ export default async function HomePage() {
           <div className={`${container} ${styles.customerGrid}`}>
             <div><span className={styles.eyebrow}>The experience</span><h2 className={styles.customerTitle}>A better customer experience.</h2><p className={styles.customerLead}>Customers can revisit what they explored, compare shortlisted options, and continue the conversation with the showroom. This helps reduce uncertainty and creates a clearer path from discovery to selection.</p><a className={`${styles.button} ${styles.buttonStone}`} href="#showcase">Explore Vizora <ArrowRight size={15} aria-hidden="true" /></a><p className={styles.includedLabel}>Included:</p><ul className={styles.checkList}>{["Shortlist continuation after the showroom visit", "Clearer product comparison for customers", "A more confident next step toward selection"].map(item => <li key={item}><Check size={14} aria-hidden="true" />{item}</li>)}</ul></div>
             <ScrollReveal className={styles.customerVisual} visibleClassName={styles.revealed}>
-              <div className={styles.customerDesktop}><Image src={referencePhoto(23)} alt="Veined stone kitchen with a woman at the counter" fill unoptimized sizes="(max-width: 800px) 90vw, 45vw" className={styles.coverImage} /><span>Explore kitchen products, finishes, and material options.</span></div>
-              <div className={styles.kitchenCard}><small>Select a room</small><strong>Kitchen</strong><span>Explore kitchen products, finishes, and material options.</span><div><i>128 Products</i><i>24 Finishes</i><i>In stock</i></div></div>
-              <div className={styles.customerPhone}><div className={styles.phoneStatus}>9:41 <span>● ● ●</span></div><div className={styles.phoneBrand}>Vizora <span>●</span></div><div className={styles.phoneTop}>Your shortlist <span>3 saved</span></div>{["Stone Countertop", "Oak Cabinet", "Oak Floor"].map((item, i) => <div className={styles.phoneItem} key={item}><Image src={referencePhoto(32 + i)} alt="" width={56} height={56} unoptimized /><span>{item}<small>{["Natural veined stone", "Warm oak finish", "Light oak sample"][i]}</small></span></div>)}</div>
+              <div className={styles.customerDesktop} role="img" aria-label="Vizora desktop room selector">
+                <Image src={referencePhoto(23)} alt="" fill unoptimized sizes="(max-width: 800px) 90vw, 45vw" className={styles.coverImage} />
+                <span className={styles.desktopRoomHeader}>Select a room</span>
+                <div className={styles.kitchenCard}><strong>Kitchen</strong><span>Explore kitchen products, finishes, and material options.</span><div><i>128 Products</i><i>24 Finishes</i><i>8 Collections</i><i>In stock</i></div><b>Explore kitchen</b></div>
+              </div>
+              <div className={styles.flooringMenu} role="group" aria-label="Flooring selection menu">
+                <strong>Flooring</strong>
+                <div><b>Stone Countertop X9 <span>$ 210.00/m²</span></b><small>Granite · Matte</small><em><i>Details</i><i>Add</i></em></div>
+                <div><b>Oak Floor L15021 <span>$ 149.00/m²</span></b><small>Oak · Natural</small><em><i>Details</i><i>Add</i></em></div>
+              </div>
+              <div className={styles.completeLook} role="group" aria-label="Complete look summary">
+                <div className={styles.completeHeader}><strong>Complete look</strong><span>4 Products · $ 4,860.00</span></div>
+                <div className={styles.completeGrid}>{[[24,"Cabinet Finish","$ 2,400.00"],[25,"Flooring","$ 1,150.00"],[26,"Countertop","$ 860.00"],[27,"Wall Paint","$ 450.00"]].map(([photo,name,cost])=><div key={name}><Image src={referencePhoto(Number(photo))} alt="" width={72} height={44} unoptimized /><small>{name}</small><b>{cost}</b></div>)}</div>
+              </div>
+              <div className={styles.customerPhone} role="region" aria-label="Vizora mobile customer shortlist">
+                <div className={styles.phoneScreen}>
+                  <div className={styles.phoneStatus}><span>9:41</span><i aria-hidden="true"/><span>5G</span></div>
+                  <div className={styles.phoneNav}><strong>Vizora</strong><span><Image src={referencePhoto(31)} alt="Dora McKenna" width={20} height={20} unoptimized /> <i>♧</i></span></div>
+                  <div className={styles.phoneSearch}>⌕ <span>Search</span></div>
+                  <strong className={styles.phoneGreeting}>Good morning, John</strong><p className={styles.phoneSub}>Continue exploring products and materials you saved.</p>
+                  <div className={styles.phoneTabs}><b>Countertop</b><span>Recent</span></div>
+                  <div className={styles.phoneCards}>{[[32,"Stone Countertop X9","Granite · Matte","$ 210.00/m²"],[33,"Oak Cabinet C20","Oak · Light","$ 320.00/linear"]].map(([photo,name,finish,cost])=><div className={styles.phoneCard} key={name}><Image src={referencePhoto(Number(photo))} alt="" width={36} height={36} unoptimized /><div><b>{name}</b><small>{finish}</small><strong>{cost}</strong></div><span>Add</span></div>)}</div>
+                  <strong className={styles.phoneRecentLabel}>Recent</strong>
+                  <div className={styles.phoneRecent}>{[[34,"Oak Floor L15021","Floors · Natural","$ 149.00/m²"],[35,"Paint P40","Paint · Matte","$ 42.00/kit"]].map(([photo,name,finish,cost])=><div key={name}><Image src={referencePhoto(Number(photo))} alt="" width={28} height={28} unoptimized /><span><b>{name}</b><small>{finish}</small></span><strong>{cost}</strong></div>)}</div>
+                  <i className={styles.phoneHomeBar} aria-hidden="true"/>
+                </div>
+              </div>
             </ScrollReveal>
           </div>
         </section>
