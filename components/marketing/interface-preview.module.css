@@ -1,5 +1,7 @@
-.plinth { width: 100%; min-width: 0; padding-bottom: 22px; opacity: 0; transform: translateY(32px); transition: opacity 800ms cubic-bezier(.2,.7,.2,1), transform 800ms cubic-bezier(.2,.7,.2,1); }
+.plinth { width: 100%; min-width: 0; padding-bottom: 22px; opacity: 1; transform: none; }
+.plinth.armed { opacity: 0; transform: translateY(32px); transition: opacity 800ms cubic-bezier(.2,.7,.2,1), transform 800ms cubic-bezier(.2,.7,.2,1); }
 .visible { opacity: 1; transform: translateY(0); }
+.plinth.armed.visible { opacity:1;transform:translateY(0); }
 .window { height: 600px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid #e6e5df; border-radius: 10px 10px 3px 3px; background: #fff; box-shadow: 0 22px 55px rgb(36 35 31 / 11%); color: #353630; font: 10px/1.4 Arial,sans-serif; }
 .topbar { height: 31px; flex: none; display: flex; align-items: center; justify-content: center; position: relative; border-bottom: 1px solid #ecebe6; background: #fbfbfa; }
 .dots { position:absolute; left:11px; display:flex; gap:4px; }.dots i { width:6px;height:6px;border-radius:50%;background:#d7d6d0; }

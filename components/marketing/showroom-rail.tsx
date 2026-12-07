@@ -13,12 +13,12 @@ const photos = [
   [17, "Close-up of dark ribbed architectural material samples"],
   [18, "Display of vertically hanging wood and material samples"],
 ] as const;
-
 const photoUrl = (index: number) => `https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/${index}.jpg`;
 
 export function ShowroomRail() {
   const track = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [armed, setArmed] = useState(false);
   const paused = useRef(false);
 
   useEffect(() => {
@@ -26,6 +26,7 @@ export function ShowroomRail() {
     if (!element) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
       setVisible(true);
+      setArmed(true);
       return;
     }
     const observer = new IntersectionObserver(([entry]) => {
@@ -35,7 +36,8 @@ export function ShowroomRail() {
       }
     }, { threshold: 0.18 });
     observer.observe(element);
-    return () => observer.disconnect();
+    const frame = requestAnimationFrame(() => setArmed(true));
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, []);
 
   useEffect(() => {
@@ -68,7 +70,7 @@ export function ShowroomRail() {
 
   return (
     <div className={styles.viewport} onMouseEnter={() => { paused.current = true; }} onMouseLeave={() => { paused.current = false; }} onFocusCapture={() => { paused.current = true; }} onBlurCapture={() => { paused.current = false; }}>
-      <div ref={track} className={`${styles.track} ${visible ? styles.visible : ""}`}>
+      <div ref={track} className={`${styles.track} ${armed ? styles.armed : ""} ${visible ? styles.visible : ""}`}>
         {[...photos, ...photos].map(([index, alt], i) => <div data-rail-card={i === 0 || undefined} key={`${index}-${i}`} className={styles.card}><Image src={photoUrl(index)} alt={i < photos.length ? alt : ""} fill unoptimized sizes="(max-width: 800px) 230px, 332px" /></div>)}
       </div>
     </div>

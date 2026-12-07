@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ShareSelectionButton } from "@/components/session/share-selection-button";
+import { SessionActivityDisclosure } from "@/components/session/activity-disclosure";
 import { Textarea } from "@/components/ui/textarea";
 import { customerDecisions, statusLabels, type CustomerDecision } from "@/lib/estimates/selection";
 import { ApiError, apiFetch, isTransientError } from "@/lib/client-api";
@@ -379,6 +380,8 @@ export function CollaborativeSessionView({
           )}
         </div>
       </section>
+
+      {!demoPath && !embedded && <SessionActivityDisclosure showroom={vendor.business_name} />}
 
       <section ref={productList} className={cn("grid min-w-0 gap-7", embedded ? "px-3.5 py-3.5 sm:px-7 sm:py-4" : "mx-auto max-w-5xl px-4 py-5")}>
         {!embedded && (

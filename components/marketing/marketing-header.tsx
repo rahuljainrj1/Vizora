@@ -17,8 +17,6 @@ const ctaLink =
 const sections = [
   { id: "showcase", label: "Platform" },
   { id: "showrooms", label: "Solutions" },
-  { id: "experience", label: "Resources" },
-  { id: "customer-experience", label: "Company" },
   { id: "pricing", label: "Pricing" },
 ];
 
@@ -86,7 +84,7 @@ export function MarketingHeader({
         <nav aria-label="Main navigation" className="hidden items-center gap-2 sm:flex">{links}</nav>
         <div className="flex items-center gap-1 sm:gap-2">
           <div className="hidden sm:block">{signIn}</div>
-          <a href={action.href} className={ctaLink} onClick={close}>{overlay ? "Book a walkthrough" : action.label}</a>
+          <a href={action.href} className={ctaLink} onClick={close}>{action.label}</a>
           <button ref={toggle} type="button" aria-expanded={open} aria-controls={menuId}
             aria-label={open ? "Close navigation" : "Open navigation"}
             className={`${styles.menuToggle} ${navLink} w-11 shrink-0 justify-center px-0 sm:hidden`}

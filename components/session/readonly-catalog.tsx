@@ -5,6 +5,7 @@ import type { Category, SharedProduct, SessionBundle } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { ShareButton } from "./share-button";
 import { SessionTracker } from "./session-tracker";
+import { SessionActivityDisclosure } from "./activity-disclosure";
 
 export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
   const { vendor, catalog, categories, products, session } = bundle;
@@ -52,6 +53,8 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
           </div>
         </div>
       </section>
+
+      <SessionActivityDisclosure showroom={vendor.business_name} />
 
       <section className="grid gap-10 px-4 py-10">
         {grouped.map((group) => (

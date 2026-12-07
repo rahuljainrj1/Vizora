@@ -23,6 +23,7 @@ declare
   rotated text := replace(gen_random_uuid()::text, '-', '');
   request uuid := gen_random_uuid();
   opened uuid := gen_random_uuid();
+  opened_again uuid := gen_random_uuid();
   version integer;
   saved integer;
 begin
@@ -68,10 +69,12 @@ begin
   end;
 
   perform public.record_public_session_event(token, opened, 'session_opened', null, '{"visitorKey":"same-visitor"}', null);
+  assert (select count(*) from public.session_events where session_id = session and event_type = 'session_opened' and metadata->>'isRevisit' = 'false') = 1;
   perform public.record_public_session_event(token, opened, 'session_opened', null, '{"visitorKey":"same-visitor"}', null);
-  perform public.record_public_session_event(token, gen_random_uuid(), 'session_opened', null, '{"visitorKey":"same-visitor"}', null);
+  perform public.record_public_session_event(token, opened_again, 'session_opened', null, '{"visitorKey":"same-visitor"}', null);
   assert (select open_count from public.sessions where id = session) = 2;
   assert (select count(*) from public.session_events where session_id = session and event_type = 'revisit') = 1;
+  assert (select count(*) from public.session_events where session_id = session and event_type = 'session_opened' and metadata->>'isRevisit' = 'true') = 1;
 
   update public.sessions set public_access = 'revoked' where id = session;
   update public.sessions set status = 'active' where id = session;
