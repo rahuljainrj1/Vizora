@@ -41,7 +41,7 @@ import type { BootstrapData, Catalog, CustomerSession, ProductWithImages } from 
 
 type CreatedSession = {
   session: CustomerSession;
-  url: string;
+  url: string | null;
 };
 type FormErrors = {
   title?: string;
@@ -91,6 +91,9 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
   const [errors, setErrors] = useState<FormErrors>({});
   const [title, setTitle] = useState(initialCatalog?.cover_title || initialCatalog?.title || "Showroom follow-up");
   const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [assignedSalesperson, setAssignedSalesperson] = useState("");
   const [catalogId, setCatalogId] = useState(initialCatalog?.id ?? "");
   const [query, setQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
@@ -153,7 +156,11 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
     event.preventDefault();
     const parsed = sessionCreateSchema.safeParse({
       title,
+      publish: (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "publish",
       customerName,
+      customerEmail,
+      customerPhone,
+      assignedSalesperson,
       catalogId: catalogId || null,
       productIds: selectedIds,
     });
@@ -179,8 +186,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
       await invalidateWorkspaceQueries();
       pushToast({
         tone: "success",
-        title: "Session ready to share",
-        description: "Copy the link, scan the QR code, or send it on WhatsApp.",
+        title: result.url ? "Session ready to share" : "Internal session created",
       });
     } catch (createError) {
       setActionError(
@@ -196,6 +202,9 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
     setErrors({});
     setTitle("Showroom follow-up");
     setCustomerName("");
+    setCustomerEmail("");
+    setCustomerPhone("");
+    setAssignedSalesperson("");
     setCatalogId("");
     setQuery("");
     setSelectedIds(
@@ -208,13 +217,25 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
     ? encodeURIComponent(`Here is your Vizora showroom session: ${created.url}`)
     : "";
 
-  if (created) {
+  if (created && !created.url) {
+    return (
+      <div className="mx-auto grid max-w-lg gap-3 p-4 sm:p-6">
+        <h2 className="text-xl font-semibold">{created.session.title}</h2>
+        <p>Public access is unpublished. You can publish a customer link from session details.</p>
+        <Button asChild><Link href={`/sessions?session=${created.session.id}`}>Open session details</Link></Button>
+        <Button variant="outline" onClick={resetWorkspace}>Create another session</Button>
+      </div>
+    );
+  }
+
+  if (created?.url) {
+    const url = created.url;
     return (
       <div className="mx-auto grid max-w-lg gap-3 p-4 sm:p-6">
         <SessionReadyCard
-          created={created}
+          created={{ ...created, url }}
           copied={copiedKey === "created-session-link"}
-          onCopy={() => copy(created.url, "created-session-link", "Session link copied")}
+          onCopy={() => copy(url, "created-session-link", "Session link copied")}
           whatsAppText={whatsAppText}
         />
         <Button variant="outline" onClick={resetWorkspace}>
@@ -226,16 +247,19 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
   }
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] min-w-0 flex-col overflow-y-auto bg-canvas">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline bg-surface-soft px-4 py-2 sm:px-6 sm:py-3">
-        <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">Create session</h2>
+    <div className="flex h-[calc(100dvh-3.75rem)] min-w-0 flex-col overflow-y-auto bg-canvas">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline bg-canvas px-4 py-3 sm:px-6 sm:py-4">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Sales workspace</p>
+          <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">Create session</h2>
+        </div>
         <Button variant="outline" asChild><Link href="/sessions">View sessions</Link></Button>
       </header>
       <div className="grid min-h-[24rem] flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 p-3 md:grid-cols-[minmax(0,1fr)_17rem] md:grid-rows-[minmax(0,1fr)] md:p-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
         <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
           <form id="session-create-form" className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={createSession}>
             <div className="shrink-0 p-3 sm:p-4">
-              <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-3 2xl:grid-cols-4">
                 <Field
                   id="session-title"
                   label="Project name"
@@ -265,7 +289,19 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
                     placeholder="e.g. Mehta family"
                   />
                 </Field>
-                <div className="col-span-2 xl:col-span-1">
+                <Field id="session-customer-email" label="Customer email">
+                  <Input id="session-customer-email" type="email" autoComplete="email" value={customerEmail}
+                    onChange={event => setCustomerEmail(event.target.value)} placeholder="name@example.com" />
+                </Field>
+                <Field id="session-customer-phone" label="Customer phone">
+                  <Input id="session-customer-phone" type="tel" autoComplete="tel" value={customerPhone}
+                    onChange={event => setCustomerPhone(event.target.value)} placeholder="Phone number" />
+                </Field>
+                <Field id="session-salesperson" label="Assigned salesperson">
+                  <Input id="session-salesperson" autoComplete="name" value={assignedSalesperson}
+                    onChange={event => setAssignedSalesperson(event.target.value)} placeholder="Staff member" />
+                </Field>
+                <div className="col-span-2 xl:col-span-1 2xl:col-span-1">
                   <Field
                     id="session-catalog"
                     label="Start from catalog"
@@ -453,13 +489,17 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
             )}
             <Button
               type="submit"
+              value="publish"
               form="session-create-form"
               className="w-full"
               loading={busy}
               aria-describedby={[errors.title && "session-title-error", errors.productIds && "session-products-error"].filter(Boolean).join(" ") || undefined}
             >
               <QrCode className="size-4" aria-hidden="true" />
-              {busy ? "Generating…" : "Generate session"}
+              {busy ? "Creating…" : "Create and publish session"}
+            </Button>
+            <Button type="submit" form="session-create-form" value="internal" variant="outline" disabled={busy} className="w-full">
+              Create internal session
             </Button>
           </Card>
         </aside>
@@ -486,7 +526,7 @@ function SessionReadyCard({
   onCopy,
   whatsAppText,
 }: {
-  created: CreatedSession;
+  created: CreatedSession & { url: string };
   copied: boolean;
   onCopy: () => Promise<boolean>;
   whatsAppText: string;

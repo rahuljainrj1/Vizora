@@ -210,7 +210,7 @@ export function CatalogueBrowser({ item, actions, headerAction, engagement }: {
     <div className="flex min-w-0 flex-wrap gap-2 lg:grid lg:[&>*]:w-full lg:[&>*]:min-w-0 lg:[&>*]:whitespace-normal lg:[&>*]:px-2 lg:[&>*]:text-center lg:[&_svg]:shrink-0">{actions}</div>
   </>;
   const draftCount = draft ? matchingSearch.filter(product => matchFilters(product, draft)).length : 0;
-  return <section aria-labelledby="catalogue-title" className="mx-auto flex h-[calc(100dvh-3.5rem)] max-w-[100rem] min-w-0 flex-col overflow-hidden bg-canvas">
+  return <section aria-labelledby="catalogue-title" className="mx-auto flex h-[calc(100dvh-3.75rem)] max-w-[100rem] min-w-0 flex-col overflow-hidden bg-canvas">
     <header className="@container shrink-0 border-b border-hairline bg-surface-soft px-4 py-2 sm:px-6">
       <div className="grid min-w-0 gap-1.5 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)_auto] @3xl:items-center @3xl:gap-3">
         <div className="flex min-w-0 items-center gap-2">

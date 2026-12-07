@@ -779,3 +779,151 @@ fixture("downloads immutable customer PDFs, blocks incomplete pricing, and isola
       await outsider.close();
     }
   });
+
+fixture("public link saves are confirmed, retried safely, and revalidated after reconnect", async ({ browser, baseURL, showroom }) => {
+  const token = crypto.randomUUID().replaceAll("-", "");
+  checked(await showroom.admin.from("sessions").update({ share_token: token, public_access: "published" })
+    .eq("id", showroom.sessionId).select("id").single());
+  const context = await browser.newContext({ baseURL });
+  try {
+    const customer = await context.newPage();
+    const endpoint = `/api/session/${token}/events`;
+    const sessionPath = `/session/${token}`;
+    const product = customer.locator(`[data-product-id="${showroom.extra}"]`);
+    const save = product.getByRole("button", { name: "Save", exact: true });
+    const saved = product.getByRole("button", { name: "Saved", exact: true });
+    const retry = product.getByRole("button", { name: "Retry change" });
+    let failure: "http" | "malformed" | undefined = "http";
+    await customer.route(`**${endpoint}`, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const { eventType } = route.request().postDataJSON();
+      if (failure === "http" && eventType === "product_shortlisted") {
+        failure = undefined;
+        return route.fulfill({ status: 503, json: { error: "Test failure" } });
+      }
+      if (failure === "malformed" && eventType === "note_added") {
+        failure = undefined;
+        expect((await route.fetch()).ok()).toBeTruthy();
+        return route.fulfill({ status: 200, json: { data: { recorded: true } } });
+      }
+      return route.continue();
+    });
+    await customer.goto(sessionPath);
+    await save.click();
+    await expect(save).toHaveAttribute("aria-pressed", "false");
+    await expect(retry).toBeVisible();
+    await retry.click();
+    await expect(saved).toHaveAttribute("aria-pressed", "true");
+    await customer.reload();
+    await expect(saved).toBeVisible();
+
+    await product.getByText("Details and notes").click();
+    const draft = product.getByRole("textbox", { name: "Note for Brass Pull" });
+    await draft.fill("Delivery after the tile installation");
+    failure = "malformed";
+    await product.getByRole("button", { name: "Add note" }).click();
+    await expect(draft).toHaveValue("Delivery after the tile installation");
+    await expect(product.getByText("Delivery after the tile installation", { exact: true })).toHaveCount(0);
+    await retry.click();
+    await expect(draft).toHaveValue("");
+    await expect(product.getByText("Delivery after the tile installation", { exact: true })).toHaveCount(1);
+
+    await context.setOffline(true);
+    await expect(customer.getByText("Offline. Changes are not saved.")).toBeVisible();
+    await saved.click();
+    await expect(retry).toBeDisabled();
+    await expect(saved).toHaveAttribute("aria-pressed", "true");
+
+    const other = await browser.newContext({ baseURL });
+    try {
+      const latest = (await (await other.request.get(endpoint)).json()).data;
+      const discussed = await other.request.post(endpoint, { data: {
+        eventType: "discussed", productId: showroom.extra, metadata: { selected: true },
+        requestId: crypto.randomUUID(), expectedVersion: latest.selectionVersion,
+      } });
+      expect(discussed.ok()).toBeTruthy();
+    } finally {
+      await other.close();
+    }
+    await context.setOffline(false);
+    await expect(retry).toBeEnabled();
+    await retry.click();
+    await expect(product.getByText("Selections changed.", { exact: false })).toBeVisible();
+    await expect(saved).toHaveAttribute("aria-pressed", "true");
+
+    const events = checked(await showroom.admin.from("session_events").select("event_type")
+      .eq("session_id", showroom.sessionId).eq("product_id", showroom.extra));
+    expect(events.filter(({ event_type }) => event_type === "note_added")).toHaveLength(1);
+    expect(events.filter(({ event_type }) => event_type === "product_shortlisted")).toHaveLength(1);
+  } finally {
+    await context.close();
+  }
+});
+
+fixture("staff can revoke and replace public links independently of internal access", async ({ page, browser, baseURL, showroom }) => {
+  const sessionPath = `/sessions?session=${showroom.sessionId}`;
+  const accessPath = `/api/sessions/${showroom.sessionId}/public-access`;
+  const stored = checked(await showroom.admin.from("sessions").select("share_token")
+    .eq("id", showroom.sessionId).single());
+  const token = stored.share_token.replaceAll("-", "");
+  checked(await showroom.admin.from("sessions").update({ share_token: token, public_access: "unpublished", status: "archived" })
+    .eq("id", showroom.sessionId).select("id").single());
+  checked(await showroom.admin.from("session_products").update({ sales_note: "Staff-only fixture note" })
+    .eq("session_id", showroom.sessionId).eq("product_id", showroom.cabinet).select("product_id").single());
+  const publicPath = `/session/${token}`;
+  const eventsPath = `/api${publicPath}/events`;
+  const anonymous = await browser.newContext({ baseURL });
+  const other = await browser.newContext({ baseURL });
+  try {
+    const customer = await anonymous.newPage();
+    await customer.goto(publicPath);
+    await expect(customer.getByRole("heading", { name: "This customer link is unavailable" })).toBeVisible();
+    expect((await anonymous.request.patch(accessPath, { data: {} })).status()).toBe(401);
+
+    await login(page, showroom.owner, `${sessionPath}&status=all`);
+    const actions = page.getByRole("button", { name: "More session actions" });
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Publish link", exact: true }).click();
+    await expect(page.getByText("Link published", { exact: true })).toBeVisible();
+    await customer.reload();
+    await expect(customer.getByRole("heading", { name: "Kitchen visit" })).toBeVisible();
+    expect(await customer.content()).not.toContain("Staff-only fixture note");
+
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Unpublish link" }).click();
+    await expect(page.getByText("Link unpublished", { exact: true })).toBeVisible();
+    const note = { requestId: crypto.randomUUID(), eventType: "note_added",
+      productId: showroom.cabinet, metadata: { note: "Must stay blocked" } };
+    expect((await anonymous.request.post(eventsPath, { data: note })).status()).toBe(404);
+
+    const outsider = await other.newPage();
+    await login(outsider, showroom.other);
+    expect((await outsider.request.patch(accessPath, {
+      data: { action: "publish", expectedAccess: "unpublished", expectedToken: token },
+    })).status()).toBe(404);
+
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Revoke link" }).click();
+    await page.getByRole("button", { name: "Revoke link", exact: true }).click();
+    await expect(page.getByText("Link revoked", { exact: true })).toBeVisible();
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Reopen session" }).click();
+    await expect(page.getByText("Session reopened", { exact: true })).toBeVisible();
+    expect((await anonymous.request.get(eventsPath)).status()).toBe(404);
+    expect((await anonymous.request.post(eventsPath, { data: note })).status()).toBe(404);
+    await page.getByRole("tab", { name: "Estimates", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Create Estimate", exact: true })).toBeVisible();
+
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Publish new link" }).click();
+    await expect(page.getByText("Link published", { exact: true })).toBeVisible();
+    const newToken = checked(await showroom.admin.from("sessions").select("share_token")
+      .eq("id", showroom.sessionId).single()).share_token;
+    expect(newToken).not.toBe(token);
+    expect((await anonymous.request.get(`/api/session/${newToken}/events`)).ok()).toBeTruthy();
+    expect((await anonymous.request.get(eventsPath)).status()).toBe(404);
+  } finally {
+    await anonymous.close();
+    await other.close();
+  }
+});

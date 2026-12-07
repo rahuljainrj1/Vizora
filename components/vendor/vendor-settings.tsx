@@ -189,6 +189,12 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
   const selectedSection = sections.find((section) => section.id === activeSection)!;
 
   return (
+    <div className="grid gap-4 px-4 py-5 sm:px-6 lg:px-8">
+    <header className="grid gap-1">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Administration</p>
+      <h2 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Showroom settings</h2>
+      <p className="text-sm text-muted">Manage the business details your customers see.</p>
+    </header>
     <WorkspaceSplitView
       listLabel="Settings sections"
       detailLabel={selectedSection.title}
@@ -433,6 +439,7 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
         </form>
       }
     />
+    </div>
   );
 }
 

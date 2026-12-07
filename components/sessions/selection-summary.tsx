@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
+import { queryKeys } from "@/lib/queries";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -33,8 +34,8 @@ export function SelectionSummary({ vendorId, sessionId, products }: {
   const [filter, setFilter] = useState<Filter>("All selections");
   const path = `/api/sessions/${sessionId}/selections`;
   const summary = useQuery({
-    queryKey: ["selection-summary", vendorId, sessionId],
-    queryFn: () => workspaceFetch<SelectionRow[]>(vendorId, path),
+    queryKey: queryKeys.sessionSelections(vendorId, sessionId),
+    queryFn: ({ signal }) => workspaceFetch<SelectionRow[]>(vendorId, path, { signal }),
     staleTime: 0,
     refetchOnMount: "always",
   });
@@ -73,7 +74,7 @@ export function SelectionSummary({ vendorId, sessionId, products }: {
         ))}
       </div>
       {summary.isPending && <p role="status" className="text-sm text-muted">Loading selections…</p>}
-      {summary.isError && <p role="alert" className="text-sm text-destructive">{summary.error.message}</p>}
+      {summary.isError && <p role="alert" className="text-sm text-destructive">{summary.data ? "Showing previously loaded selections. Refresh to check for changes." : "Couldn’t load selections. Try refreshing."}</p>}
       {summary.isSuccess && !groups.size && <p className="text-sm text-muted">No products match this filter.</p>}
       {[...groups].map(([category, entries]) => (
         <div key={category} className="grid gap-2">

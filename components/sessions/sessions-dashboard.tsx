@@ -53,7 +53,7 @@ import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
 import { SelectionSummary } from "@/components/sessions/selection-summary";
 import { SessionEstimates } from "@/components/sessions/session-estimates";
-import { apiFetch } from "@/lib/client-api";
+import { apiFetch, workspaceFetch } from "@/lib/client-api";
 import { useQueueSessionStatus } from "@/components/app/session-sync";
 import { useInvalidateWorkspaceQueries, useSessionsQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -92,6 +92,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   const [status, setStatus] = useState<string>(initialStatus);
   const [selectedId, setSelectedId] = useState<string | null>(initialSessionId ?? null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<CustomerSessionSummary | null>(null);
   const [archiveTarget, setArchiveTarget] =
     useState<CustomerSessionSummary | null>(null);
 
@@ -168,6 +169,28 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
     }
   }
 
+  async function changePublicAccess(session: CustomerSessionSummary, action: "publish" | "unpublish" | "revoke") {
+    setBusyAction(`${session.id}:${action}`);
+    try {
+      const updated = await workspaceFetch<CustomerSession>(session.vendor_id, `/api/sessions/${session.id}/public-access`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, expectedAccess: session.public_access, expectedToken: session.share_token }),
+      });
+      setRevokeTarget(null);
+      await refetch();
+      pushToast({ tone: "success", title: `Customer link ${updated.public_access}` });
+    } catch (error) {
+      await refetch();
+      pushToast({
+        tone: "error", title: "Couldn’t update the customer link",
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function duplicateSession(session: CustomerSessionSummary) {
     const action = `${session.id}:duplicate`;
     setBusyAction(action);
@@ -217,11 +240,14 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   );
 
   return (
-    <section aria-labelledby="customer-sessions-heading" className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden bg-canvas">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-soft px-4 py-3 sm:px-6 md:py-4">
-        <h2 id="customer-sessions-heading" className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
-          Customer sessions
-        </h2>
+    <section aria-labelledby="customer-sessions-heading" className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-canvas">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-hairline bg-canvas px-4 py-4 sm:px-6 md:py-5">
+        <div>
+          <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Sales workspace</p>
+          <h2 id="customer-sessions-heading" className="text-xl font-semibold tracking-tight text-ink sm:text-[26px]">
+            Customer sessions
+          </h2>
+        </div>
         {createAction}
       </header>
 
@@ -342,6 +368,9 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                 </Button>
               )}
               onCopy={() => void copy(sessionUrl(selectedSession), selectedSession.id, "Session link copied")}
+              onPublish={() => void changePublicAccess(selectedSession, "publish")}
+              onUnpublish={() => void changePublicAccess(selectedSession, "unpublish")}
+              onRevoke={() => setRevokeTarget(selectedSession)}
               onDuplicate={() => void duplicateSession(selectedSession)}
               onArchive={() => setArchiveTarget(selectedSession)}
               onReopen={() => void updateStatus(selectedSession, "active")}
@@ -349,6 +378,23 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
           ) : null}
         />
       )}
+
+      <Dialog open={Boolean(revokeTarget)} onOpenChange={(open) => { if (!open && !busyAction) setRevokeTarget(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Revoke customer link?</DialogTitle>
+            <DialogDescription>
+              This link will stop working permanently. Staff can still access the session and publish a new link.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" disabled={Boolean(busyAction)} onClick={() => setRevokeTarget(null)}>Cancel</Button>
+            <Button variant="danger" loading={Boolean(busyAction)} onClick={() => {
+              if (revokeTarget) void changePublicAccess(revokeTarget, "revoke");
+            }}>Revoke link</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={Boolean(archiveTarget)}
@@ -439,6 +485,9 @@ function SessionRow({
         <span className="mt-1 block truncate text-sm text-muted">
           {session.customer_name ? `${session.customer_name} · ` : ""}{formatDate(session.updated_at)}
         </span>
+        {(session.assigned_salesperson || session.customer_email || session.customer_phone) && <span className="mt-1 block truncate text-xs text-muted">
+          {[session.assigned_salesperson, session.customer_email, session.customer_phone].filter(Boolean).join(" · ")}
+        </span>}
         <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
           {session.status === "archived" && <Badge variant="outline">Archived</Badge>}
           <span>{session.shortlisted_product_ids.length} shortlisted</span>
@@ -455,6 +504,9 @@ function SessionDetail({
   copied,
   backAction,
   onCopy,
+  onPublish,
+  onUnpublish,
+  onRevoke,
   onDuplicate,
   onArchive,
   onReopen,
@@ -465,6 +517,9 @@ function SessionDetail({
   copied: boolean;
   backAction: React.ReactNode;
   onCopy: () => void;
+  onPublish: () => void;
+  onUnpublish: () => void;
+  onRevoke: () => void;
   onDuplicate: () => void;
   onArchive: () => void;
   onReopen: () => void;
@@ -482,13 +537,14 @@ function SessionDetail({
           <header className="flex items-start justify-between gap-3 px-3 pt-3 sm:px-5 sm:pt-5 xl:px-6 xl:pt-6">
             <div className="min-w-0">
               <Badge variant={session.status === "active" ? "accent" : "outline"} className="capitalize">{session.status}</Badge>
+              <Badge variant="outline" className="ml-1">Link {session.public_access}</Badge>
               <div className="mt-1 flex items-center gap-1">
                 <h2 className="min-w-0 break-words text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">{session.title}</h2>
-                <Button variant="ghost" size="icon" className="shrink-0 border-transparent bg-transparent" asChild>
+                {session.public_access === "published" && <Button variant="ghost" size="icon" className="shrink-0 border-transparent bg-transparent" asChild>
                   <a href={url} target="_blank" rel="noreferrer" aria-label="Open session" title="Open session">
                     <ExternalLink className="size-4" aria-hidden="true" />
                   </a>
-                </Button>
+                </Button>}
               </div>
             </div>
             <DropdownMenu>
@@ -498,15 +554,25 @@ function SessionDetail({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={onCopy}>
-                  {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                  {copied ? "Copied" : "Copy customer link"}
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <a href={`https://wa.me/?text=${whatsAppText}`} target="_blank" rel="noreferrer">
-                    <MessageCircle aria-hidden="true" /> Share via WhatsApp
-                  </a>
-                </DropdownMenuItem>
+                {session.public_access === "published" ? (
+                  <>
+                    <DropdownMenuItem onSelect={onCopy}>
+                      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                      {copied ? "Copied" : "Copy customer link"}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <a href={`https://wa.me/?text=${whatsAppText}`} target="_blank" rel="noreferrer">
+                        <MessageCircle aria-hidden="true" /> Share via WhatsApp
+                      </a>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={onUnpublish}>Unpublish link</DropdownMenuItem>
+                  </>
+                ) : (
+                  <DropdownMenuItem onSelect={onPublish}>
+                    {session.public_access === "revoked" ? "Publish new link" : "Publish link"}
+                  </DropdownMenuItem>
+                )}
+                {session.public_access !== "revoked" && <DropdownMenuItem onSelect={onRevoke}>Revoke link</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={onDuplicate}>
                   <CopyPlus aria-hidden="true" /> Duplicate session
                 </DropdownMenuItem>
@@ -551,10 +617,18 @@ function SessionDetail({
         <TabsContent value="customer" className="p-3 sm:p-5 xl:p-6">
           <Card className="p-4">
             <h3 className="text-sm font-semibold text-ink">Customer details</h3>
-            {session.customer_name ? (
-              <dl className="mt-3 grid gap-1 text-sm">
-                <dt className="text-muted">Name</dt>
-                <dd className="break-words text-ink">{session.customer_name}</dd>
+            {session.customer_name || session.customer_email || session.customer_phone || session.assigned_salesperson ? (
+              <dl className="mt-3 grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
+                {[
+                  ["Name", session.customer_name],
+                  ["Email", session.customer_email],
+                  ["Phone", session.customer_phone],
+                  ["Assigned salesperson", session.assigned_salesperson],
+                  ["Project / room", session.title],
+                ].filter(([, value]) => value).map(([label, value]) => <div key={label} className="min-w-0">
+                  <dt className="text-xs text-muted">{label}</dt>
+                  <dd className="mt-0.5 break-words text-ink">{value}</dd>
+                </div>)}
               </dl>
             ) : (
               <p className="mt-2 text-sm text-muted">No customer information has been added to this session.</p>

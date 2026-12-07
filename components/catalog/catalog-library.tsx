@@ -245,9 +245,12 @@ export function CatalogLibrary() {
           </>}
         />
       ) : (
-        <section aria-labelledby="saved-catalogues-heading" className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden bg-canvas">
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline bg-surface-soft px-4 py-3 sm:px-6 md:py-4">
-            <h2 id="saved-catalogues-heading" className="text-xl font-semibold tracking-tight sm:text-2xl">Saved catalogues</h2>
+        <section aria-labelledby="saved-catalogues-heading" className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-canvas">
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline bg-canvas px-4 py-4 sm:px-6 md:py-5">
+            <div>
+              <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Sales & catalogue</p>
+              <h2 id="saved-catalogues-heading" className="text-xl font-semibold tracking-tight sm:text-[26px]">Saved catalogues</h2>
+            </div>
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <Button asChild size="sm" variant="ghost" className="max-sm:w-11 max-sm:px-0"><Link href="/catalogue?tab=documents" aria-label="PDF imports"><FileText size={16} aria-hidden="true" /> <span className="hidden sm:inline">PDF imports</span></Link></Button>
               {createAction}

@@ -29,7 +29,7 @@ export function WorkspaceSplitView({
   return (
     <div
       className={cn(
-        "grid h-[calc(100dvh-3.5rem)] grid-rows-[minmax(0,1fr)] overflow-hidden bg-surface-soft",
+        "grid h-[calc(100dvh-3.75rem)] grid-rows-[minmax(0,1fr)] overflow-hidden bg-surface-soft",
         listHidden ? "grid-cols-1" : hideDetailOnMobile || hideListOnMobile
           ? "grid-cols-1 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)] lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]"
           : "grid-cols-[minmax(7.5rem,1fr)_minmax(0,2fr)] sm:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)] lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]",

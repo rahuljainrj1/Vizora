@@ -1,8 +1,13 @@
 import { z } from "zod";
+import { customerDecisionSchema } from "@/lib/estimates/selection";
 
 export const sessionCreateSchema = z.object({
+  publish: z.boolean().optional(),
   title: z.string().trim().min(2, "Session title is required"),
   customerName: z.string().trim().optional().default(""),
+  customerEmail: z.union([z.literal(""), z.email()]).optional().default(""),
+  customerPhone: z.string().trim().max(40).optional().default(""),
+  assignedSalesperson: z.string().trim().max(120).optional().default(""),
   catalogId: z.string().uuid().optional().nullable(),
   productIds: z
     .array(z.string().uuid())
@@ -16,7 +21,27 @@ export const sessionStatusSchema = z.object({
 
 export const selectionEventTypes = ["product_shortlisted", "product_decision", "discussed", "note_added"] as const;
 
+export const sessionAccessSchema = z.object({
+  action: z.enum(["publish", "unpublish", "revoke"]),
+  expectedAccess: z.enum(["published", "unpublished", "revoked"]),
+  expectedToken: z.string().min(1),
+});
+
+export const sessionEventReceiptSchema = z.object({
+  data: z.object({ requestId: z.uuid(), selectionVersion: z.number().int().nonnegative() }),
+});
+
+export const publicSelectionSchema = z.object({
+  selectionVersion: z.number().int().nonnegative(),
+  shortlistedProductIds: z.array(z.string()),
+  discussedProductIds: z.array(z.string()),
+  decisionsByProduct: z.record(z.string(), customerDecisionSchema),
+  notesByProduct: z.record(z.string(), z.array(z.string())),
+});
+
 export const sessionEventSchema = z.object({
+  requestId: z.uuid(),
+  expectedVersion: z.number().int().nonnegative().optional(),
   eventType: z.enum([
     "session_opened",
     "product_viewed",

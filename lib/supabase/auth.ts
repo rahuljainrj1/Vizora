@@ -22,12 +22,12 @@ export class VendorAccessError extends Error {
 export function vendorDestination(value: unknown) {
   if (
     typeof value === "string" &&
-    /^\/(products|catalog|catalogue|sessions|settings|design-studio|dashboard|projects)(\/|\?|$)/.test(value) &&
+    /^\/(products|catalog|catalogue|sessions|settings|administration|team|estimates|analytics|design-studio|dashboard|projects)(\/|\?|$)/.test(value) &&
     !value.includes("\\") &&
     !/[\r\n]/.test(value)
   ) {
     const url = new URL(value, "https://vizora.invalid");
-    if (/^\/(products|catalog|catalogue|sessions|settings|design-studio|dashboard|projects)(\/|$)/.test(url.pathname)) {
+    if (/^\/(products|catalog|catalogue|sessions|settings|administration|team|estimates|analytics|design-studio|dashboard|projects)(\/|$)/.test(url.pathname)) {
       return url.pathname + url.search;
     }
   }

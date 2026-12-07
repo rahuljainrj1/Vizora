@@ -1,20 +1,34 @@
-import { ok, parseRouteError, setupRequired } from "@/lib/api";
+import { fail, ok } from "@/lib/api";
 import { sessionEventSchema } from "@/lib/schemas/session";
-import { recordCustomerSessionEvent } from "@/lib/supabase/data";
-import { isSupabaseConfigured } from "@/lib/supabase/server";
+import { hasTrustedOrigin, VendorAccessError } from "@/lib/supabase/auth";
+import { getPublicSessionSelection, recordCustomerSessionEvent } from "@/lib/supabase/data";
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  if (!isSupabaseConfigured()) return setupRequired();
+const headers = { "Cache-Control": "private, no-store" };
+
+function publicError(error: unknown) {
+  const expected = error instanceof VendorAccessError;
+  if (!expected) console.error("Public session request failed", error instanceof Error ? error.name : "Database error");
+  const response = fail(expected ? error.message : "The session could not be reached. Try again.", expected ? error.status : 503);
+  response.headers.set("Cache-Control", headers["Cache-Control"]);
+  return response;
+}
+
+export async function GET(_request: Request, { params }: RouteContext<"/api/session/[id]/events">) {
+  try {
+    return ok(await getPublicSessionSelection((await params).id), { headers });
+  } catch (error) {
+    return publicError(error);
+  }
+}
+
+export async function POST(request: Request, { params }: RouteContext<"/api/session/[id]/events">) {
+  if (!hasTrustedOrigin(request)) return publicError(new VendorAccessError("Request origin is not allowed.", 403));
 
   try {
-    const { id } = await params;
-    const input = sessionEventSchema.parse(await request.json());
-    await recordCustomerSessionEvent(id, input);
-    return ok({ recorded: true });
+    const input = sessionEventSchema.safeParse(await request.json().catch(() => null));
+    if (!input.success) throw new VendorAccessError("Invalid customer action.", 422);
+    return ok(await recordCustomerSessionEvent((await params).id, input.data), { headers });
   } catch (error) {
-    return parseRouteError(error);
+    return publicError(error);
   }
 }

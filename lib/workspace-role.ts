@@ -10,6 +10,10 @@ export function isOwnerOnlyWorkspacePath(pathname: string) {
   return (
     pathname === "/settings" ||
     pathname.startsWith("/settings/") ||
+    pathname === "/administration" ||
+    pathname.startsWith("/administration/") ||
+    pathname === "/team" ||
+    pathname.startsWith("/team/") ||
     pathname === "/catalog/create-catalog" ||
     pathname.startsWith("/catalog/create-catalog/")
   );

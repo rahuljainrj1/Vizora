@@ -8,18 +8,23 @@ import {
   ArrowLeftRight,
   Boxes,
   BookOpen,
+  ChartNoAxesCombined,
   ChevronDown,
+  FileText,
   FolderOpen,
   LayoutDashboard,
   Lock,
   LogOut,
+  Menu,
   Moon,
   Sun,
   PencilRuler,
   Settings,
+  UserRoundCog,
   UserRound,
   UsersRound,
 } from "lucide-react";
+import { DashboardTopbarActions } from "@/components/app/dashboard-topbar-actions";
 import {
   Sidebar, SidebarProvider, SidebarTrigger, useSidebar,
 } from "@/components/ui/sidebar";
@@ -67,13 +72,14 @@ const designStudioNavItem = {
   label: "Design Studio",
   icon: PencilRuler,
 } as const;
-const navItems = [
-  dashboardNavItem,
-  productsNavItem,
-  catalogueNavItem,
-  sessionsNavItem,
-  projectsNavItem,
-  designStudioNavItem,
+const estimatesNavItem = { href: "/estimates", label: "Estimates", icon: FileText } as const;
+const analyticsNavItem = { href: "/analytics", label: "Analytics", icon: ChartNoAxesCombined } as const;
+const teamNavItem = { href: "/team", label: "Team", icon: UserRoundCog } as const;
+const settingsNavItem = { href: "/settings", label: "Settings", icon: Settings } as const;
+const navSections = [
+  { label: "Workspace", items: [dashboardNavItem, sessionsNavItem, productsNavItem, estimatesNavItem, projectsNavItem, designStudioNavItem, catalogueNavItem] },
+  { label: "Insights", items: [analyticsNavItem] },
+  { label: "Administration", items: [teamNavItem, settingsNavItem] },
 ];
 
 type NavigationCounts = {
@@ -97,10 +103,8 @@ function getInitials(name: string) {
   return (name.match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, 2).map(word => word[0]).join("").toUpperCase();
 }
 
-export function WorkspaceFrame({ businessName, logoUrl, userName, userImage, initialDark = false, children }: {
+export function WorkspaceFrame({ businessName, userName, userImage, initialDark = false, children }: {
   businessName: string;
-  /** Showroom logo. Falls back to business initials when absent. */
-  logoUrl?: string | null;
   /** Signed-in person. Falls back to a generic user icon when absent. */
   userName?: string | null;
   userImage?: string | null;
@@ -141,7 +145,6 @@ export function WorkspaceFrame({ businessName, logoUrl, userName, userImage, ini
     >
       <WorkspaceShell
         businessName={businessName}
-        logoUrl={logoUrl}
         userName={userName}
         userImage={userImage}
         dark={dark}
@@ -153,9 +156,8 @@ export function WorkspaceFrame({ businessName, logoUrl, userName, userImage, ini
   );
 }
 
-function WorkspaceShell({ businessName, logoUrl, userName, userImage, dark, toggleTheme, children }: {
+function WorkspaceShell({ businessName, userName, userImage, dark, toggleTheme, children }: {
   businessName: string;
-  logoUrl?: string | null;
   userName?: string | null;
   userImage?: string | null;
   dark: boolean;
@@ -163,10 +165,10 @@ function WorkspaceShell({ businessName, logoUrl, userName, userImage, dark, togg
   children: ReactNode;
 }) {
   const { isMobile, open, openMobile, setOpenMobile } = useSidebar();
+  const pathname = usePathname();
   const { data: navigation } = useNavigationQuery();
   const online = useWorkspaceOnline();
   const showroomName = navigation?.vendor.business_name?.trim() || businessName;
-  const showroomLogo = navigation?.vendor.logo_url || logoUrl;
   const counts: NavigationCounts = navigation ?? {};
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -176,9 +178,9 @@ function WorkspaceShell({ businessName, logoUrl, userName, userImage, dark, togg
 
   return (
     <>
-      <Sidebar variant="sidebar" collapsible="icon" responsiveIcon className="border-hairline motion-reduce:transition-none">
+      <Sidebar variant="sidebar" collapsible="offcanvas" responsiveIcon className="border-hairline motion-reduce:transition-none">
         <div id="workspace-sidebar" className={cn(styles.desktopSidebar, "flex h-full min-h-0 flex-col bg-surface-card")}>
-          <WorkspaceNavigation counts={counts} rail={!open} />
+          <WorkspaceNavigation counts={counts} rail={!open} account={{ businessName: showroomName, userName, userImage, dark, toggleTheme }} />
         </div>
       </Sidebar>
       <Sheet open={isMobile && openMobile} onOpenChange={setOpenMobile}>
@@ -198,35 +200,29 @@ function WorkspaceShell({ businessName, logoUrl, userName, userImage, dark, togg
         >
           <SheetTitle className="sr-only">Workspace sidebar</SheetTitle>
           <SheetDescription className="sr-only">Navigate between workspace pages.</SheetDescription>
-          <WorkspaceNavigation counts={counts} onNavigate={() => setOpenMobile(false)} />
+          <WorkspaceNavigation counts={counts} onNavigate={() => setOpenMobile(false)} account={{ businessName: showroomName, userName, userImage, dark, toggleTheme }} />
         </SheetContent>
       </Sheet>
       <div className={cn(styles.contentFrame, "min-w-0 flex-1 bg-surface-soft")}>
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-hairline bg-surface-soft px-3 sm:gap-4 sm:px-5 xl:px-6">
-          <SidebarTrigger
+        <header className={cn(styles.topbar, "fixed inset-x-0 top-0 z-40 flex h-[3.75rem] shrink-0 items-center gap-3 border-b border-hairline px-3 sm:gap-4 sm:px-5 xl:px-6")}>
+          {(isMobile || !open) && <SidebarTrigger
             ref={trigger}
             className={cn(
-              "size-11 shrink-0 rounded-control border border-hairline bg-surface-soft text-body transition-colors hover:bg-surface-card hover:text-ink focus-visible:ring-0 motion-reduce:transition-none",
+              cn("size-[30px] shrink-0 rounded-control border border-transparent bg-transparent text-body transition-colors hover:border-hairline hover:bg-surface-card hover:text-ink focus-visible:ring-0 motion-reduce:transition-none", styles.sidebarTrigger),
               focusClass,
             )}
             aria-label="Toggle workspace sidebar"
             aria-controls={isMobile ? (openMobile ? "workspace-mobile-sidebar" : undefined) : "workspace-sidebar"}
             aria-expanded={isMobile ? openMobile : open}
-          />
-          <ShowroomIdentity businessName={showroomName} logoUrl={showroomLogo} />
-          <AccountMenu
-            businessName={showroomName}
-            userName={userName}
-            userImage={userImage}
-            dark={dark}
-            toggleTheme={toggleTheme}
-          />
+          ><Menu size={18} aria-hidden="true" /></SidebarTrigger>}
+          <PageBreadcrumb businessName={showroomName} pathname={pathname} />
+          {pathname?.startsWith("/dashboard") && <DashboardTopbarActions />}
         </header>
         {!online && <p role="status" className="border-b border-hairline px-4 py-2 text-sm text-muted">
           Offline. Previously loaded data may be available.
         </p>}
         <SessionSyncStatus />
-        <main id="workspace-main" tabIndex={-1} className={cn(styles.contentMain, "min-w-0 w-full focus:outline-none")}>
+        <main id="workspace-main" tabIndex={-1} className={cn(styles.contentMain, styles.mainWithFixedTopbar, "min-w-0 w-full focus:outline-none")}>
           {children}
         </main>
       </div>
@@ -234,32 +230,34 @@ function WorkspaceShell({ businessName, logoUrl, userName, userImage, dark, togg
   );
 }
 
-function ShowroomIdentity({ businessName, logoUrl }: {
-  businessName: string;
-  logoUrl?: string | null;
-}) {
+function PageBreadcrumb({ businessName, pathname }: { businessName: string; pathname: string | null }) {
+  const current = pathname?.startsWith("/dashboard") ? "Dashboard"
+    : pathname?.startsWith("/sessions") ? "Customer Sessions"
+    : pathname?.startsWith("/estimates") ? "Estimates"
+    : pathname?.startsWith("/analytics") ? "Analytics"
+    : pathname?.startsWith("/administration") ? "Administration"
+    : pathname?.startsWith("/team") ? "Team"
+    : pathname?.startsWith("/projects") ? "Projects"
+    : pathname?.startsWith("/products") ? "Products"
+    : pathname?.startsWith("/catalog") ? "Catalogue"
+    : pathname?.startsWith("/design-studio") ? "Design Studio"
+    : pathname?.startsWith("/settings") ? "Settings" : "Workspace";
+
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-      <Avatar className="size-9 shrink-0 rounded-control border border-hairline bg-surface-card sm:size-10">
-        {logoUrl && <AvatarImage src={logoUrl} alt="" className="object-contain p-1" />}
-        <AvatarFallback className="rounded-control bg-surface-elevated text-xs font-semibold text-ink">
-          {getInitials(businessName) || <UserRound size={16} aria-hidden="true" />}
-        </AvatarFallback>
-      </Avatar>
-      <div className="min-w-0">
-        <p className="text-[11px] leading-4 text-muted">Showroom</p>
-        <p className="truncate text-sm font-semibold leading-5 tracking-tight text-ink sm:text-base" title={businessName}>{businessName}</p>
-      </div>
+    <div className={styles.breadcrumb}>
+      <span>{current}</span><span className={styles.breadcrumbSeparator} aria-hidden="true">/</span>
+      <span className={styles.breadcrumbSub} title={businessName}>{businessName}</span>
     </div>
   );
 }
 
-function AccountMenu({ businessName, userName, userImage, dark, toggleTheme }: {
+function AccountMenu({ businessName, userName, userImage, dark, toggleTheme, sidebar = false }: {
   businessName: string;
   userName?: string | null;
   userImage?: string | null;
   dark: boolean;
   toggleTheme: () => void;
+  sidebar?: boolean;
 }) {
   const { role, setRole, isRolePending } = useWorkspaceRole();
   const pathname = usePathname();
@@ -288,13 +286,16 @@ function AccountMenu({ businessName, userName, userImage, dark, toggleTheme }: {
             type="button"
             aria-label="Account menu"
             className={cn(
-              "flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-control border border-transparent px-1 text-body transition-colors hover:bg-surface-card data-[state=open]:border-hairline data-[state=open]:bg-surface-card sm:px-2 motion-reduce:transition-none",
+              sidebar
+                ? "flex min-h-11 w-full min-w-0 items-center justify-start gap-2.5 rounded-control border border-transparent px-2 text-left text-body transition-colors hover:bg-surface-elevated data-[state=open]:border-hairline data-[state=open]:bg-surface-elevated motion-reduce:transition-none"
+                : "flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-control border border-transparent px-1 text-body transition-colors hover:bg-surface-card data-[state=open]:border-hairline data-[state=open]:bg-surface-card sm:px-2 motion-reduce:transition-none",
+              sidebar && styles.sidebarAccountTrigger,
               focusClass,
             )}
           >
             {avatar("size-8 shrink-0 border border-hairline")}
-            <span className="hidden text-xs font-medium sm:inline">{role === "owner" ? "Owner view" : "Sales view"}</span>
-            <ChevronDown size={14} aria-hidden="true" className="hidden text-muted sm:block" />
+            {sidebar ? <span className={styles.sidebarAccountMeta}><span className="block truncate text-xs font-semibold text-ink">{userName?.trim() || "Account"}</span><span className="block truncate text-[10px] text-muted">{role === "owner" ? "Showroom Owner" : "Sales"}</span></span> : <span className="hidden text-xs font-medium sm:inline">{role === "owner" ? "Owner view" : "Sales view"}</span>}
+            <ChevronDown size={14} aria-hidden="true" className={cn("shrink-0 text-muted", !sidebar && "hidden sm:block")} />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={8} aria-label="Account options" className="z-50 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-hairline bg-surface-soft p-2 text-ink shadow-xl">
@@ -337,27 +338,31 @@ function AccountMenu({ businessName, userName, userImage, dark, toggleTheme }: {
   );
 }
 
-function WorkspaceNavigation({ counts, rail = false, onNavigate }: {
+function WorkspaceNavigation({ counts, rail = false, onNavigate, account }: {
   counts: NavigationCounts;
   rail?: boolean;
   onNavigate?: () => void;
+  account: { businessName: string; userName?: string | null; userImage?: string | null; dark: boolean; toggleTheme: () => void };
 }) {
   const pathname = usePathname();
+  const { isMobile, open } = useSidebar();
   const { role } = useWorkspaceRole();
   return (
-    <nav aria-label="Workspace navigation" className="flex min-h-0 flex-1 flex-col text-ink">
+    <nav aria-label="Workspace navigation" className={cn(styles.navigationRoot, "flex min-h-0 flex-1 flex-col text-ink")}>
       <div className={cn(styles.brandContainer, "shrink-0 border-b border-hairline px-3")}>
         <Link href="/products" aria-label="Vizora workspace home" onClick={onNavigate}
           className={cn(styles.brand, "flex h-[calc(3.5rem-1px)] items-center gap-2.5 rounded-control px-2", focusClass)}>
-          <Image src="/brand/vizora-app-icon.svg" alt="" width={34} height={34} className="shrink-0" />
+          <Image src="/brand/vizora-app-icon.svg" alt="" width={26} height={26} className="shrink-0" />
           <span className={cn(styles.label, "min-w-0 leading-tight")}>
-            <span className="block text-lg font-semibold tracking-tight">Vizora</span>
-            <span className="block text-xs text-muted">Workspace</span>
+            <span className={styles.brandWordmark}>Vizora</span>
           </span>
         </Link>
       </div>
-      <ul className={cn(styles.navigationList, "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-4")}>
-        {navItems.filter(item => role === "owner" || !isOwnerOnlyWorkspacePath(item.href)).map(item => {
+      <div className={cn(styles.navigationList, "min-h-0 flex-1 overflow-y-auto px-3 py-4")}>
+        {navSections.map(section => <section key={section.label} className="mb-5 last:mb-0">
+          {!rail && <h2 className="mb-2 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{section.label}</h2>}
+          <ul className={cn("flex flex-col gap-1", styles.navigationItems)}>
+        {section.items.filter(item => role === "owner" || !isOwnerOnlyWorkspacePath(item.href)).map(item => {
           const active = pathname === item.href || pathname?.startsWith(`${item.href}/`)
             || (item.href === "/catalogue" && pathname?.startsWith("/catalog/"));
           const count = "countKey" in item ? counts[item.countKey] : undefined;
@@ -371,11 +376,11 @@ function WorkspaceNavigation({ counts, rail = false, onNavigate }: {
                     aria-current={active ? "page" : undefined}
                     onClick={onNavigate}
                     className={cn(
-                      styles.navigationItem,
                       "group relative flex min-h-11 items-center gap-2.5 rounded-control px-2.5 text-sm transition-colors motion-reduce:transition-none",
+                      styles.navigationItem,
                       active
-                        ? "bg-ink/10 font-semibold text-ink"
-                        : "text-muted hover:bg-ink/5 hover:text-ink",
+                        ? "font-semibold text-ink"
+                        : "text-muted hover:text-ink",
                       focusClass,
                     )}
                   >
@@ -403,7 +408,12 @@ function WorkspaceNavigation({ counts, rail = false, onNavigate }: {
             </li>
           );
         })}
-      </ul>
+          </ul>
+        </section>)}
+      </div>
+      <div className={cn(styles.accountFooter, rail && styles.accountFooterRail)}>
+        <AccountMenu {...account} sidebar />
+      </div>
     </nav>
   );
 }

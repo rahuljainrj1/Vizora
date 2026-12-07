@@ -10,7 +10,7 @@ export default async function DesignStudioPage() {
 
   return (
     <WorkspacePage title="Design Studio">
-      <DesignLibrary workspaceId={vendor.id} />
+      <DesignLibrary workspaceId={vendor.id} heading="Design Studio" />
     </WorkspacePage>
   );
 }

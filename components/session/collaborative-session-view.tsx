@@ -10,7 +10,7 @@ import {
   Scale,
   Send,
 } from "lucide-react";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +23,9 @@ import {
 import { ShareSelectionButton } from "@/components/session/share-selection-button";
 import { Textarea } from "@/components/ui/textarea";
 import { customerDecisions, statusLabels, type CustomerDecision } from "@/lib/estimates/selection";
+import { ApiError, apiFetch, isTransientError } from "@/lib/client-api";
+import { publicSelectionSchema, sessionEventReceiptSchema, type SessionEventInput } from "@/lib/schemas/session";
+import UnavailableSession from "@/app/session/[id]/not-found";
 import { cn } from "@/lib/utils";
 import type {
   Category,
@@ -35,16 +38,22 @@ const VISITOR_KEY = "vizora_visitor_key";
 const productToggle = "gap-1 rounded-[4px] border-hairline-strong px-1 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-on-primary sm:gap-2 sm:px-2";
 
 function getVisitorKey() {
-  const existing = window.localStorage.getItem(VISITOR_KEY);
-  if (existing) return existing;
-
-  const next =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  window.localStorage.setItem(VISITOR_KEY, next);
-  return next;
+  try {
+    const existing = window.localStorage.getItem(VISITOR_KEY);
+    if (existing) return existing;
+    const next = crypto.randomUUID();
+    window.localStorage.setItem(VISITOR_KEY, next);
+    return next;
+  } catch {
+    return undefined;
+  }
 }
+
+type PendingAction = {
+  input: SessionEventInput;
+  onConfirmed: () => void;
+};
+
 
 export function CollaborativeSessionView({
   bundle,
@@ -71,7 +80,17 @@ export function CollaborativeSessionView({
   const [decisions, setDecisions] = useState(bundle.decisionsByProduct ?? {});
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [eventError, setEventError] = useState<Record<string, string>>({});
-  const pendingProducts = useRef(new Set<string>());
+  const writing = useRef(false);
+  const version = useRef(bundle.selectionVersion);
+  const sessionOpenId = useRef<string>(null);
+  const queued = useRef<Record<string, PendingAction>>({});
+  const [queuedIds, setQueuedIds] = useState<string[]>([]);
+  const [offline, setOffline] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [saveStatus, setSaveStatus] = useState("");
+  const endpoint = `/api/session/${session.share_token}/events`;
   const [notesByProduct, setNotesByProduct] = useState(bundle.notesByProduct);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [shortlistOnly, setShortlistOnly] = useState(false);
@@ -98,36 +117,87 @@ export function CollaborativeSessionView({
     .map((productId) => products.find((product) => product.id === productId))
     .filter((product): product is SharedProduct => Boolean(product));
 
-  async function recordEvent(
-    eventType:
-      | "product_viewed"
-      | "product_shortlisted"
-      | "product_decision"
-      | "compare_opened"
-      | "note_added"
-      | "discussed"
-      | "session_opened",
-    productId?: string,
-    metadata: Record<string, unknown> = {},
-  ) {
+  const refreshSelection = useCallback(async () => {
     if (demoPath) return true;
-    const response = await fetch(`/api/session/${session.share_token}/events`, {
+    setChecking(true);
+    try {
+      const payload = await apiFetch<unknown>(endpoint, {
+        cache: "no-store", signal: AbortSignal.timeout(12_000),
+      });
+      const state = publicSelectionSchema.parse(payload);
+      if (state.selectionVersion >= version.current) {
+        version.current = state.selectionVersion;
+        const favorites = new Set(state.shortlistedProductIds);
+        favoriteIdsRef.current = favorites;
+        setFavoriteIds(favorites);
+        setDiscussedIds(new Set(state.discussedProductIds));
+        setDecisions(state.decisionsByProduct);
+        setNotesByProduct(state.notesByProduct);
+      }
+      setNeedsRefresh(false);
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) setUnavailable(true);
+      else setNeedsRefresh(true);
+      return false;
+    } finally {
+      setChecking(false);
+    }
+  }, [demoPath, endpoint]);
+
+  useEffect(() => {
+    if (demoPath) return;
+    function connect() {
+      setOffline(false);
+      if (!writing.current) void refreshSelection();
+    }
+    function disconnect() {
+      setOffline(true);
+    }
+    if (!navigator.onLine) disconnect();
+    window.addEventListener("online", connect);
+    window.addEventListener("offline", disconnect);
+    window.addEventListener("focus", connectIfOnline);
+    function connectIfOnline() {
+      if (navigator.onLine) connect();
+    }
+    return () => {
+      window.removeEventListener("online", connect);
+      window.removeEventListener("offline", disconnect);
+      window.removeEventListener("focus", connectIfOnline);
+    };
+  }, [demoPath, refreshSelection]);
+
+  async function sendEvent(input: SessionEventInput) {
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        eventType,
-        productId,
-        visitorKey: getVisitorKey(),
-        metadata,
-      }),
-      keepalive: true,
-    }).catch(() => null);
-    return Boolean(response?.ok);
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!response.ok) throw new ApiError("Could not save this change.", response.status);
+    const parsed = sessionEventReceiptSchema.safeParse(await response.json().catch(() => null));
+    if (!parsed.success || parsed.data.data.requestId !== input.requestId) {
+      throw new ApiError("The save could not be confirmed.", 503);
+    }
+  }
+
+  function recordEvent(
+    eventType: "product_viewed" | "compare_opened" | "session_opened",
+    productId?: string,
+    metadata: Record<string, unknown> = {},
+    requestId = crypto.randomUUID(),
+  ) {
+    if (demoPath || !navigator.onLine) return;
+    void sendEvent({ requestId, eventType, productId, metadata, visitorKey: getVisitorKey() }).catch((error) => {
+      if (error instanceof ApiError && error.status === 404) setUnavailable(true);
+    });
   }
 
   useEffect(() => {
     if (demoPath) return;
-    void recordEvent("session_opened");
+    sessionOpenId.current ??= crypto.randomUUID();
+    recordEvent("session_opened", undefined, {}, sessionOpenId.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demoPath, session.share_token]);
 
@@ -154,23 +224,70 @@ export function CollaborativeSessionView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demoPath, products.length, shortlistOnly]);
 
-  async function saveSelection(productId: string, write: () => Promise<boolean>, onSaved: () => void) {
-    if (pendingProducts.current.has(productId)) return;
-    pendingProducts.current.add(productId);
-    setPending((current) => ({ ...current, [productId]: true }));
+  async function submitAction(productId: string, action: PendingAction) {
+    if (writing.current) return;
+    if (!navigator.onLine) {
+      queued.current[productId] = action;
+      setQueuedIds(Object.keys(queued.current));
+      setEventError((current) => ({ ...current, [productId]: "Offline. This change is waiting to be sent." }));
+      return;
+    }
+    writing.current = true;
+    setPending({ [productId]: true });
+    setSaveStatus("Saving…");
     setEventError((current) => ({ ...current, [productId]: "" }));
     try {
-      if (await write()) onSaved();
-      else setEventError((current) => ({ ...current, [productId]: "Could not save this change. Try again." }));
+      if (!demoPath) await sendEvent(action.input);
+      delete queued.current[productId];
+      action.onConfirmed();
+      setSaveStatus("Saved");
+      if (!demoPath) await refreshSelection();
+    } catch (error) {
+      setSaveStatus("");
+      if (error instanceof ApiError && error.status === 404) {
+        setUnavailable(true);
+      } else if (error instanceof ApiError && error.status === 409) {
+        delete queued.current[productId];
+        setEventError((current) => ({ ...current, [productId]: "Selections changed. Review the latest choices before trying again." }));
+        await refreshSelection();
+      } else if (isTransientError(error) || (error instanceof DOMException && error.name === "TimeoutError")) {
+        queued.current[productId] = action;
+        setEventError((current) => ({ ...current, [productId]: "Save could not be confirmed. Retry this change." }));
+      } else {
+        delete queued.current[productId];
+        setEventError((current) => ({ ...current, [productId]: "Couldn’t save this change. Check the input and try again." }));
+        if (error instanceof ApiError && error.status === 422) await refreshSelection();
+      }
     } finally {
-      pendingProducts.current.delete(productId);
-      setPending((current) => ({ ...current, [productId]: false }));
+      setQueuedIds(Object.keys(queued.current));
+      writing.current = false;
+      setPending({});
     }
+  }
+
+  function saveSelection(
+    productId: string,
+    eventType: "product_shortlisted" | "product_decision" | "discussed" | "note_added",
+    metadata: Record<string, unknown>,
+    applyDemo: () => void,
+    afterSave?: () => void,
+  ) {
+    if (queued.current[productId] || needsRefresh || checking) return;
+    void submitAction(productId, {
+      input: {
+        requestId: crypto.randomUUID(), eventType, productId, metadata, visitorKey: getVisitorKey(),
+        expectedVersion: eventType === "note_added" ? undefined : version.current,
+      },
+      onConfirmed: () => {
+        if (demoPath) applyDemo();
+        afterSave?.();
+      },
+    });
   }
 
   function toggleFavorite(productId: string) {
     const selected = !favoriteIds.has(productId);
-    void saveSelection(productId, () => recordEvent("product_shortlisted", productId, { selected }), () => {
+    void saveSelection(productId, "product_shortlisted", { selected }, () => {
       const next = new Set(favoriteIdsRef.current);
       if (selected) next.add(productId);
       else next.delete(productId);
@@ -182,14 +299,14 @@ export function CollaborativeSessionView({
   }
 
   function changeDecision(productId: string, decision: CustomerDecision) {
-    void saveSelection(productId, () => recordEvent("product_decision", productId, { decision }), () => {
+    void saveSelection(productId, "product_decision", { decision }, () => {
       setDecisions((current) => ({ ...current, [productId]: decision }));
     });
   }
 
   function toggleDiscussed(productId: string) {
     const selected = !discussedIds.has(productId);
-    void saveSelection(productId, () => recordEvent("discussed", productId, { selected }), () => {
+    void saveSelection(productId, "discussed", { selected }, () => {
       setDiscussedIds((current) => {
         const next = new Set(current);
         if (selected) next.add(productId);
@@ -209,8 +326,9 @@ export function CollaborativeSessionView({
   function addNote(productId: string) {
     const note = noteDrafts[productId]?.trim();
     if (!note) return;
-    void saveSelection(productId, () => recordEvent("note_added", productId, { note }), () => {
+    void saveSelection(productId, "note_added", { note }, () => {
       setNotesByProduct((current) => ({ ...current, [productId]: [...(current[productId] ?? []), note] }));
+    }, () => {
       setNoteDrafts((current) => current[productId]?.trim() === note ? { ...current, [productId]: "" } : current);
     });
   }
@@ -227,6 +345,8 @@ export function CollaborativeSessionView({
       dialogTrigger.current.focus({ preventScroll: true });
     }
   }
+
+  if (unavailable) return <UnavailableSession />;
 
   return (
     <Container className={cn("bg-surface-card text-ink", !embedded && "customer-selection min-h-screen pb-40 sm:pb-28")}>
@@ -245,6 +365,12 @@ export function CollaborativeSessionView({
             <ShareSelectionButton path={demoPath} />
           </div>
 
+          {!demoPath && (
+            <div className="mt-2 text-sm text-body">
+              <p role="status">{offline ? "Offline. Changes are not saved." : checking ? "Checking latest selections…" : saveStatus}</p>
+              {needsRefresh && <Button variant="outline" disabled={offline || checking} onClick={() => void refreshSelection()}>Refresh selections</Button>}
+            </div>
+          )}
           {embedded && (
             <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <SessionStat label="Products" value={products.length} />
@@ -307,8 +433,13 @@ export function CollaborativeSessionView({
                   prioritizeImage={product.id === products[0]?.id}
                   favorite={favoriteIds.has(product.id)}
                   decision={decisions[product.id] ?? "selected"}
-                  pending={pending[product.id] ?? false}
+                  pending={Boolean(Object.keys(pending).length || checking || needsRefresh || queuedIds.includes(product.id))}
                   eventError={eventError[product.id] ?? ""}
+                  onRetry={queuedIds.includes(product.id) ? () => {
+                    const action = queued.current[product.id];
+                    if (action) void submitAction(product.id, action);
+                  } : undefined}
+                  retryDisabled={offline || checking || needsRefresh || Boolean(Object.keys(pending).length)}
                   onDecision={(decision) => changeDecision(product.id, decision)}
                   discussed={discussedIds.has(product.id)}
                   inCompare={compareIds.includes(product.id)}
@@ -435,6 +566,8 @@ function SessionProductCard({
   decision,
   pending,
   eventError,
+  onRetry,
+  retryDisabled,
   onDecision,
   discussed,
   inCompare,
@@ -455,6 +588,8 @@ function SessionProductCard({
   decision: CustomerDecision;
   pending: boolean;
   eventError: string;
+  onRetry?: () => void;
+  retryDisabled: boolean;
   onDecision: (decision: CustomerDecision) => void;
   discussed: boolean;
   inCompare: boolean;
@@ -565,6 +700,7 @@ function SessionProductCard({
           </label>
         )}
         {eventError && <p role="alert" className="text-xs text-destructive">{eventError}</p>}
+        {onRetry && <Button variant="outline" size="sm" disabled={retryDisabled} onClick={onRetry}>Retry change</Button>}
 
         {!compact && (
           <details className="border-t border-hairline">
@@ -588,6 +724,7 @@ function SessionProductCard({
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                 <Textarea
                   value={noteDraft}
+                  maxLength={10000}
                   onChange={(event) => onNoteDraftChange(event.target.value)}
                   aria-label={`Note for ${product.name}`}
                   placeholder="Add note"

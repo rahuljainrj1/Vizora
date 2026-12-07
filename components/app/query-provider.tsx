@@ -49,7 +49,7 @@ export function QueryProvider({ scope, children }: { scope: string; children: Re
     const key = `queries:${scope}`;
     return {
       maxAge,
-      buster: "workspace-v1",
+      buster: "workspace-v2",
       dehydrateOptions: {
         shouldDehydrateQuery: (query: Query) =>
           query.meta?.persist === true && query.state.status === "success" &&
@@ -60,6 +60,18 @@ export function QueryProvider({ scope, children }: { scope: string; children: Re
         persistClient: (data: PersistedClient) =>
           workspaceStorage("readwrite", store => store.put(data, key)).then(() => {}, () => {}),
         restoreClient: async () => {
+          // Remove snapshots written by the old client, including other local workspace scopes.
+          await workspaceStorage("readwrite", store => {
+            const cursor = store.openCursor();
+            cursor.onsuccess = () => {
+              const entry = cursor.result;
+              if (entry && typeof entry.key === "string") {
+                if (entry.key.startsWith("queries:") && entry.value?.buster !== "workspace-v2") entry.delete();
+                entry.continue();
+              }
+            };
+            return cursor;
+          }).catch(() => undefined);
           const saved = await workspaceStorage<PersistedClient | undefined>("readonly", store => store.get(key)).catch(() => undefined);
           if (saved) {
             saved.clientState.queries = saved.clientState.queries.filter(

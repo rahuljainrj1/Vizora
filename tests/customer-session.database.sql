@@ -1,0 +1,91 @@
+-- Apply schema.sql and all migrations to a disposable PostgreSQL database first.
+begin;
+
+do $$
+begin
+  assert not has_function_privilege('anon', 'public.get_public_session_state(text)', 'execute');
+  assert not has_function_privilege('authenticated', 'public.get_public_session_image_path(text,uuid)', 'execute');
+  assert not has_function_privilege('anon', 'public.record_public_session_event(text,uuid,text,uuid,jsonb,integer)', 'execute');
+  assert not has_table_privilege('authenticated', 'public.session_event_requests', 'select');
+end;
+$$;
+
+set local role service_role;
+do $$
+declare
+  vendor uuid;
+  other_vendor uuid;
+  session uuid;
+  product uuid;
+  foreign_product uuid;
+  image uuid;
+  token text := replace(gen_random_uuid()::text, '-', '');
+  rotated text := replace(gen_random_uuid()::text, '-', '');
+  request uuid := gen_random_uuid();
+  opened uuid := gen_random_uuid();
+  version integer;
+  saved integer;
+begin
+  insert into public.vendors (business_name) values ('Session test') returning id into vendor;
+  insert into public.vendors (business_name) values ('Other showroom') returning id into other_vendor;
+  insert into public.sessions (vendor_id, title, share_token) values (vendor, 'Test', token) returning id into session;
+  insert into public.products (vendor_id, name, sku) values (vendor, 'Product', 'SESSION-1') returning id into product;
+  insert into public.products (vendor_id, name, sku) values (other_vendor, 'Other product', 'SESSION-2') returning id into foreign_product;
+  insert into public.product_images (vendor_id, product_id, storage_path, public_url)
+    values (vendor, product, vendor || '/test.png', '') returning id into image;
+  insert into public.session_products (session_id, product_id, sales_note) values (session, product, 'Private salesperson note');
+
+  assert public.get_public_session_state(token) is null;
+  begin
+    perform public.record_public_session_event(token, request, 'note_added', product, '{"note":"Blocked"}', null);
+    raise exception 'Unpublished write accepted';
+  exception when sqlstate 'PT404' then null;
+  end;
+
+  update public.sessions set public_access = 'published', status = 'archived' where id = session
+    returning selection_version into version;
+  assert public.get_public_session_image_path(token, image) = vendor || '/test.png';
+  assert public.get_public_session_state(token)::text not like '%Private salesperson note%';
+
+  saved := public.record_public_session_event(token, request, 'product_shortlisted', product, '{"selected":true}', version);
+  assert saved = version + 1;
+  assert public.record_public_session_event(token, request, 'product_shortlisted', product, '{"selected":true}', version) = saved;
+  assert (select count(*) from public.session_events where session_id = session and event_type = 'product_shortlisted') = 1;
+  begin
+    perform public.record_public_session_event(token, gen_random_uuid(), 'product_shortlisted', product, '{"selected":false}', version);
+    raise exception 'Stale change accepted';
+  exception when sqlstate 'PT409' then null;
+  end;
+  begin
+    perform public.record_public_session_event(token, request, 'product_shortlisted', product, '{"selected":false}', saved);
+    raise exception 'Changed request accepted';
+  exception when sqlstate 'PT409' then null;
+  end;
+  begin
+    perform public.record_public_session_event(token, gen_random_uuid(), 'note_added', foreign_product, '{"note":"Blocked"}', null);
+    raise exception 'Foreign product accepted';
+  exception when sqlstate 'PT422' then null;
+  end;
+
+  perform public.record_public_session_event(token, opened, 'session_opened', null, '{"visitorKey":"same-visitor"}', null);
+  perform public.record_public_session_event(token, opened, 'session_opened', null, '{"visitorKey":"same-visitor"}', null);
+  perform public.record_public_session_event(token, gen_random_uuid(), 'session_opened', null, '{"visitorKey":"same-visitor"}', null);
+  assert (select open_count from public.sessions where id = session) = 2;
+  assert (select count(*) from public.session_events where session_id = session and event_type = 'revisit') = 1;
+
+  update public.sessions set public_access = 'revoked' where id = session;
+  update public.sessions set status = 'active' where id = session;
+  assert public.get_public_session_state(token) is null;
+  assert public.get_public_session_image_path(token, image) is null;
+  begin
+    perform public.record_public_session_event(token, request, 'product_shortlisted', product, '{"selected":true}', version);
+    raise exception 'Revoked replay accepted';
+  exception when sqlstate 'PT404' then null;
+  end;
+  update public.sessions set public_access = 'published', share_token = rotated where id = session;
+  assert public.get_public_session_state(token) is null;
+  assert (public.get_public_session_state(rotated)->>'selectionVersion')::integer = saved;
+end;
+$$;
+
+rollback;

@@ -2,6 +2,15 @@ import type { NextConfig } from "next";
 import { lanDevOrigin } from "./lib/dev-origin";
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{
+      source: "/session/:path*",
+      headers: [
+        { key: "Cache-Control", value: "private, no-store" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+      ],
+    }];
+  },
   allowedDevOrigins: [new URL(lanDevOrigin).hostname],
   ...(process.env.VIZORA_STUDIO_TEST === "1" ? { distDir: ".next/studio-test" } : {}),
   ...(process.env.VIZORA_ESTIMATES_TEST === "1" ? { distDir: ".next/estimates-test" } : {}),

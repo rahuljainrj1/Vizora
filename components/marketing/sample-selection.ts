@@ -17,6 +17,7 @@ const products = [
 
 export const sampleSelection: CollaborativeSessionBundle = {
   vendor: { business_name: "Oak & Stone Showroom", phone: null },
+  selectionVersion: 0,
   session: { title: "Westwood kitchen", customer_name: "Jamie Morgan", share_token: "sample" },
   categories: [category],
   products,

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ErrorState } from "@/components/app/workspace-feedback";
 import { Card } from "@/components/ui/card";
 import { workspaceFetch } from "@/lib/client-api";
+import { queryKeys } from "@/lib/queries";
 import type { CustomerSessionSummary, SessionActivityEvent } from "@/lib/types";
 import { useSessionEstimates } from "./use-session-estimates";
 
@@ -34,6 +35,7 @@ function customerActivity(session: CustomerSessionSummary, events: SessionActivi
   return events.map((event) => ({
     id: event.id,
     label: activityLabels[event.event_type],
+    note: event.event_type === "note_added" ? event.note ?? undefined : undefined,
     at: event.created_at,
     detail: [event.product_id && names.get(event.product_id), "Customer link"].filter(Boolean).join(" · "),
   }));
@@ -41,20 +43,13 @@ function customerActivity(session: CustomerSessionSummary, events: SessionActivi
 
 export function SessionActivity({ session }: { session: CustomerSessionSummary }) {
   const events = useQuery({
-    queryKey: ["session-activity", session.vendor_id, session.id],
+    queryKey: queryKeys.sessionActivity(session.vendor_id, session.id),
+    staleTime: 0,
     queryFn: ({ signal }) => workspaceFetch<SessionActivityEvent[]>(session.vendor_id, `/api/sessions/${session.id}/activity`, { signal }),
   });
   const estimates = useSessionEstimates(session.id, session.vendor_id);
 
-  const notes = new Map(session.events.flatMap(({ id, event_type, metadata }) => {
-    if (event_type !== "note_added" || !metadata || typeof metadata !== "object" || Array.isArray(metadata)) return [];
-    const note = metadata.note;
-    return typeof note === "string" && note.trim() ? [[id, note.trim()] as const] : [];
-  }));
-  const items: ActivityItem[] = customerActivity(session, events.data ?? []).map((item) => ({
-    ...item,
-    note: notes.get(item.id),
-  }));
+  const items = customerActivity(session, events.data ?? []);
   for (const estimate of estimates.data ?? []) {
     const detail = `EST-${estimate.estimate_number} · Revision ${estimate.revision}`;
     const href = `/sessions/${session.id}/estimates/${estimate.id}`;

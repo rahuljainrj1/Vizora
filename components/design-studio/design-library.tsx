@@ -148,7 +148,7 @@ export function CreateDesign({ workspaceId }: { workspaceId: string }) {
   );
 }
 
-export function DesignLibrary({ workspaceId }: { workspaceId: string }) {
+export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspaceId: string; heading?: string }) {
   const { designs, error } = useDesigns(workspaceId);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -156,6 +156,14 @@ export function DesignLibrary({ workspaceId }: { workspaceId: string }) {
   const selected = matches.find(design => design.id === selectedId);
 
   return (
+    <div className="grid gap-3 px-4 py-5 sm:px-6 lg:px-8">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Workspace</p>
+        <h2 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{heading}</h2>
+        <p className="mt-1 text-sm text-muted">Explore and refine saved kitchen concepts.</p>
+      </div>
+    </header>
     <WorkspaceSplitView
       listLabel="Saved kitchen designs"
       detailLabel={selected?.name ?? "Design overview"}
@@ -165,7 +173,6 @@ export function DesignLibrary({ workspaceId }: { workspaceId: string }) {
           <h2 className="text-lg font-semibold">Saved kitchen designs</h2>
           <p className="text-sm text-muted">Designs are saved in this browser.</p>
           {error ? <p role="alert" className="text-sm text-danger">Browser storage couldn’t be read. Sample designs are still available.</p> : null}
-          <CreateDesign workspaceId={workspaceId} />
           <dl className="rounded-control border border-hairline bg-surface-soft p-4">
             <dt className="text-sm text-muted">Available designs</dt>
             <dd className="mt-1 text-2xl font-semibold tabular-nums">{designs.length}</dd>
@@ -212,5 +219,6 @@ export function DesignLibrary({ workspaceId }: { workspaceId: string }) {
         </div>
       ) : null}
     />
+    </div>
   );
 }

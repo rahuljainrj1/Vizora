@@ -40,6 +40,40 @@ export async function listEstimates({ client, vendor }: VendorContext, sessionId
     .order("revision", { ascending: false }).range(from, to).returns<EstimateListItem[]>());
 }
 
+export type WorkspaceEstimateItem = EstimateListItem & {
+  session_id: string;
+  session_title: string;
+  customer_name: string | null;
+};
+
+export async function listWorkspaceEstimates({ client, vendor }: VendorContext): Promise<WorkspaceEstimateItem[]> {
+  const estimates = await readAll<Omit<EstimateListItem, "currency" | "grand_total"> & {
+    session_id: string;
+    currency: string | null;
+    grand_total: string | null;
+  }>((from, to) => client.from("estimates")
+    .select(`${estimateReference},session_id,created_at,updated_at,currency:worksheet->pricing->>currency,grand_total:totals->>grandTotal`)
+    .eq("vendor_id", vendor.id).order("updated_at", { ascending: false }).range(from, to)
+    .returns<(Omit<EstimateListItem, "currency" | "grand_total"> & { session_id: string; currency: string | null; grand_total: string | null })[]>());
+  if (!estimates.length) return [];
+
+  const sessionIds = [...new Set(estimates.map(estimate => estimate.session_id))];
+  const sessions = await readAll<{ id: string; title: string; customer_name: string | null }>((from, to) =>
+    client.from("sessions").select("id,title,customer_name").eq("vendor_id", vendor.id)
+      .in("id", sessionIds).order("id").range(from, to));
+  const byId = new Map(sessions.map(session => [session.id, session]));
+  return estimates.flatMap(estimate => {
+    const session = byId.get(estimate.session_id);
+    return session ? [{
+      ...estimate,
+      currency: estimate.currency === "USD" || estimate.currency === "EUR" || estimate.currency === "GBP" ? estimate.currency : "INR",
+      grand_total: estimate.grand_total,
+      session_title: session.title,
+      customer_name: session.customer_name,
+    }] : [];
+  });
+}
+
 export async function getEstimate(context: VendorContext, sessionId: string, estimateId: string) {
   const { data, error } = await estimates(context, sessionId).eq("id", estimateId).maybeSingle();
   if (error) throw new Error(error.message);

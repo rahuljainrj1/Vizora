@@ -420,9 +420,12 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     } : undefined}
     editUnavailable={editProductId === activeProduct.id && !editData.isFetching && !editableProduct} /> : null;
 
-  return <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden">
-    <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-soft px-4 py-3 sm:px-6 md:py-4">
-      <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Products</h2>
+  return <div className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden">
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-hairline bg-canvas px-4 py-4 sm:px-6 md:py-5">
+      <div>
+        <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Sales & catalogue</p>
+        <h2 className="text-xl font-semibold tracking-tight sm:text-[26px]">Products</h2>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         {!showEmpty && <Button size="sm" variant="outline" className="md:hidden" onClick={event => {
           mobileOpener.current = event.currentTarget;

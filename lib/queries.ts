@@ -9,6 +9,9 @@ export const queryKeys = {
   navigation: ["workspace", "navigation"] as const,
   bootstrap: ["workspace", "bootstrap"] as const,
   sessions: ["workspace", "sessions"] as const,
+  sessionActivity: (vendor: string, session: string) => ["workspace", "session", vendor, session, "activity"] as const,
+  sessionSelections: (vendor: string, session: string) => ["workspace", "session", vendor, session, "selections"] as const,
+  sessionEstimates: (vendor: string, session: string) => ["workspace", "session", vendor, session, "estimates"] as const,
 };
 
 export type SessionsResponse = {
@@ -31,8 +34,7 @@ export function useSessionsQuery() {
   const scope = useWorkspaceScope();
   return useQuery({
     queryKey: queryKeys.sessions,
-    meta: { persist: true },
-    gcTime: 30 * 60_000,
+    staleTime: 0,
     queryFn: ({ signal }) => workspaceFetch<SessionsResponse>(scope, "/api/sessions", { signal }),
   });
 }

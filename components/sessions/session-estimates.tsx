@@ -44,9 +44,10 @@ export function SessionEstimates({ sessionId, vendorId }: { sessionId: string; v
 
   return (
     <section aria-label="Estimates" className="grid gap-2">
-      {drafts.isPending && <p role="status" className="text-sm text-muted">Loading estimates…</p>}
+      {drafts.isPaused && <p role="status" className="text-sm text-muted">Offline. Reconnect to check the latest estimates.</p>}
+      {drafts.isPending && !drafts.isPaused && <p role="status" className="text-sm text-muted">Loading estimates…</p>}
       {drafts.isError && <ErrorState title="Couldn’t load estimates" description="Try loading the estimate list again." onRetry={() => void drafts.refetch()} />}
-      {drafts.data && (
+      {drafts.data && !drafts.isError && !drafts.isPaused && (
         <div className="flex flex-wrap items-center gap-2">
           {drafts.data[0] && (
             <Button asChild>

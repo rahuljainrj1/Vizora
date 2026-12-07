@@ -1,0 +1,3068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vizora — Showroom Sales &amp; Selection Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Grounds */
+    --bg-page: #f7f6f8;
+    --bg-sidebar: #fdfcfe;
+    --bg-surface: #ffffff;
+    --bg-kpi: #f8f6f8;
+    --bg-chart: #fbfafc;
+    --bg-row-selected: #fafafa;
+    --bg-chip: #f7f7f7;
+    --bg-action-chip: #f8f8f8;
+    --bg-avatar: #f4f3f3;
+
+    /* Ink */
+    --ink-primary: #111111;
+    --ink-dashboard: #151515;
+    --ink-secondary: #777777;
+    --ink-muted: #999999;
+    --ink-subtle: #aaaaaa;
+
+    /* Lines */
+    --border-card: #e6e6e6;
+    --border-rule: #eeeeee;
+    --border-input: #dddddd;
+
+    /* Brand & Buttons */
+    --brand-wordmark: #6d5542;
+    --accent-tan: #957053;
+    --accent-tan-hover: #816046;
+    --btn-dark: #141414;
+    --btn-dark-hover: #2a2a2a;
+    --espresso: #321e16;
+
+    /* Chart */
+    --chart-mint: #c5dcd0;
+    --chart-mint-hover: #b0cebe;
+    --chart-taupe: #8a8581;
+    --chart-grid: #e9e7e9;
+    --chart-axis: #96918e;
+    --chart-legend: #8d8784;
+
+    /* Status */
+    --status-won-bg: #d5efe1;
+    --status-won-ink: #3d7a54;
+    --status-pending-bg: #f5eee2;
+    --status-pending-ink: #8a6d3b;
+    --status-lost-bg: #fde8e8;
+    --status-lost-ink: #b04a4a;
+    --status-neutral-bg: #f2f1f3;
+    --status-neutral-ink: #555555;
+
+    /* Swatches */
+    --swatch-oak: #f3e2b4;
+    --swatch-walnut: #c9a06a;
+    --swatch-chestnut: #7a5a3a;
+    --swatch-espresso: #3b2a1c;
+
+    /* Shape & Layout */
+    --radius-card: 14px;
+    --radius-window: 16px;
+    --radius-pill: 30px;
+    --radius-chip: 20px;
+    --radius-action: 8px;
+    --sidebar-w: 236px;
+    --sidebar-collapsed-w: 68px;
+    --topbar-h: 60px;
+    --shadow-popover: 0 12px 32px rgba(17, 17, 17, 0.08);
+    --shadow-modal: 0 20px 50px rgba(17, 17, 17, 0.14);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    height: 100%;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--bg-page);
+    color: var(--ink-dashboard);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button, input, select, textarea {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    background: none;
+    border: none;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* App Shell */
+  .app-shell {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: var(--sidebar-w);
+    flex-shrink: 0;
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border-rule);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    transition: width 180ms ease;
+    z-index: 40;
+  }
+
+  .sidebar.collapsed {
+    width: var(--sidebar-collapsed-w);
+  }
+
+  .sidebar-header {
+    height: var(--topbar-h);
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border-rule);
+  }
+
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--espresso);
+    color: #f4efe8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 13px;
+    flex-shrink: 0;
+    letter-spacing: -0.02em;
+  }
+
+  .brand-text {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--brand-wordmark);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .sidebar.collapsed .brand-text,
+  .sidebar.collapsed .nav-section-label,
+  .sidebar.collapsed .nav-label,
+  .sidebar.collapsed .nav-badge,
+  .sidebar.collapsed .showroom-switcher-text,
+  .sidebar.collapsed .user-meta,
+  .sidebar.collapsed .user-actions {
+    display: none;
+  }
+
+  .sidebar.collapsed .sidebar-header {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .sidebar.collapsed .collapse-btn {
+    display: none;
+  }
+
+  .collapse-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-action);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-secondary);
+    transition: background 150ms ease, color 150ms ease;
+  }
+
+  .collapse-btn:hover {
+    background: var(--bg-chip);
+    color: var(--ink-primary);
+  }
+
+  /* Showroom Switcher */
+  .showroom-switcher {
+    margin: 12px 12px 4px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border-card);
+    background: var(--bg-surface);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+    transition: border-color 150ms ease;
+  }
+
+  .showroom-switcher:hover {
+    border-color: var(--border-input);
+  }
+
+  .sidebar.collapsed .showroom-switcher {
+    margin: 12px 10px 4px;
+    justify-content: center;
+    padding: 8px;
+  }
+
+  .showroom-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--status-won-ink);
+    flex-shrink: 0;
+  }
+
+  .showroom-switcher-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .showroom-name {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .showroom-loc {
+    display: block;
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+
+  /* Nav */
+  .sidebar-nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 10px 16px;
+  }
+
+  .nav-section {
+    margin-bottom: 16px;
+  }
+
+  .nav-section-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    padding: 0 10px 6px;
+    letter-spacing: 0.01em;
+  }
+
+  .nav-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    color: var(--ink-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    transition: background 150ms ease, color 150ms ease;
+    margin-bottom: 2px;
+    text-align: left;
+  }
+
+  .sidebar.collapsed .nav-item {
+    justify-content: center;
+    padding: 9px;
+  }
+
+  .nav-item:hover {
+    background: var(--bg-row-selected);
+    color: var(--ink-primary);
+  }
+
+  .nav-item.active {
+    background: var(--bg-kpi);
+    color: var(--ink-primary);
+    font-weight: 600;
+  }
+
+  .nav-item svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: inherit;
+  }
+
+  .nav-label {
+    flex: 1;
+    white-space: nowrap;
+  }
+
+  .nav-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    color: var(--ink-secondary);
+  }
+
+  .nav-item.active .nav-badge {
+    background: var(--ink-primary);
+    border-color: var(--ink-primary);
+    color: #ffffff;
+  }
+
+  /* Sidebar Footer */
+  .sidebar-footer {
+    padding: 12px;
+    border-top: 1px solid var(--border-rule);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .sidebar.collapsed .sidebar-footer {
+    justify-content: center;
+    padding: 12px 8px;
+  }
+
+  .user-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--bg-avatar);
+    flex-shrink: 0;
+  }
+
+  .user-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .user-name {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .user-role {
+    display: block;
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+
+  .user-actions {
+    display: flex;
+    gap: 2px;
+  }
+
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-action);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink-secondary);
+    transition: background 150ms ease, color 150ms ease;
+    position: relative;
+  }
+
+  .icon-btn:hover {
+    background: var(--bg-chip);
+    color: var(--ink-primary);
+  }
+
+  .icon-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Main Area */
+  .main-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Topbar */
+  .topbar {
+    height: var(--topbar-h);
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-rule);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .mobile-menu-btn {
+    display: none;
+  }
+
+  .expand-sidebar-btn {
+    display: none;
+  }
+
+  .sidebar.collapsed + .main-wrap .expand-sidebar-btn {
+    display: inline-flex;
+  }
+
+  .page-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    letter-spacing: -0.01em;
+  }
+
+  .breadcrumb-sep {
+    color: var(--ink-subtle);
+    font-weight: 400;
+  }
+
+  .breadcrumb-sub {
+    font-weight: 400;
+    color: var(--ink-secondary);
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .global-search {
+    position: relative;
+    width: 260px;
+  }
+
+  .global-search svg {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 14px;
+    height: 14px;
+    color: var(--ink-muted);
+    pointer-events: none;
+  }
+
+  .global-search input {
+    width: 100%;
+    height: 34px;
+    padding: 0 32px 0 32px;
+    border-radius: var(--radius-chip);
+    border: 1px solid var(--border-input);
+    background: var(--bg-surface);
+    font-size: 12.5px;
+    color: var(--ink-primary);
+    transition: border-color 150ms ease;
+  }
+
+  .global-search input::placeholder {
+    color: var(--ink-muted);
+  }
+
+  .global-search input:focus {
+    outline: none;
+    border-color: var(--accent-tan);
+  }
+
+  .search-kbd {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 10px;
+    color: var(--ink-muted);
+    border: 1px solid var(--border-card);
+    border-radius: 4px;
+    padding: 1px 5px;
+    background: var(--bg-chip);
+    pointer-events: none;
+  }
+
+  .notif-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-tan);
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: var(--radius-pill);
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
+    white-space: nowrap;
+  }
+
+  .btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .btn-primary {
+    background: var(--btn-dark);
+    color: #ffffff;
+  }
+
+  .btn-primary:hover {
+    background: var(--btn-dark-hover);
+  }
+
+  .btn-accent {
+    background: var(--accent-tan);
+    color: #ffffff;
+  }
+
+  .btn-accent:hover {
+    background: var(--accent-tan-hover);
+  }
+
+  .btn-secondary {
+    background: var(--bg-surface);
+    color: var(--ink-primary);
+    border: 1px solid var(--border-input);
+  }
+
+  .btn-secondary:hover {
+    background: var(--bg-chip);
+  }
+
+  .btn-chip {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: var(--radius-action);
+    background: var(--bg-action-chip);
+    border: 1px solid var(--border-card);
+    color: var(--ink-primary);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .btn-chip:hover {
+    background: var(--bg-chip);
+    border-color: var(--border-input);
+  }
+
+  /* Main Content */
+  .content {
+    padding: 20px 24px 36px;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .view-section {
+    display: none;
+  }
+
+  .view-section.active {
+    display: block;
+  }
+
+  /* Page Header Row */
+  .view-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+
+  .view-title {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+
+  .view-subtitle {
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+    margin-top: 2px;
+  }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .kpi-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+    text-align: left;
+    transition: border-color 150ms ease, background 150ms ease;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .kpi-card:hover {
+    border-color: var(--border-input);
+    background: var(--bg-kpi);
+  }
+
+  .kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .kpi-label {
+    font-size: 12px;
+    color: var(--ink-secondary);
+    font-weight: 500;
+  }
+
+  .kpi-delta {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 12px;
+  }
+
+  .kpi-delta.up {
+    background: var(--status-won-bg);
+    color: var(--status-won-ink);
+  }
+
+  .kpi-delta.neutral {
+    background: var(--status-pending-bg);
+    color: var(--status-pending-ink);
+  }
+
+  .kpi-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+  }
+
+  .kpi-meta {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+  }
+
+  /* Overview Grid */
+  .overview-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+
+  .card-chart {
+    background: var(--bg-chart);
+  }
+
+  .card-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border-rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .card-head.no-border {
+    border-bottom: none;
+    padding-bottom: 6px;
+  }
+
+  .card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    letter-spacing: -0.01em;
+  }
+
+  .card-count {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    margin-left: 6px;
+  }
+
+  /* Range Chips */
+  .chip-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--bg-chip);
+    padding: 3px;
+    border-radius: var(--radius-chip);
+  }
+
+  .range-chip {
+    padding: 4px 10px;
+    border-radius: var(--radius-chip);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    transition: background 150ms ease, color 150ms ease;
+  }
+
+  .range-chip:hover {
+    color: var(--ink-primary);
+  }
+
+  .range-chip.active {
+    background: var(--ink-primary);
+    color: #ffffff;
+  }
+
+  /* Chart Area */
+  .chart-body {
+    padding: 8px 18px 18px;
+  }
+
+  .chart-summary-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .chart-total {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+
+  .chart-total strong {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    margin-left: 6px;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chart-legend {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 11.5px;
+    color: var(--ink-secondary);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  .legend-dot.mint {
+    background: var(--chart-mint);
+    border: 1px solid #a9c7b7;
+  }
+
+  .legend-dot.taupe {
+    background: var(--chart-taupe);
+  }
+
+  .bar-chart {
+    position: relative;
+    height: 196px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 4px 28px;
+    background-image: linear-gradient(to bottom, var(--chart-grid) 1px, transparent 1px);
+    background-size: 100% 42px;
+  }
+
+  .bar-group {
+    flex: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    position: relative;
+    cursor: pointer;
+  }
+
+  .bar-pair {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 100%;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .bar-col {
+    width: 22px;
+    max-width: 44%;
+    border-radius: 5px 5px 2px 2px;
+    background: var(--chart-mint);
+    transition: height 420ms cubic-bezier(0.22, 1, 0.36, 1), background 150ms ease;
+    position: relative;
+  }
+
+  .bar-group:hover .bar-col {
+    background: var(--chart-mint-hover);
+  }
+
+  .bar-col-secondary {
+    width: 8px;
+    border-radius: 4px 4px 2px 2px;
+    background: var(--chart-taupe);
+    transition: height 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .bar-label {
+    position: absolute;
+    bottom: -24px;
+    font-size: 11px;
+    color: var(--chart-axis);
+    white-space: nowrap;
+  }
+
+  .bar-val {
+    font-size: 10.5px;
+    color: var(--chart-axis);
+    margin-bottom: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chart-tooltip {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink-primary);
+    color: #ffffff;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease;
+    z-index: 5;
+  }
+
+  .bar-group:hover .chart-tooltip {
+    opacity: 1;
+  }
+
+  /* Tables */
+  .table-toolbar {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border-rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .filter-pills {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .filter-pill {
+    padding: 4px 11px;
+    border-radius: var(--radius-chip);
+    border: 1px solid var(--border-card);
+    background: var(--bg-surface);
+    font-size: 12px;
+    color: var(--ink-secondary);
+    transition: all 150ms ease;
+  }
+
+  .filter-pill:hover {
+    border-color: var(--border-input);
+    color: var(--ink-primary);
+  }
+
+  .filter-pill.active {
+    background: var(--ink-primary);
+    border-color: var(--ink-primary);
+    color: #ffffff;
+  }
+
+  .inline-search {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-chip);
+    border: 1px solid var(--border-input);
+    background: var(--bg-surface);
+    font-size: 12px;
+    width: 190px;
+  }
+
+  .inline-search:focus {
+    outline: none;
+    border-color: var(--accent-tan);
+  }
+
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  thead th {
+    background: var(--bg-chip);
+    padding: 9px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    border-bottom: 1px solid var(--border-rule);
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  thead th.sortable {
+    cursor: pointer;
+  }
+
+  thead th.sortable:hover {
+    color: var(--ink-primary);
+  }
+
+  tbody td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border-rule);
+    font-size: 13px;
+    color: var(--ink-dashboard);
+    vertical-align: middle;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  tbody tr.clickable {
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+
+  tbody tr.clickable:hover {
+    background: var(--bg-row-selected);
+  }
+
+  .cell-primary {
+    font-weight: 600;
+    color: var(--ink-primary);
+    display: block;
+  }
+
+  .cell-sub {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    display: block;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Status Pills */
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 24px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .status-won, .status-accepted, .status-active, .status-in-stock {
+    background: var(--status-won-bg);
+    color: var(--status-won-ink);
+  }
+
+  .status-pending, .status-sent, .status-follow-up, .status-ready, .status-low-stock {
+    background: var(--status-pending-bg);
+    color: var(--status-pending-ink);
+  }
+
+  .status-lost, .status-rejected, .status-overdue {
+    background: var(--status-lost-bg);
+    color: var(--status-lost-ink);
+  }
+
+  .status-draft, .status-closed {
+    background: var(--status-neutral-bg);
+    color: var(--status-neutral-ink);
+  }
+
+  /* Attention Required List */
+  .attention-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .attention-item {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .attention-item:last-child {
+    border-bottom: none;
+  }
+
+  .attention-info {
+    min-width: 0;
+  }
+
+  .attention-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    display: block;
+  }
+
+  .attention-desc {
+    font-size: 12px;
+    color: var(--ink-secondary);
+    margin-top: 2px;
+  }
+
+  /* Team Activity Feed */
+  .activity-list {
+    padding: 4px 16px 12px;
+  }
+
+  .activity-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border-rule);
+  }
+
+  .activity-item:last-child {
+    border-bottom: none;
+  }
+
+  .activity-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent-tan);
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+
+  .activity-text {
+    font-size: 12.5px;
+    color: var(--ink-dashboard);
+    line-height: 1.4;
+  }
+
+  .activity-text strong {
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  .activity-time {
+    display: block;
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+
+  /* Product Thumbnail & Swatch */
+  .product-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .product-thumb {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border-card);
+    background: var(--bg-avatar);
+    flex-shrink: 0;
+  }
+
+  .swatch-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--ink-dashboard);
+  }
+
+  .swatch-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(17, 17, 17, 0.14);
+    flex-shrink: 0;
+  }
+
+  /* Analytics Grid */
+  .analytics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+
+  .metric-bar-row {
+    margin-bottom: 12px;
+  }
+
+  .metric-bar-row:last-child {
+    margin-bottom: 0;
+  }
+
+  .metric-bar-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    margin-bottom: 5px;
+  }
+
+  .metric-bar-track {
+    height: 7px;
+    border-radius: 4px;
+    background: var(--bg-kpi);
+    overflow: hidden;
+  }
+
+  .metric-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: var(--chart-mint);
+  }
+
+  .metric-bar-fill.taupe {
+    background: var(--chart-taupe);
+  }
+
+  /* Drawer (Session / Customer Detail) */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 17, 17, 0.28);
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+
+  .drawer-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 560px;
+    max-width: 100vw;
+    height: 100vh;
+    background: var(--bg-surface);
+    border-left: 1px solid var(--border-card);
+    box-shadow: var(--shadow-modal);
+    z-index: 70;
+    transform: translateX(100%);
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .drawer.open {
+    transform: translateX(0);
+  }
+
+  .drawer-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-rule);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .drawer-tabs {
+    display: flex;
+    gap: 18px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border-rule);
+    background: var(--bg-sidebar);
+  }
+
+  .drawer-tab {
+    padding: 10px 0;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    border-bottom: 2px solid transparent;
+    transition: color 150ms ease, border-color 150ms ease;
+  }
+
+  .drawer-tab.active {
+    color: var(--ink-primary);
+    font-weight: 600;
+    border-bottom-color: var(--ink-primary);
+  }
+
+  .drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 20px;
+  }
+
+  .drawer-foot {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border-rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--bg-sidebar);
+  }
+
+  .detail-kv-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .detail-kv {
+    background: var(--bg-kpi);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+
+  .detail-kv-label {
+    font-size: 11px;
+    color: var(--ink-muted);
+    display: block;
+    margin-bottom: 3px;
+  }
+
+  .detail-kv-val {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-primary);
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 17, 17, 0.34);
+    z-index: 80;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-window);
+    box-shadow: var(--shadow-modal);
+    width: 460px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .modal-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border-rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .modal-body {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .modal-foot {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border-rule);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    background: var(--bg-sidebar);
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .form-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-primary);
+  }
+
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    padding: 8px 11px;
+    border-radius: 9px;
+    border: 1px solid var(--border-input);
+    background: var(--bg-surface);
+    font-size: 13px;
+    color: var(--ink-primary);
+  }
+
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    outline: none;
+    border-color: var(--accent-tan);
+  }
+
+  /* Notifications Popover */
+  .popover-wrap {
+    position: relative;
+  }
+
+  .popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 320px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-popover);
+    display: none;
+    z-index: 50;
+    overflow: hidden;
+  }
+
+  .popover.open {
+    display: block;
+  }
+
+  /* Toast */
+  .toast-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .toast {
+    background: var(--ink-primary);
+    color: #ffffff;
+    padding: 10px 16px;
+    border-radius: var(--radius-pill);
+    font-size: 12.5px;
+    font-weight: 500;
+    box-shadow: var(--shadow-popover);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    animation: toastIn 180ms ease;
+  }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Pagination */
+  .table-footer {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border-rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  .empty-state {
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--ink-secondary);
+  }
+
+  /* Responsive */
+  @media (max-width: 1120px) {
+    .kpi-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .overview-grid {
+      grid-template-columns: 1fr;
+    }
+    .analytics-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 820px) {
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      transform: translateX(-100%);
+      transition: transform 200ms ease;
+      box-shadow: var(--shadow-modal);
+    }
+    .sidebar.mobile-open {
+      transform: translateX(0);
+    }
+    .mobile-menu-btn {
+      display: inline-flex;
+    }
+    .collapse-btn {
+      display: none;
+    }
+    .global-search {
+      width: 160px;
+    }
+    .topbar {
+      padding: 0 14px;
+    }
+    .content {
+      padding: 16px 14px 28px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .kpi-grid {
+      grid-template-columns: 1fr;
+    }
+    .global-search {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <div class="sidebar-header">
+      <div class="brand-lockup">
+        <div class="brand-mark">V</div>
+        <span class="brand-text">Vizora</span>
+      </div>
+      <button class="collapse-btn" id="collapseSidebarBtn" title="Collapse sidebar" aria-label="Collapse sidebar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+    </div>
+
+    <button class="showroom-switcher" id="showroomSwitcher" title="Switch showroom">
+      <span class="showroom-dot"></span>
+      <span class="showroom-switcher-text">
+        <span class="showroom-name" id="currentShowroomName">West Vancouver</span>
+        <span class="showroom-loc">Kitchen &amp; Interiors</span>
+      </span>
+      <svg class="showroom-switcher-text" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto;color:#999999">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    </button>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-label">Workspace</div>
+        <button class="nav-item active" data-view="overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+          <span class="nav-label">Overview</span>
+        </button>
+        <button class="nav-item" data-view="sessions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span class="nav-label">Sessions</span>
+          <span class="nav-badge" id="navSessionCount">24</span>
+        </button>
+        <button class="nav-item" data-view="customers">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          <span class="nav-label">Customers</span>
+        </button>
+        <button class="nav-item" data-view="products">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+            <line x1="12" y1="22.08" x2="12" y2="12"></line>
+          </svg>
+          <span class="nav-label">Products</span>
+        </button>
+        <button class="nav-item" data-view="estimates">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          <span class="nav-label">Estimates</span>
+          <span class="nav-badge" id="navEstimateCount">11</span>
+        </button>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-section-label">Insights</div>
+        <button class="nav-item" data-view="analytics">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span class="nav-label">Analytics</span>
+        </button>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-section-label">Administration</div>
+        <button class="nav-item" data-view="team">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15 15"></polyline>
+          </svg>
+          <span class="nav-label">Team</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span class="nav-label">Settings</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <img class="user-avatar" src="https://tryjuice.ai/api/photos/15ac3cc3-ab1f-42ed-863b-a4ce344fe349/3.jpg" data-img="1" alt="Alex Morgan, Showroom Owner">
+      <div class="user-meta">
+        <span class="user-name">Alex Morgan</span>
+        <span class="user-role">Showroom Owner</span>
+      </div>
+      <div class="user-actions">
+        <button class="icon-btn" data-view="settings" title="Account settings" aria-label="Account settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Column -->
+  <div class="main-wrap">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Open navigation">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <button class="icon-btn expand-sidebar-btn" id="expandSidebarBtn" title="Expand sidebar" aria-label="Expand sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+        <div class="page-breadcrumb">
+          <span id="topbarTitle">Overview</span>
+          <span class="breadcrumb-sep">/</span>
+          <span class="breadcrumb-sub" id="topbarShowroom">West Vancouver</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="global-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="globalSearchInput" placeholder="Search sessions, customers, SKUs..." aria-label="Global search">
+          <span class="search-kbd">/</span>
+        </div>
+
+        <div class="popover-wrap">
+          <button class="icon-btn" id="notifBtn" aria-label="Notifications">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+            <span class="notif-dot" id="notifDot"></span>
+          </button>
+          <div class="popover" id="notifPopover">
+            <div class="card-head">
+              <span class="card-title">Notifications</span>
+              <button class="btn-chip" id="markReadBtn">Mark read</button>
+            </div>
+            <div class="attention-list">
+              <div class="attention-item">
+                <div class="attention-info">
+                  <span class="attention-title">Estimate #EST-1042 viewed</span>
+                  <div class="attention-desc">Elena Rostova opened v2 · 18m ago</div>
+                </div>
+              </div>
+              <div class="attention-item">
+                <div class="attention-info">
+                  <span class="attention-title">New selection saved</span>
+                  <div class="attention-desc">Marcus Vance added Quartz Countertop · 1h ago</div>
+                </div>
+              </div>
+              <div class="attention-item">
+                <div class="attention-info">
+                  <span class="attention-title">PDF import completed</span>
+                  <div class="attention-desc">142 Nordic Cabinetry SKUs updated · 3h ago</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="newSessionBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          New Session
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Views -->
+    <main class="content">
+
+      <!-- 1. OVERVIEW -->
+      <section class="view-section active" id="view-overview">
+        <div class="kpi-grid">
+          <button class="kpi-card" data-jump="sessions">
+            <div class="kpi-top">
+              <span class="kpi-label">Active Sessions</span>
+              <span class="kpi-delta up">+14%</span>
+            </div>
+            <div class="kpi-value" id="kpiActiveSessions">24</div>
+            <div class="kpi-meta">6 visits today</div>
+          </button>
+
+          <button class="kpi-card" data-jump="estimates">
+            <div class="kpi-top">
+              <span class="kpi-label">Pending Estimates</span>
+              <span class="kpi-delta neutral">3 ready</span>
+            </div>
+            <div class="kpi-value" id="kpiPendingEstimates">11</div>
+            <div class="kpi-meta">$148,200 open value</div>
+          </button>
+
+          <button class="kpi-card" data-jump="customers">
+            <div class="kpi-top">
+              <span class="kpi-label">New Customers</span>
+              <span class="kpi-delta up">+18%</span>
+            </div>
+            <div class="kpi-value">18</div>
+            <div class="kpi-meta">Last 30 days</div>
+          </button>
+
+          <button class="kpi-card" data-jump="analytics">
+            <div class="kpi-top">
+              <span class="kpi-label">Conversion Rate</span>
+              <span class="kpi-delta up">+2.8%</span>
+            </div>
+            <div class="kpi-value">34.2%</div>
+            <div class="kpi-meta">Session to accepted</div>
+          </button>
+        </div>
+
+        <div class="overview-grid">
+          <!-- Left Column: Chart + Recent Sessions -->
+          <div class="stack">
+            <div class="card card-chart">
+              <div class="card-head no-border">
+                <span class="card-title">Weekly Sessions</span>
+                <div class="chip-group" id="chartRangeGroup">
+                  <button class="range-chip" data-range="7d">7d</button>
+                  <button class="range-chip active" data-range="30d">30d</button>
+                  <button class="range-chip" data-range="90d">90d</button>
+                </div>
+              </div>
+              <div class="chart-body">
+                <div class="chart-summary-row">
+                  <div class="chart-total">
+                    <span id="chartPeriodLabel">Period Total:</span>
+                    <strong id="chartTotalValue">146</strong>
+                  </div>
+                  <div class="chart-legend">
+                    <span class="legend-item"><span class="legend-dot mint"></span>Sessions</span>
+                    <span class="legend-item"><span class="legend-dot taupe"></span>Estimates</span>
+                  </div>
+                </div>
+                <div class="bar-chart" id="salesBarChart" role="img" aria-label="Showroom sessions and estimates bar chart"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <span class="card-title">Recent Sessions</span>
+                  <span class="card-count" id="overviewSessionCount"></span>
+                </div>
+                <button class="btn-chip" data-jump="sessions">View all</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Customer &amp; Project</th>
+                      <th>Salesperson</th>
+                      <th>Items</th>
+                      <th>Estimate</th>
+                      <th>Status</th>
+                      <th>Updated</th>
+                    </tr>
+                  </thead>
+                  <tbody id="overviewSessionsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Attention Required + Team Activity -->
+          <div class="stack">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <span class="card-title">Attention Required</span>
+                  <span class="card-count">4 items</span>
+                </div>
+              </div>
+              <div class="attention-list" id="attentionList"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Team Activity</span>
+              </div>
+              <div class="activity-list" id="teamActivityList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. SESSIONS -->
+      <section class="view-section" id="view-sessions">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Sessions</h1>
+            <p class="view-subtitle">Active showroom consultations, product selections, and quote handoffs.</p>
+          </div>
+          <button class="btn btn-primary" onclick="openNewSessionModal()">+ New Session</button>
+        </div>
+
+        <div class="card">
+          <div class="table-toolbar">
+            <div class="filter-pills" id="sessionFilterPills">
+              <button class="filter-pill active" data-filter="all">All</button>
+              <button class="filter-pill" data-filter="Active">Active</button>
+              <button class="filter-pill" data-filter="Follow-up">Follow-up</button>
+              <button class="filter-pill" data-filter="Won">Won</button>
+            </div>
+            <input type="text" class="inline-search" id="sessionSearchInput" placeholder="Filter sessions...">
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="sortable" data-sort="project">Session / Project</th>
+                  <th class="sortable" data-sort="customer">Customer</th>
+                  <th>Salesperson</th>
+                  <th>Selections</th>
+                  <th>Estimate</th>
+                  <th>Status</th>
+                  <th>Updated</th>
+                </tr>
+              </thead>
+              <tbody id="sessionsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="table-footer">
+            <span id="sessionsFooterCount">Showing 6 sessions</span>
+            <span>Sorted by last activity</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. CUSTOMERS -->
+      <section class="view-section" id="view-customers">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Customers</h1>
+            <p class="view-subtitle">Unified consultation history, finish preferences, and estimates.</p>
+          </div>
+          <button class="btn btn-secondary" onclick="showToast('Customer export downloaded (CSV)')">Export CSV</button>
+        </div>
+
+        <div class="card">
+          <div class="table-toolbar">
+            <div class="filter-pills" id="customerFilterPills">
+              <button class="filter-pill active" data-cfilter="all">All</button>
+              <button class="filter-pill" data-cfilter="Active">Active</button>
+              <button class="filter-pill" data-cfilter="Won">Converted</button>
+            </div>
+            <input type="text" class="inline-search" id="customerSearchInput" placeholder="Search customers...">
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Contact</th>
+                  <th>Sessions</th>
+                  <th>Salesperson</th>
+                  <th>Last Interaction</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="customersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. PRODUCTS / CATALOGUE -->
+      <section class="view-section" id="view-products">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Product Catalogue</h1>
+            <p class="view-subtitle">Showroom finishes, cabinetry, countertops, and manufacturer SKUs.</p>
+          </div>
+          <button class="btn btn-accent" id="openImportModalBtn">Import Catalogue / PDF</button>
+        </div>
+
+        <div class="card">
+          <div class="table-toolbar">
+            <div class="filter-pills" id="productFilterPills">
+              <button class="filter-pill active" data-pfilter="all">All</button>
+              <button class="filter-pill" data-pfilter="Cabinetry">Cabinetry</button>
+              <button class="filter-pill" data-pfilter="Countertops">Countertops</button>
+              <button class="filter-pill" data-pfilter="Flooring">Flooring</button>
+              <button class="filter-pill" data-pfilter="Hardware">Hardware</button>
+            </div>
+            <input type="text" class="inline-search" id="productSearchInput" placeholder="Search SKU or product...">
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>SKU</th>
+                  <th>Category</th>
+                  <th>Finish</th>
+                  <th>Unit Price</th>
+                  <th>Availability</th>
+                </tr>
+              </thead>
+              <tbody id="productsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. ESTIMATES -->
+      <section class="view-section" id="view-estimates">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Estimates</h1>
+            <p class="view-subtitle">Versioned showroom quotes linked directly to customer selections.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-toolbar">
+            <div class="filter-pills" id="estimateFilterPills">
+              <button class="filter-pill active" data-efilter="all">All</button>
+              <button class="filter-pill" data-efilter="Draft">Draft</button>
+              <button class="filter-pill" data-efilter="Sent">Sent</button>
+              <button class="filter-pill" data-efilter="Accepted">Accepted</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Estimate #</th>
+                  <th>Customer &amp; Session</th>
+                  <th>Version</th>
+                  <th>Total</th>
+                  <th>Status</th>
+                  <th>Updated</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="estimatesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. ANALYTICS -->
+      <section class="view-section" id="view-analytics">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Analytics</h1>
+            <p class="view-subtitle">Showroom conversion velocity, deal size, and product selection trends.</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Average Quoted Value</span>
+            <div class="kpi-value">$12,400</div>
+            <div class="kpi-meta">Across 32 estimates</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Session to Estimate</span>
+            <div class="kpi-value">68.5%</div>
+            <div class="kpi-meta">+4.1% vs prior 30d</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Estimate to Sale</span>
+            <div class="kpi-value">49.8%</div>
+            <div class="kpi-meta">Avg. 9 days to close</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Customer Satisfaction</span>
+            <div class="kpi-value">96%</div>
+            <div class="kpi-meta">Post-visit feedback</div>
+          </div>
+        </div>
+
+        <div class="analytics-grid">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Salesperson Performance (30d)</span>
+            </div>
+            <div style="padding:16px 18px;">
+              <div class="metric-bar-row">
+                <div class="metric-bar-head"><span>Jennifer Palmer</span><strong class="num">$64,800 · 9 sessions</strong></div>
+                <div class="metric-bar-track"><div class="metric-bar-fill" style="width:88%"></div></div>
+              </div>
+              <div class="metric-bar-row">
+                <div class="metric-bar-head"><span>Liam O'Connor</span><strong class="num">$48,200 · 8 sessions</strong></div>
+                <div class="metric-bar-track"><div class="metric-bar-fill" style="width:68%"></div></div>
+              </div>
+              <div class="metric-bar-row">
+                <div class="metric-bar-head"><span>Claire Bennett</span><strong class="num">$35,200 · 7 sessions</strong></div>
+                <div class="metric-bar-track"><div class="metric-bar-fill" style="width:52%"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Most Selected Finishes</span>
+            </div>
+            <div style="padding:16px 18px;">
+              <div class="metric-bar-row">
+                <div class="metric-bar-head"><span class="swatch-pill"><span class="swatch-dot" style="background:var(--swatch-oak)"></span>White Oak Fluted</span><strong class="num">42 selections</strong></div>
+                <div class="metric-bar-track"><div class="metric-bar-fill taupe" style="width:84%"></div></div>
+              </div>
+              <div class="metric-bar-row">
+                <div class="metric-bar-head"><span class="swatch-pill"><span class="swatch-dot" style="background:var(--swatch-walnut)"></span>Natural Walnut</span><strong class="num">31 selections</strong></div>
+                <div class="metric-bar-track"><div class="metric-bar-fill taupe" style="width:64%"></div></div>
+              </div>
+              <div class="metric-bar-row">
+                <div class="metric-bar-head"><span class="swatch-pill"><span class="swatch-dot" style="background:var(--swatch-espresso)"></span>Smoked Espresso</span><strong class="num">19 selections</strong></div>
+                <div class="metric-bar-track"><div class="metric-bar-fill taupe" style="width:40%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. TEAM -->
+      <section class="view-section" id="view-team">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Team</h1>
+            <p class="view-subtitle">Showroom consultants and active permissions.</p>
+          </div>
+          <button class="btn btn-primary" onclick="showToast('Invite link copied to clipboard')">Invite Member</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  <th>Role</th>
+                  <th>Active Sessions</th>
+                  <th>Showroom</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <div class="product-cell">
+                      <img class="user-avatar" src="https://tryjuice.ai/api/photos/15ac3cc3-ab1f-42ed-863b-a4ce344fe349/4.jpg" data-img="1" alt="Alex Morgan">
+                      <div><span class="cell-primary">Alex Morgan</span><span class="cell-sub">alex@vizora-westvan.com</span></div>
+                    </div>
+                  </td>
+                  <td>Showroom Owner</td>
+                  <td class="num">4</td>
+                  <td>West Vancouver</td>
+                  <td><span class="status-pill status-active">Active</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="product-cell">
+                      <img class="user-avatar" src="https://tryjuice.ai/api/photos/15ac3cc3-ab1f-42ed-863b-a4ce344fe349/5.jpg" data-img="6" alt="Jennifer Palmer">
+                      <div><span class="cell-primary">Jennifer Palmer</span><span class="cell-sub">jennifer@vizora-westvan.com</span></div>
+                    </div>
+                  </td>
+                  <td>Sales Manager</td>
+                  <td class="num">9</td>
+                  <td>West Vancouver</td>
+                  <td><span class="status-pill status-active">Active</span></td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="product-cell">
+                      <div class="user-avatar" style="display:flex;align-items:center;justify-content:center;font-weight:600;font-size:11px;color:#6d5542;">LO</div>
+                      <div><span class="cell-primary">Liam O'Connor</span><span class="cell-sub">liam@vizora-westvan.com</span></div>
+                    </div>
+                  </td>
+                  <td>Senior Consultant</td>
+                  <td class="num">8</td>
+                  <td>West Vancouver</td>
+                  <td><span class="status-pill status-active">Active</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. SETTINGS -->
+      <section class="view-section" id="view-settings">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Settings</h1>
+            <p class="view-subtitle">Showroom profile, estimate defaults, and tax rules.</p>
+          </div>
+        </div>
+        <div class="card" style="max-width:620px;padding:20px;">
+          <div class="form-group" style="margin-bottom:14px;">
+            <label class="form-label">Showroom Name</label>
+            <input class="form-input" value="West Vancouver Flagship">
+          </div>
+          <div class="form-group" style="margin-bottom:14px;">
+            <label class="form-label">Address</label>
+            <input class="form-input" value="1050 King Street, West Vancouver, BC V7M 1C2">
+          </div>
+          <div class="form-group" style="margin-bottom:18px;">
+            <label class="form-label">Default Estimate Expiry (Days)</label>
+            <input class="form-input" type="number" value="30">
+          </div>
+          <button class="btn btn-primary" onclick="showToast('Showroom settings saved')">Save Changes</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Session / Customer Detail Drawer -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="detailDrawer" aria-label="Record details">
+  <div class="drawer-head">
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <h2 class="card-title" id="drawerTitle" style="font-size:16px;">Session Detail</h2>
+        <span class="status-pill status-active" id="drawerStatus">Active</span>
+      </div>
+      <div class="cell-sub" id="drawerSubtitle" style="margin-top:3px;">Customer · Salesperson</div>
+    </div>
+    <button class="icon-btn" id="closeDrawerBtn" aria-label="Close drawer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+  </div>
+  <div class="drawer-tabs" id="drawerTabs">
+    <button class="drawer-tab active" data-dtab="overview">Overview</button>
+    <button class="drawer-tab" data-dtab="selections">Selections</button>
+    <button class="drawer-tab" data-dtab="estimates">Estimates</button>
+    <button class="drawer-tab" data-dtab="activity">Activity</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+  <div class="drawer-foot">
+    <button class="btn btn-secondary" id="drawerSecondaryBtn">Log Follow-up</button>
+    <button class="btn btn-primary" id="drawerPrimaryBtn">Prepare Estimate</button>
+  </div>
+</aside>
+
+<!-- New Session Modal -->
+<div class="modal-backdrop" id="newSessionModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="newSessionTitle">
+    <div class="modal-head">
+      <h3 class="card-title" id="newSessionTitle">New Showroom Session</h3>
+      <button class="icon-btn" onclick="closeModal('newSessionModal')" aria-label="Close modal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <form id="newSessionForm">
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="nsCustomer">Customer Name</label>
+          <input class="form-input" id="nsCustomer" required placeholder="e.g. Sarah Jenkins">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="nsProject">Project / Room</label>
+          <input class="form-input" id="nsProject" required placeholder="e.g. Main Kitchen Remodel">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="nsRep">Assigned Salesperson</label>
+          <select class="form-select" id="nsRep">
+            <option>Jennifer Palmer</option>
+            <option>Liam O'Connor</option>
+            <option>Claire Bennett</option>
+            <option>Alex Morgan</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('newSessionModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Session</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Import Catalogue Modal -->
+<div class="modal-backdrop" id="importModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-head">
+      <h3 class="card-title" id="importModalTitle">Import Product Catalogue</h3>
+      <button class="icon-btn" onclick="closeModal('importModal')" aria-label="Close modal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div style="border:1px dashed var(--border-input);border-radius:12px;padding:24px;text-align:center;background:var(--bg-kpi);">
+        <div style="font-weight:600;color:var(--ink-primary);margin-bottom:4px;">Drop manufacturer PDF or CSV</div>
+        <div style="font-size:12px;color:var(--ink-muted);">Extracts SKUs, finishes, dimensions, and pricing automatically.</div>
+      </div>
+      <div style="font-size:12px;color:var(--ink-secondary);">
+        Last import: <strong>Nordic_Cabinetry_2025.pdf</strong> — 142 SKUs indexed, 0 errors.
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary" onclick="closeModal('importModal')">Close</button>
+      <button class="btn btn-accent" onclick="closeModal('importModal');showToast('Catalogue import queued — 0 errors detected')">Run Sample Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+  // --- Application Data ---
+  const showrooms = ['West Vancouver', 'North Shore Kitchens'];
+  let currentShowroomIdx = 0;
+
+  const chartData = {
+    '7d': {
+      label: 'Last 7 Days:',
+      total: 42,
+      bars: [
+        { day: 'Thu', sessions: 6, estimates: 4 },
+        { day: 'Fri', sessions: 8, estimates: 5 },
+        { day: 'Sat', sessions: 11, estimates: 7 },
+        { day: 'Sun', sessions: 5, estimates: 3 },
+        { day: 'Mon', sessions: 6, estimates: 4 },
+        { day: 'Tue', sessions: 6, estimates: 5 }
+      ]
+    },
+    '30d': {
+      label: 'Week to Date:',
+      total: 146,
+      bars: [
+        { day: 'Thu', sessions: 24, estimates: 14 },
+        { day: 'Fri', sessions: 19, estimates: 11 },
+        { day: 'Sat', sessions: 28, estimates: 19 },
+        { day: 'Sun', sessions: 26, estimates: 16 },
+        { day: 'Mon', sessions: 21, estimates: 13 },
+        { day: 'Tue', sessions: 28, estimates: 18 }
+      ]
+    },
+    '90d': {
+      label: 'Quarter to Date:',
+      total: 412,
+      bars: [
+        { day: 'W1', sessions: 62, estimates: 38 },
+        { day: 'W2', sessions: 71, estimates: 44 },
+        { day: 'W3', sessions: 68, estimates: 42 },
+        { day: 'W4', sessions: 74, estimates: 49 },
+        { day: 'W5', sessions: 65, estimates: 40 },
+        { day: 'W6', sessions: 72, estimates: 48 }
+      ]
+    }
+  };
+
+  let sessions = [
+    {
+      id: 'SES-204',
+      customer: 'Elena Rostova',
+      email: 'elena.rostova@gmail.com',
+      phone: '(604) 555-0192',
+      project: 'Caulfeild Kitchen & Pantry',
+      rep: 'Jennifer Palmer',
+      items: 5,
+      estimateStatus: 'Sent',
+      estimateTotal: '$18,400',
+      estimateId: 'EST-1042',
+      status: 'Follow-up',
+      updated: '18m ago',
+      selections: [
+        { name: 'Nordic Fluted Base Cabinet', finish: 'White Oak', swatch: '#f3e2b4', price: '$6,800' },
+        { name: 'Calacatta Quartz Slab', finish: 'Honed White', swatch: '#ebeae6', price: '$7,200' },
+        { name: 'Brushed Brass Pulls (24x)', finish: 'Satin Brass', swatch: '#c9a06a', price: '$1,120' }
+      ],
+      estimates: [
+        { id: 'EST-1042', version: 'v2', total: '$18,400', status: 'Sent', date: 'Today, 10:15 AM' },
+        { id: 'EST-1042', version: 'v1', total: '$16,900', status: 'Draft', date: '3 days ago' }
+      ],
+      activity: [
+        { text: 'Customer viewed Estimate #EST-1042 (v2)', time: '18m ago' },
+        { text: 'Jennifer Palmer sent v2 with pantry island upgrade', time: '2h ago' }
+      ]
+    },
+    {
+      id: 'SES-203',
+      customer: 'Marcus Vance',
+      email: 'mvance@pacificbuild.ca',
+      phone: '(604) 555-0148',
+      project: 'Primary Bath & Vanity',
+      rep: 'Liam O\'Connor',
+      items: 4,
+      estimateStatus: 'Draft',
+      estimateTotal: '$12,400',
+      estimateId: 'EST-1041',
+      status: 'Active',
+      updated: '1h ago',
+      selections: [
+        { name: 'Floating Double Vanity 72"', finish: 'Natural Walnut', swatch: '#c9a06a', price: '$5,400' },
+        { name: 'Pietra Grey Limestone Tile', finish: 'Matte Grey', swatch: '#8a8581', price: '$4,200' }
+      ],
+      estimates: [
+        { id: 'EST-1041', version: 'v1', total: '$12,400', status: 'Draft', date: 'Today, 9:40 AM' }
+      ],
+      activity: [
+        { text: 'Liam O\'Connor added Pietra Grey Limestone Tile', time: '1h ago' },
+        { text: 'Showroom consultation started', time: '3h ago' }
+      ]
+    },
+    {
+      id: 'SES-202',
+      customer: 'David Chen',
+      email: 'dchen@westcoastarch.com',
+      phone: '(604) 555-0174',
+      project: 'British Properties Flooring',
+      rep: 'Claire Bennett',
+      items: 3,
+      estimateStatus: 'Ready',
+      estimateTotal: '$22,600',
+      estimateId: 'EST-1039',
+      status: 'Active',
+      updated: '3h ago',
+      selections: [
+        { name: 'Wide-Plank Engineered Oak', finish: 'Smoked Espresso', swatch: '#3b2a1c', price: '$18,900' },
+        { name: 'Acoustic Underlayment', finish: 'Standard', swatch: '#dddddd', price: '$1,450' }
+      ],
+      estimates: [
+        { id: 'EST-1039', version: 'v1', total: '$22,600', status: 'Ready', date: 'Yesterday' }
+      ],
+      activity: [
+        { text: 'Claire Bennett marked EST-1039 Ready to Send', time: '3h ago' }
+      ]
+    },
+    {
+      id: 'SES-201',
+      customer: 'Hannah Lindqvist',
+      email: 'hannah@lindqviststudio.ca',
+      phone: '(604) 555-0119',
+      project: 'Dundarave Townhome Millwork',
+      rep: 'Jennifer Palmer',
+      items: 7,
+      estimateStatus: 'Accepted',
+      estimateTotal: '$34,800',
+      estimateId: 'EST-1036',
+      status: 'Won',
+      updated: 'Yesterday',
+      selections: [
+        { name: 'Custom Tall Pantry System', finish: 'White Oak', swatch: '#f3e2b4', price: '$14,200' },
+        { name: 'Taj Mahal Quartzite Island', finish: 'Polished', swatch: '#f5eee2', price: '$11,600' }
+      ],
+      estimates: [
+        { id: 'EST-1036', version: 'v2', total: '$34,800', status: 'Accepted', date: 'Yesterday' }
+      ],
+      activity: [
+        { text: 'Hannah Lindqvist accepted Estimate #EST-1036', time: 'Yesterday' }
+      ]
+    },
+    {
+      id: 'SES-200',
+      customer: 'Robert & Mei Park',
+      email: 'rpark@telus.net',
+      phone: '(604) 555-0163',
+      project: 'Ambleside Condo Kitchen',
+      rep: 'Liam O\'Connor',
+      items: 4,
+      estimateStatus: 'Sent',
+      estimateTotal: '$15,200',
+      estimateId: 'EST-1035',
+      status: 'Follow-up',
+      updated: '2d ago',
+      selections: [
+        { name: 'Shaker Upper Cabinets', finish: 'Warm Chestnut', swatch: '#7a5a3a', price: '$8,900' }
+      ],
+      estimates: [
+        { id: 'EST-1035', version: 'v1', total: '$15,200', status: 'Sent', date: '4 days ago' }
+      ],
+      activity: [
+        { text: 'Estimate #EST-1035 sent to customer', time: '4 days ago' }
+      ]
+    }
+  ];
+
+  const products = [
+    { name: 'Nordic Fluted Base Cabinet', sku: 'NC-4021-WO', category: 'Cabinetry', brand: 'Nordic Millwork', finish: 'White Oak', swatch: '#f3e2b4', price: '$1,450', status: 'In Stock', img: 'https://tryjuice.ai/api/photos/15ac3cc3-ab1f-42ed-863b-a4ce344fe349/0.jpg', imgId: '3' },
+    { name: 'Calacatta Quartz Slab', sku: 'QZ-8810-HW', category: 'Countertops', brand: 'Aria Stone', finish: 'Honed White', swatch: '#ebeae6', price: '$118 / sq ft', status: 'In Stock', img: 'https://tryjuice.ai/api/photos/15ac3cc3-ab1f-42ed-863b-a4ce344fe349/1.jpg', imgId: '4' },
+    { name: 'Floating Double Vanity 72"', sku: 'NV-7204-WN', category: 'Cabinetry', brand: 'Nordic Millwork', finish: 'Natural Walnut', swatch: '#c9a06a', price: '$5,400', status: 'Low Stock', img: 'https://tryjuice.ai/api/photos/15ac3cc3-ab1f-42ed-863b-a4ce344fe349/2.jpg', imgId: '5' },
+    { name: 'Wide-Plank Engineered Oak', sku: 'FL-2190-ES', category: 'Flooring', brand: 'Kährs', finish: 'Smoked Espresso', swatch: '#3b2a1c', price: '$14.50 / sq ft', status: 'In Stock', img: 'https://tryjuice.ai/api/photos/15ac3cc3-ab1f-42ed-863b-a4ce344fe349/2.jpg', imgId: '5' },
+    { name: 'Architectural Edge Pull 12"', sku: 'HW-108-SB', category: 'Hardware', brand: 'Buster + Punch', finish: 'Satin Brass', swatch: '#c9a06a', price: '$46', status: 'In Stock', img: 'https://tryjuice.ai/api/photos/15ac3cc3-ab1f-42ed-863b-a4ce344fe349/0.jpg', imgId: '3' }
+  ];
+
+  const attentionItems = [
+    { sessionId: 'SES-203', title: 'Marcus Vance — Estimate in draft', desc: '4 products selected · waiting for quote review', action: 'Review' },
+    { sessionId: 'SES-204', title: 'Elena Rostova — Viewed v2 estimate', desc: 'Opened 18m ago · follow up while top of mind', action: 'Follow up' },
+    { sessionId: 'SES-202', title: 'David Chen — Estimate ready to send', desc: 'EST-1039 ($22,600) approved by manager', action: 'Send' },
+    { sessionId: 'SES-200', title: 'Robert & Mei Park — No reply in 4d', desc: 'EST-1035 sent 4 days ago', action: 'Open' }
+  ];
+
+  const teamActivity = [
+    { actor: 'Jennifer Palmer', action: 'sent Estimate #EST-1042 (v2) to Elena Rostova', time: '2h ago' },
+    { actor: 'Liam O\'Connor', action: 'shortlisted 4 finishes for Marcus Vance', time: '3h ago' },
+    { actor: 'Claire Bennett', action: 'prepared EST-1039 for David Chen', time: '4h ago' },
+    { actor: 'Alex Morgan', action: 'imported 142 SKUs from Nordic Cabinetry PDF', time: '5h ago' }
+  ];
+
+  // --- Helpers ---
+  function statusClass(s) {
+    const k = s.toLowerCase().replace(/\s+/g, '-');
+    return `status-pill status-${k}`;
+  }
+
+  function showToast(msg) {
+    const c = document.getElementById('toastContainer');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    c.appendChild(el);
+    setTimeout(() => el.remove(), 2800);
+  }
+
+  // --- Navigation ---
+  const viewTitles = {
+    overview: 'Overview',
+    sessions: 'Sessions',
+    customers: 'Customers',
+    products: 'Products',
+    estimates: 'Estimates',
+    analytics: 'Analytics',
+    team: 'Team',
+    settings: 'Settings'
+  };
+
+  function switchView(viewId) {
+    document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+    const target = document.getElementById(`view-${viewId}`);
+    if (target) target.classList.add('active');
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.view === viewId);
+    });
+
+    document.getElementById('topbarTitle').textContent = viewTitles[viewId] || 'Overview';
+    document.getElementById('sidebar').classList.remove('mobile-open');
+  }
+
+  document.querySelectorAll('[data-view]').forEach(el => {
+    el.addEventListener('click', () => switchView(el.dataset.view));
+  });
+
+  document.querySelectorAll('[data-jump]').forEach(el => {
+    el.addEventListener('click', () => switchView(el.dataset.jump));
+  });
+
+  // Sidebar collapse & mobile drawer
+  const sidebar = document.getElementById('sidebar');
+  document.getElementById('collapseSidebarBtn').addEventListener('click', () => {
+    sidebar.classList.toggle('collapsed');
+  });
+  document.getElementById('expandSidebarBtn').addEventListener('click', () => {
+    sidebar.classList.remove('collapsed');
+  });
+  document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+    sidebar.classList.toggle('mobile-open');
+  });
+
+  // Showroom switcher
+  document.getElementById('showroomSwitcher').addEventListener('click', () => {
+    currentShowroomIdx = (currentShowroomIdx + 1) % showrooms.length;
+    const name = showrooms[currentShowroomIdx];
+    document.getElementById('currentShowroomName').textContent = name;
+    document.getElementById('topbarShowroom').textContent = name;
+    showToast(`Switched showroom to ${name}`);
+  });
+
+  // Notifications popover
+  const notifBtn = document.getElementById('notifBtn');
+  const notifPopover = document.getElementById('notifPopover');
+  notifBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    notifPopover.classList.toggle('open');
+  });
+  document.getElementById('markReadBtn').addEventListener('click', () => {
+    document.getElementById('notifDot').style.display = 'none';
+    notifPopover.classList.remove('open');
+    showToast('All notifications marked as read');
+  });
+  document.addEventListener('click', (e) => {
+    if (!notifPopover.contains(e.target) && e.target !== notifBtn) {
+      notifPopover.classList.remove('open');
+    }
+  });
+
+  // --- Render Chart ---
+  function renderChart(range = '30d') {
+    const data = chartData[range];
+    document.getElementById('chartPeriodLabel').textContent = data.label;
+    document.getElementById('chartTotalValue').textContent = data.total;
+
+    const maxVal = Math.max(...data.bars.map(b => b.sessions)) * 1.12;
+    const container = document.getElementById('salesBarChart');
+    container.innerHTML = data.bars.map(b => {
+      const h1 = Math.round((b.sessions / maxVal) * 100);
+      const h2 = Math.round((b.estimates / maxVal) * 100);
+      return `
+        <div class="bar-group">
+          <div class="chart-tooltip">${b.day}: ${b.sessions} sessions · ${b.estimates} estimates</div>
+          <span class="bar-val">${b.sessions}</span>
+          <div class="bar-pair">
+            <div class="bar-col" style="height:${h1}%"></div>
+            <div class="bar-col-secondary" style="height:${h2}%"></div>
+          </div>
+          <span class="bar-label">${b.day}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  document.querySelectorAll('#chartRangeGroup .range-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chartRangeGroup .range-chip').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderChart(btn.dataset.range);
+    });
+  });
+
+  // --- Render Tables ---
+  function renderOverview() {
+    document.getElementById('overviewSessionCount').textContent = `${sessions.length} recent`;
+    document.getElementById('navSessionCount').textContent = 19 + sessions.length;
+    document.getElementById('kpiActiveSessions').textContent = 19 + sessions.length;
+
+    const tbody = document.getElementById('overviewSessionsBody');
+    tbody.innerHTML = sessions.slice(0, 5).map(s => `
+      <tr class="clickable" onclick="openSessionDrawer('${s.id}')">
+        <td>
+          <span class="cell-primary">${s.customer}</span>
+          <span class="cell-sub">${s.project}</span>
+        </td>
+        <td>${s.rep}</td>
+        <td class="num">${s.items}</td>
+        <td><span class="${statusClass(s.estimateStatus)}">${s.estimateStatus}</span></td>
+        <td><span class="${statusClass(s.status)}">${s.status}</span></td>
+        <td style="color:var(--ink-muted)">${s.updated}</td>
+      </tr>
+    `).join('');
+
+    document.getElementById('attentionList').innerHTML = attentionItems.map(item => `
+      <div class="attention-item">
+        <div class="attention-info">
+          <span class="attention-title">${item.title}</span>
+          <div class="attention-desc">${item.desc}</div>
+        </div>
+        <button class="btn-chip" onclick="openSessionDrawer('${item.sessionId}')">${item.action}</button>
+      </div>
+    `).join('');
+
+    document.getElementById('teamActivityList').innerHTML = teamActivity.map(a => `
+      <div class="activity-item">
+        <span class="activity-dot"></span>
+        <div class="activity-text">
+          <strong>${a.actor}</strong> ${a.action}
+          <span class="activity-time">${a.time}</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  let sessionFilter = 'all';
+  let sessionQuery = '';
+
+  function renderSessionsTable() {
+    const filtered = sessions.filter(s => {
+      const matchFilter = sessionFilter === 'all' || s.status === sessionFilter;
+      const q = sessionQuery.toLowerCase();
+      const matchQuery = !q || s.customer.toLowerCase().includes(q) || s.project.toLowerCase().includes(q) || s.rep.toLowerCase().includes(q);
+      return matchFilter && matchQuery;
+    });
+
+    const tbody = document.getElementById('sessionsTableBody');
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">No sessions match this filter.</td></tr>`;
+    } else {
+      tbody.innerHTML = filtered.map(s => `
+        <tr class="clickable" onclick="openSessionDrawer('${s.id}')">
+          <td><span class="cell-primary">${s.project}</span><span class="cell-sub">${s.id}</span></td>
+          <td>${s.customer}</td>
+          <td>${s.rep}</td>
+          <td class="num">${s.items} items</td>
+          <td><span class="${statusClass(s.estimateStatus)}">${s.estimateStatus} · ${s.estimateTotal}</span></td>
+          <td><span class="${statusClass(s.status)}">${s.status}</span></td>
+          <td style="color:var(--ink-muted)">${s.updated}</td>
+        </tr>
+      `).join('');
+    }
+    document.getElementById('sessionsFooterCount').textContent = `Showing ${filtered.length} of ${sessions.length} sessions`;
+  }
+
+  document.querySelectorAll('#sessionFilterPills .filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#sessionFilterPills .filter-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      sessionFilter = btn.dataset.filter;
+      renderSessionsTable();
+    });
+  });
+
+  document.getElementById('sessionSearchInput').addEventListener('input', (e) => {
+    sessionQuery = e.target.value;
+    renderSessionsTable();
+  });
+
+  // Customers Table
+  let customerFilter = 'all';
+  let customerQuery = '';
+  function renderCustomersTable() {
+    const filtered = sessions.filter(s => {
+      const matchF = customerFilter === 'all' || s.status === customerFilter;
+      const q = customerQuery.toLowerCase();
+      const matchQ = !q || s.customer.toLowerCase().includes(q) || s.email.toLowerCase().includes(q);
+      return matchF && matchQ;
+    });
+    document.getElementById('customersTableBody').innerHTML = filtered.map(s => `
+      <tr class="clickable" onclick="openSessionDrawer('${s.id}')">
+        <td><span class="cell-primary">${s.customer}</span><span class="cell-sub">${s.project}</span></td>
+        <td><span style="display:block">${s.email}</span><span class="cell-sub">${s.phone}</span></td>
+        <td class="num">1</td>
+        <td>${s.rep}</td>
+        <td style="color:var(--ink-muted)">${s.updated}</td>
+        <td><span class="${statusClass(s.status)}">${s.status}</span></td>
+      </tr>
+    `).join('');
+  }
+
+  document.querySelectorAll('#customerFilterPills .filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#customerFilterPills .filter-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      customerFilter = btn.dataset.cfilter;
+      renderCustomersTable();
+    });
+  });
+
+  document.getElementById('customerSearchInput').addEventListener('input', (e) => {
+    customerQuery = e.target.value;
+    renderCustomersTable();
+  });
+
+  // Products Table
+  let productFilter = 'all';
+  let productQuery = '';
+  function renderProductsTable() {
+    const filtered = products.filter(p => {
+      const matchF = productFilter === 'all' || p.category === productFilter;
+      const q = productQuery.toLowerCase();
+      const matchQ = !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q);
+      return matchF && matchQ;
+    });
+    document.getElementById('productsTableBody').innerHTML = filtered.map(p => `
+      <tr>
+        <td>
+          <div class="product-cell">
+            <img class="product-thumb" src="${p.img}" data-img="${p.imgId}" alt="${p.name}">
+            <div><span class="cell-primary">${p.name}</span><span class="cell-sub">${p.brand}</span></div>
+          </div>
+        </td>
+        <td class="num" style="color:var(--ink-secondary)">${p.sku}</td>
+        <td>${p.category}</td>
+        <td><span class="swatch-pill"><span class="swatch-dot" style="background:${p.swatch}"></span>${p.finish}</span></td>
+        <td class="num" style="font-weight:600">${p.price}</td>
+        <td><span class="${statusClass(p.status)}">${p.status}</span></td>
+      </tr>
+    `).join('');
+  }
+
+  document.querySelectorAll('#productFilterPills .filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#productFilterPills .filter-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      productFilter = btn.dataset.pfilter;
+      renderProductsTable();
+    });
+  });
+
+  document.getElementById('productSearchInput').addEventListener('input', (e) => {
+    productQuery = e.target.value;
+    renderProductsTable();
+  });
+
+  // Estimates Table
+  let estimateFilter = 'all';
+  function renderEstimatesTable() {
+    const filtered = sessions.filter(s => estimateFilter === 'all' || s.estimateStatus === estimateFilter);
+    document.getElementById('estimatesTableBody').innerHTML = filtered.map(s => `
+      <tr class="clickable" onclick="openSessionDrawer('${s.id}', 'estimates')">
+        <td class="num" style="font-weight:600">${s.estimateId}</td>
+        <td><span class="cell-primary">${s.customer}</span><span class="cell-sub">${s.project}</span></td>
+        <td class="num">${s.estimates[0]?.version || 'v1'}</td>
+        <td class="num" style="font-weight:600">${s.estimateTotal}</td>
+        <td><span class="${statusClass(s.estimateStatus)}">${s.estimateStatus}</span></td>
+        <td style="color:var(--ink-muted)">${s.updated}</td>
+        <td><button class="btn-chip" onclick="event.stopPropagation();openSessionDrawer('${s.id}', 'estimates')">Inspect</button></td>
+      </tr>
+    `).join('');
+  }
+
+  document.querySelectorAll('#estimateFilterPills .filter-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#estimateFilterPills .filter-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      estimateFilter = btn.dataset.efilter;
+      renderEstimatesTable();
+    });
+  });
+
+  // --- Drawer Logic ---
+  let activeSession = null;
+  let activeDrawerTab = 'overview';
+
+  function openSessionDrawer(id, tab = 'overview') {
+    activeSession = sessions.find(s => s.id === id);
+    if (!activeSession) return;
+    activeDrawerTab = tab;
+
+    document.getElementById('drawerTitle').textContent = activeSession.project;
+    const statusEl = document.getElementById('drawerStatus');
+    statusEl.textContent = activeSession.status;
+    statusEl.className = statusClass(activeSession.status);
+    document.getElementById('drawerSubtitle').textContent = `${activeSession.customer} · Assigned to ${activeSession.rep}`;
+
+    document.querySelectorAll('.drawer-tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.dtab === tab);
+    });
+
+    renderDrawerBody();
+    document.getElementById('drawerBackdrop').classList.add('open');
+    document.getElementById('detailDrawer').classList.add('open');
+  }
+
+  function closeDrawer() {
+    document.getElementById('drawerBackdrop').classList.remove('open');
+    document.getElementById('detailDrawer').classList.remove('open');
+  }
+
+  function renderDrawerBody() {
+    if (!activeSession) return;
+    const body = document.getElementById('drawerBody');
+
+    if (activeDrawerTab === 'overview') {
+      body.innerHTML = `
+        <div class="detail-kv-grid">
+          <div class="detail-kv">
+            <span class="detail-kv-label">Customer</span>
+            <span class="detail-kv-val">${activeSession.customer}</span>
+          </div>
+          <div class="detail-kv">
+            <span class="detail-kv-label">Contact</span>
+            <span class="detail-kv-val">${activeSession.phone}</span>
+          </div>
+          <div class="detail-kv">
+            <span class="detail-kv-label">Selected Products</span>
+            <span class="detail-kv-val">${activeSession.items} items</span>
+          </div>
+          <div class="detail-kv">
+            <span class="detail-kv-label">Latest Estimate</span>
+            <span class="detail-kv-val">${activeSession.estimateTotal} (${activeSession.estimateStatus})</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">Shortlisted Finishes</span></div>
+          <div class="attention-list">
+            ${activeSession.selections.map(sel => `
+              <div class="attention-item">
+                <div class="attention-info">
+                  <span class="attention-title">${sel.name}</span>
+                  <div class="attention-desc"><span class="swatch-pill"><span class="swatch-dot" style="background:${sel.swatch}"></span>${sel.finish}</span></div>
+                </div>
+                <strong class="num">${sel.price}</strong>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    } else if (activeDrawerTab === 'selections') {
+      body.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Product Selections (${activeSession.selections.length})</span>
+            <button class="btn-chip" onclick="showToast('Product picker opened')">+ Add Item</button>
+          </div>
+          <div class="attention-list">
+            ${activeSession.selections.map(sel => `
+              <div class="attention-item">
+                <div class="attention-info">
+                  <span class="attention-title">${sel.name}</span>
+                  <div class="attention-desc"><span class="swatch-pill"><span class="swatch-dot" style="background:${sel.swatch}"></span>${sel.finish}</span></div>
+                </div>
+                <strong class="num">${sel.price}</strong>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    } else if (activeDrawerTab === 'estimates') {
+      body.innerHTML = `
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Estimate Versions</span>
+            <button class="btn-chip" onclick="createEstimateVersion()">+ New Version</button>
+          </div>
+          <div class="attention-list">
+            ${activeSession.estimates.map(est => `
+              <div class="attention-item">
+                <div class="attention-info">
+                  <span class="attention-title">${est.id} · ${est.version}</span>
+                  <div class="attention-desc">${est.date}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <strong class="num">${est.total}</strong>
+                  <span class="${statusClass(est.status)}">${est.status}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    } else if (activeDrawerTab === 'activity') {
+      body.innerHTML = `
+        <div class="card">
+          <div class="card-head"><span class="card-title">Session Timeline</span></div>
+          <div class="activity-list">
+            ${activeSession.activity.map(a => `
+              <div class="activity-item">
+                <span class="activity-dot"></span>
+                <div class="activity-text">${a.text}<span class="activity-time">${a.time}</span></div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  function createEstimateVersion() {
+    if (!activeSession) return;
+    const nextV = `v${activeSession.estimates.length + 1}`;
+    activeSession.estimates.unshift({
+      id: activeSession.estimateId,
+      version: nextV,
+      total: activeSession.estimateTotal,
+      status: 'Draft',
+      date: 'Just now'
+    });
+    renderDrawerBody();
+    showToast(`Created ${activeSession.estimateId} (${nextV}) without overwriting history`);
+  }
+
+  document.querySelectorAll('.drawer-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      activeDrawerTab = tab.dataset.dtab;
+      document.querySelectorAll('.drawer-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      renderDrawerBody();
+    });
+  });
+
+  document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+  document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
+  document.getElementById('drawerSecondaryBtn').addEventListener('click', () => {
+    showToast(`Follow-up logged for ${activeSession?.customer}`);
+    closeDrawer();
+  });
+  document.getElementById('drawerPrimaryBtn').addEventListener('click', () => {
+    if (activeSession) {
+      activeSession.estimateStatus = 'Sent';
+      renderAll();
+      showToast(`Estimate ${activeSession.estimateId} marked as Sent`);
+      closeDrawer();
+    }
+  });
+
+  // --- Modals ---
+  function openNewSessionModal() {
+    document.getElementById('newSessionModal').classList.add('open');
+    document.getElementById('nsCustomer').focus();
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  document.getElementById('newSessionBtn').addEventListener('click', openNewSessionModal);
+  document.getElementById('openImportModalBtn').addEventListener('click', () => {
+    document.getElementById('importModal').classList.add('open');
+  });
+
+  document.getElementById('newSessionForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const customer = document.getElementById('nsCustomer').value.trim();
+    const project = document.getElementById('nsProject').value.trim();
+    const rep = document.getElementById('nsRep').value;
+    if (!customer || !project) return;
+
+    const newId = `SES-${205 + sessions.length}`;
+    sessions.unshift({
+      id: newId,
+      customer,
+      email: `${customer.toLowerCase().replace(/\s+/g, '.')}@example.com`,
+      phone: '(604) 555-0199',
+      project,
+      rep,
+      items: 0,
+      estimateStatus: 'Draft',
+      estimateTotal: '$0',
+      estimateId: `EST-${1043 + sessions.length}`,
+      status: 'Active',
+      updated: 'Just now',
+      selections: [],
+      estimates: [],
+      activity: [{ text: `${rep} created showroom session`, time: 'Just now' }]
+    });
+
+    e.target.reset();
+    closeModal('newSessionModal');
+    renderAll();
+    showToast(`Session created for ${customer}`);
+  });
+
+  // Global search & keyboard shortcuts
+  const globalSearch = document.getElementById('globalSearchInput');
+  globalSearch.addEventListener('input', (e) => {
+    sessionQuery = e.target.value;
+    if (sessionQuery.trim().length > 0) {
+      switchView('sessions');
+      document.getElementById('sessionSearchInput').value = sessionQuery;
+      renderSessionsTable();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+      e.preventDefault();
+      globalSearch.focus();
+    }
+    if (e.key === 'Escape') {
+      closeDrawer();
+      closeModal('newSessionModal');
+      closeModal('importModal');
+      notifPopover.classList.remove('open');
+    }
+  });
+
+  function renderAll() {
+    renderOverview();
+    renderSessionsTable();
+    renderCustomersTable();
+    renderProductsTable();
+    renderEstimatesTable();
+  }
+
+  // Initial render
+  renderChart('30d');
+  renderAll();
+</script>
+</body>
+</html>

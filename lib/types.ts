@@ -113,7 +113,11 @@ export type CustomerSession = {
   catalog_id: string | null;
   title: string;
   customer_name: string | null;
+  customer_email: string | null;
+  customer_phone: string | null;
+  assigned_salesperson: string | null;
   share_token: string;
+  public_access: "published" | "unpublished" | "revoked";
   open_count: number;
   last_opened_at: string | null;
   status: "active" | "archived";
@@ -149,11 +153,10 @@ export type SessionEvent = {
   created_at: string;
 };
 
-export type SessionActivityEvent = Pick<SessionEvent, "id" | "event_type" | "product_id" | "created_at">;
+export type SessionActivityEvent = Pick<SessionEvent, "id" | "event_type" | "product_id" | "created_at"> & { note: string | null };
 
 export type CustomerSessionSummary = CustomerSession & {
   products: ProductWithImages[];
-  events: SessionEvent[];
   shortlisted_product_ids: string[];
   discussed_product_ids: string[];
   revisit_count: number;
@@ -186,6 +189,7 @@ export type SessionBundle = SharedCatalogProducts & {
 export type CollaborativeSessionBundle = SharedCatalogProducts & {
   session: Pick<CustomerSession, "title" | "customer_name" | "share_token">;
   vendor: Pick<Vendor, "business_name" | "phone">;
+  selectionVersion: number;
   shortlistedProductIds: string[];
   discussedProductIds: string[];
   decisionsByProduct?: Record<string, import("./estimates/selection").CustomerDecision>;

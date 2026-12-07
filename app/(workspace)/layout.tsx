@@ -19,7 +19,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
           <a href="#workspace-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-hairline focus:bg-surface-soft focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ink">
             Skip to workspace content
           </a>
-          <WorkspaceFrame businessName={vendor.business_name || "My showroom"} initialDark={theme?.value === "dark"}>
+          <WorkspaceFrame businessName={vendor.business_name || "My showroom"} userName={vendor.contact_name} initialDark={theme?.value === "dark"}>
             <CatalogueImportNotifications>{children}</CatalogueImportNotifications>
           </WorkspaceFrame>
         </div>

@@ -312,7 +312,7 @@ function CatalogBuilderWorkspace({
   );
 
   return (
-    <div className="mx-auto h-[calc(100dvh-3.5rem)] min-w-0 max-w-[96rem] overflow-hidden bg-canvas px-4 pb-3 pt-3 md:px-6">
+    <div className="mx-auto h-[calc(100dvh-3.75rem)] min-w-0 max-w-[96rem] overflow-hidden bg-canvas px-4 pb-3 pt-3 md:px-6">
       <div className="@container flex h-full min-h-0 min-w-0 flex-col gap-3">
         <header className="flex shrink-0 flex-wrap items-end justify-between gap-3">
           <div>
