@@ -1,34 +1,35 @@
 "use client";
 
-import Image from "next/image";
 import { Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { marketingSans } from "@/app/marketing-font";
 import styles from "@/app/marketing.module.css";
 import type { getMarketingAction } from "@/lib/supabase/marketing";
 
-const navLink =
-  "inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-body " +
-  "transition-colors hover:bg-black/5 hover:text-ink motion-reduce:transition-none sm:min-h-10";
+const navLink = "inline-flex min-h-10 items-center px-2 text-sm font-normal text-body transition-colors hover:text-ink motion-reduce:transition-none";
 
 const ctaLink =
-  "inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-[var(--accent)] px-3 sm:px-4 " +
-  "text-sm font-semibold text-white shadow-sm transition-[background-color,box-shadow,transform] duration-150 " +
-  "hover:bg-[var(--accent-hover)] hover:shadow-md active:scale-[0.98] " +
+  "inline-flex h-11 items-center whitespace-nowrap rounded-full bg-[#050505] px-5 " +
+  "text-sm font-normal text-white transition-colors duration-150 " +
+  "hover:bg-[#1d1d1a] active:scale-[0.98] " +
   "motion-reduce:transition-none sm:min-h-10";
 
 const sections = [
-  { id: "how-it-works", label: "How it works" },
-  { id: "demo", label: "Demo" },
+  { id: "showcase", label: "Platform" },
+  { id: "showrooms", label: "Solutions" },
+  { id: "experience", label: "Resources" },
+  { id: "customer-experience", label: "Company" },
   { id: "pricing", label: "Pricing" },
 ];
 
 export function MarketingHeader({
   action,
   home = false,
+  overlay = false,
 }: {
   action: Awaited<ReturnType<typeof getMarketingAction>>;
   home?: boolean;
+  overlay?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
@@ -65,7 +66,7 @@ export function MarketingHeader({
   return (
     <header
       id="top"
-      className={`${styles.site} ${styles.masthead} ${marketingSans.variable}`}
+      className={`${styles.site} ${styles.masthead} ${overlay ? styles.overlayHeader : ""} ${marketingSans.variable}`}
       data-menu-open={open}
       onKeyDown={event => {
         if (open && event.key === "Escape") {
@@ -77,16 +78,15 @@ export function MarketingHeader({
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close();
       }}
     >
-      <div className="relative z-[1] mx-auto flex min-h-16 w-full max-w-[1280px] items-center justify-between gap-2 bg-surface-soft px-3 sm:min-h-[72px] sm:gap-3 sm:px-8 lg:px-12">
+      <div className={`${styles.marketingNav} relative z-[1] mx-auto flex min-h-16 w-full max-w-[1280px] items-center justify-between gap-2 px-3 sm:min-h-[72px] sm:gap-3 sm:px-8 lg:px-12`}>
         <a href={home ? "#top" : "/"} aria-label="Vizora home" onClick={close}
-          className={`${styles.wordmark} inline-flex min-h-11 shrink-0 items-center gap-1.5 leading-none text-current sm:gap-2`}>
-          <Image src="/brand/vizora-mark.svg" alt="" width={28} height={28} className="size-7" />
+          className={`${styles.wordmark} inline-flex min-h-11 shrink-0 items-center leading-none`}>
           Vizora
         </a>
         <nav aria-label="Main navigation" className="hidden items-center gap-2 sm:flex">{links}</nav>
         <div className="flex items-center gap-1 sm:gap-2">
           <div className="hidden sm:block">{signIn}</div>
-          <a href={action.href} className={ctaLink} onClick={close}>{action.label}</a>
+          <a href={action.href} className={ctaLink} onClick={close}>{overlay ? "Book a walkthrough" : action.label}</a>
           <button ref={toggle} type="button" aria-expanded={open} aria-controls={menuId}
             aria-label={open ? "Close navigation" : "Open navigation"}
             className={`${styles.menuToggle} ${navLink} w-11 shrink-0 justify-center px-0 sm:hidden`}

@@ -42,6 +42,11 @@ export default function RootLayout({
       lang="en"
       className={`${inter.variable} ${libreBaskerville.variable} ${marketingSans.variable} h-full antialiased`}
     >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Inter:wght@400;500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet" />
+      </head>
       <body className="min-h-full bg-canvas text-ink">
         <ToastProvider>{children}</ToastProvider>
       </body>

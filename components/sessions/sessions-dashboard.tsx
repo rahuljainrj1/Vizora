@@ -1,32 +1,24 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import Link from "next/link";
 import {
   Archive,
-  ChevronLeft,
   Check,
   Copy,
   CopyPlus,
-  ExternalLink,
-  Eye,
-  Heart,
   MessageCircle,
   MoreHorizontal,
   Plus,
   RotateCcw,
   Search,
-  UsersRound,
+  X,
 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { useCopyToClipboard, useToast } from "@/components/app/toast";
 import {
-  EmptyState,
   ErrorState,
   WorkspaceLoading,
 } from "@/components/app/workspace-feedback";
-import { WorkspaceSplitView } from "@/components/app/workspace-split-view";
 import {
   isSessionSchemaMissing,
   SessionMigrationNotice,
@@ -50,7 +42,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { OptionSelect } from "@/components/ui/option-select";
 import { SelectionSummary } from "@/components/sessions/selection-summary";
 import { SessionEstimates } from "@/components/sessions/session-estimates";
 import { apiFetch, workspaceFetch } from "@/lib/client-api";
@@ -60,13 +51,12 @@ import { cn } from "@/lib/utils";
 import type {
   CustomerSession,
   CustomerSessionSummary,
-  ProductWithImages,
 } from "@/lib/types";
 
 const statusOptions = [
+  { value: "all", label: "All" },
   { value: "active", label: "Active" },
   { value: "archived", label: "Archived" },
-  { value: "all", label: "All sessions" },
 ];
 
 export function SessionsDashboard({ appUrl, initialStatus = "active", initialSessionId }: {
@@ -87,8 +77,6 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   const { copy, copiedKey } = useCopyToClipboard();
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
-  const backRef = useRef<HTMLButtonElement>(null);
-  const lastSelectedRow = useRef<HTMLButtonElement>(null);
   const [status, setStatus] = useState<string>(initialStatus);
   const [selectedId, setSelectedId] = useState<string | null>(initialSessionId ?? null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -124,19 +112,9 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   const selectedSession =
     filteredSessions.find((session) => session.id === selectedId) ??
     null;
-  const hasActiveFilters = Boolean(query.trim()) || status !== "active";
-
-  function clearFilters() {
-    setQuery("");
-    setStatus("active");
-  }
-
   function showSessionList() {
     setSelectedId(null);
-    requestAnimationFrame(() => {
-      const row = lastSelectedRow.current;
-      (row?.isConnected ? row : searchRef.current)?.focus();
-    });
+    requestAnimationFrame(() => searchRef.current?.focus());
   }
 
   function sessionUrl(session: CustomerSessionSummary) {
@@ -229,24 +207,23 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   const loadErrorText =
     loadError instanceof Error ? loadError.message : loadError ? "Load failed" : null;
   const sessions = data?.sessions ?? [];
-  const activeCount = sessions.filter((session) => session.status === "active").length;
   const createAction = (
-    <Button variant={selectedSession ? "outline" : "default"} asChild>
+    <Button variant="ink" className="min-h-[34px] rounded-full border-[#141414] bg-[#141414] px-[14px] text-[12px] font-medium text-white hover:border-[#2a2a2a] hover:bg-[#2a2a2a]" asChild>
       <Link href="/sessions/create">
-        <Plus className="size-4" aria-hidden="true" />
-        New session
+        <Plus className="size-[14px]" aria-hidden="true" />
+        New Session
       </Link>
     </Button>
   );
 
   return (
-    <section aria-labelledby="customer-sessions-heading" className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-canvas">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-hairline bg-canvas px-4 py-4 sm:px-6 md:py-5">
+    <section aria-labelledby="customer-sessions-heading" className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-[#f7f6f8] text-[#151515]">
+      <header className="mx-auto flex w-full max-w-[1400px] shrink-0 flex-wrap items-end justify-between gap-3 bg-transparent px-4 pt-5 pb-[18px] sm:px-6">
         <div>
-          <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Sales workspace</p>
-          <h2 id="customer-sessions-heading" className="text-xl font-semibold tracking-tight text-ink sm:text-[26px]">
-            Customer sessions
+          <h2 id="customer-sessions-heading" className="text-xl font-semibold leading-[1.25] tracking-[-0.02em] text-[#111]">
+            Sessions
           </h2>
+          <p className="mt-0.5 text-[12.5px] text-[#777]">Active showroom consultations, product selections, and quote handoffs.</p>
         </div>
         {createAction}
       </header>
@@ -264,109 +241,66 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
           )}
         </div>
       ) : (
-        <WorkspaceSplitView
-          className="h-auto min-h-0 flex-1"
-          listLabel="Customer session list"
-          detailLabel={selectedSession?.title ?? "Session details"}
-          insetDetail={!selectedSession}
-          listHidden={!sessions.length}
-          hideDetailOnMobile={!selectedSession}
-          hideListOnMobile={Boolean(selectedSession)}
-          emptyDetail={sessions.length ? (
-            <div className="grid gap-4">
-              <h3 className="text-lg font-semibold tracking-tight text-ink">Session overview</h3>
-              <div className="grid grid-cols-2 gap-2">
-                <Metric icon={<UsersRound />} label="Active sessions" value={activeCount.toLocaleString()} />
-                <Metric icon={<Archive />} label="Archived sessions" value={(sessions.length - activeCount).toLocaleString()} />
-                <Metric icon={<Eye />} label="Sessions opened" value={sessions.filter((session) => session.last_opened_at).length.toLocaleString()} />
-                <Metric icon={<Heart />} label="Sessions with shortlists" value={sessions.filter((session) => session.shortlisted_product_ids.length).length.toLocaleString()} />
-              </div>
-              <p className="text-sm text-muted">Select a session to review its shortlist, notes, and activity.</p>
-            </div>
-          ) : (
-            <EmptyState
-              icon={<UsersRound className="size-5" aria-hidden="true" />}
-              title="No customer sessions yet"
-              description="Create a session to share products discussed in the showroom and follow up on your customer’s shortlist."
-            />
-          )}
-          list={
-            <>
-              <div className="sticky top-0 z-10 grid gap-2 border-b border-hairline bg-surface-soft px-4 py-3">
-                <label className="relative block">
-                  <span className="sr-only">Search sessions</span>
-                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-                  <Input
-                    ref={searchRef}
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search customer, session, or SKU"
-                    className="pl-9 shadow-none"
-                  />
+        <div className="min-h-0 flex-1 overflow-auto bg-[#f7f6f8]">
+          <section aria-label="Customer session list" className="mx-auto min-h-full w-full max-w-[1400px] p-4 sm:px-6">
+            <div className="overflow-hidden rounded-[14px] border border-[#e6e6e6] bg-white">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eee] bg-white px-4 py-[10px]">
+                <div className="flex items-center gap-[6px]">
+                {statusOptions.map((option) => (
+                    <button key={option.value} type="button" aria-pressed={status === option.value} onClick={() => setStatus(option.value)}
+                      className={cn("rounded-full border px-[11px] py-1 text-xs transition-colors", status === option.value ? "border-[#111] bg-[#111] text-white" : "border-[#e6e6e6] bg-white text-[#777] hover:border-[#ddd] hover:text-[#111]")}>{option.label}</button>
+                  ))}
+                </div>
+                <label className="relative block w-[190px] max-w-full">
+                  <span className="sr-only">Filter sessions</span>
+                  <Search className="pointer-events-none absolute left-[11px] top-1/2 size-[14px] -translate-y-1/2 text-[#999]" aria-hidden="true" />
+                  <Input ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter sessions..."
+                    className="h-[30px] min-h-[30px] rounded-full border-[#ddd] bg-white py-0 pl-8 pr-[10px] text-xs shadow-none focus:ring-0" />
                 </label>
-                <OptionSelect
-                  label="Session status"
-                  className="min-h-11"
-                  value={status}
-                  onValueChange={setStatus}
-                  options={statusOptions}
-                />
               </div>
 
-              <div className="grid gap-3 p-4">
-                {loadErrorText && (
-                  <p role="status" className="rounded-control border border-hairline bg-surface-card p-3 text-sm">
-                    Showing the last loaded sessions. <button type="button" className="underline" onClick={() => void refetch()}>Retry</button>
-                  </p>
-                )}
-                <p className="text-sm font-medium text-muted" aria-live="polite">
-                  {filteredSessions.length} {filteredSessions.length === 1 ? "session" : "sessions"}
-                </p>
-                {filteredSessions.length ? (
-                  <ul className="divide-y divide-hairline overflow-hidden rounded-panel border border-hairline bg-surface-soft">
-                    {filteredSessions.map((session) => (
-                      <li key={session.id}>
-                        <SessionRow
-                          session={session}
-                          selected={session.id === selectedSession?.id}
-                          onSelect={(button) => {
-                            lastSelectedRow.current = button;
-                            setSelectedId(selectedSession?.id === session.id ? null : session.id);
-                            requestAnimationFrame(() => backRef.current?.focus());
-                          }}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <EmptyState
-                    icon={<Search className="size-5" aria-hidden="true" />}
-                    title={query.trim() ? "No matching sessions" : status === "archived" ? "No archived sessions" : "No active sessions"}
-                    description={query.trim() ? "Try a different customer, session title, product, or SKU." : status === "archived" ? "Archived sessions will appear here." : "Reopen an archived session or create a new one."}
-                    action={hasActiveFilters ? (
-                      <Button variant="outline" onClick={clearFilters}>Clear filters</Button>
-                    ) : (
-                      <Button variant="outline" onClick={() => setStatus("all")}>View all sessions</Button>
-                    )}
-                  />
-                )}
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[820px] border-collapse text-left">
+                    <thead className="bg-[#f7f7f7]">
+                      <tr>{["Session / Project", "Customer", "Salesperson", "Selections", "Estimate", "Status", "Updated"].map((heading) => <th key={heading} className="whitespace-nowrap border-b border-[#eee] px-[14px] py-[9px] text-[11px] font-semibold text-[#999]">{heading}</th>)}</tr>
+                    </thead>
+                    <tbody>
+                      {filteredSessions.map((session) => <tr key={session.id} onClick={() => setSelectedId(session.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelectedId(session.id); }} tabIndex={0} className="cursor-pointer transition-colors hover:bg-[#fafafa] focus-visible:outline-2 focus-visible:outline-accent">
+                        <td className="border-b border-[#eee] px-[14px] py-[11px] align-middle"><span className="block font-semibold text-[#111]">{session.title}</span><span className="block text-[11.5px] text-[#999]">{session.id.slice(0, 8)}</span></td>
+                        <td className="border-b border-[#eee] px-[14px] py-[11px] text-[13px]">{session.customer_name || "—"}</td>
+                        <td className="border-b border-[#eee] px-[14px] py-[11px] text-[13px]">{session.assigned_salesperson || "—"}</td>
+                        <td className="border-b border-[#eee] px-[14px] py-[11px] text-[13px]">{session.products.length} items</td>
+                        <td className="border-b border-[#eee] px-[14px] py-[11px] text-[13px]">—</td>
+                        <td className="border-b border-[#eee] px-[14px] py-[11px]"><Badge variant="outline" className={cn("rounded-full px-[9px] py-0.5 capitalize", session.status === "active" && "border-[#d5efe1] bg-[#d5efe1] text-[#3d7a54]")}>{session.status}</Badge></td>
+                        <td className="border-b border-[#eee] px-[14px] py-[11px] text-[13px] text-[#999]">{formatDate(session.updated_at)}</td>
+                      </tr>)}
+                      {!filteredSessions.length && <tr><td colSpan={7} className="px-5 py-9 text-center text-sm text-[#777]">No sessions match this filter.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="flex items-center justify-between border-t border-[#eee] px-4 py-[10px] text-xs text-[#999]"><span>Showing {filteredSessions.length} of {sessions.length} sessions</span><span>Sorted by last activity</span></div>
               </div>
-            </>
-          }
-          detail={selectedSession ? (
+
+          </section>
+          {selectedSession ? (
+            <>
+              <button aria-label="Close session details" onClick={showSessionList} className="fixed inset-0 z-[60] cursor-default bg-[rgba(17,17,17,0.28)]" />
+              <aside aria-label="Session details" style={{
+                "--canvas": "#f7f6f8", "--surface-soft": "#ffffff", "--surface-card": "#fdfcfe",
+                "--surface-elevated": "#f8f6f8", "--hairline": "#e6e6e6", "--hairline-strong": "#dddddd",
+                "--ink": "#151515", "--body": "#55514f", "--body-strong": "#292522", "--muted": "#777777",
+                "--on-primary": "#ffffff", "--accent": "#806044", "--accent-hover": "#6d5038",
+                "--accent-soft": "#f5eee7", "--accent-border": "#dfcbb8", "--warning": "#8a6d3b",
+                "--warning-soft": "#f5eee2", "--danger": "#b04a4a", "--danger-soft": "#fdeeee",
+                "--success": "#3d7a54", "--success-soft": "#eaf5ee",
+              } as CSSProperties} className="fixed inset-y-0 right-0 z-[70] flex h-dvh w-[560px] max-w-full flex-col border-l border-[#e6e6e6] bg-white text-[#151515] shadow-[0_20px_50px_rgba(17,17,17,0.14)]">
             <SessionDetail
               key={selectedSession.id}
               session={selectedSession}
               url={sessionUrl(selectedSession)}
               busyAction={busyAction}
               copied={copiedKey === selectedSession.id}
-              backAction={(
-                <Button ref={backRef} variant="ghost" className="mx-3 mt-2 w-fit px-0 sm:mx-5 md:hidden" onClick={showSessionList}>
-                  <ChevronLeft className="size-4" aria-hidden="true" />
-                  Back to sessions
-                </Button>
-              )}
+              onClose={showSessionList}
               onCopy={() => void copy(sessionUrl(selectedSession), selectedSession.id, "Session link copied")}
               onPublish={() => void changePublicAccess(selectedSession, "publish")}
               onUnpublish={() => void changePublicAccess(selectedSession, "unpublish")}
@@ -375,8 +309,10 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
               onArchive={() => setArchiveTarget(selectedSession)}
               onReopen={() => void updateStatus(selectedSession, "active")}
             />
+              </aside>
+            </>
           ) : null}
-        />
+        </div>
       )}
 
       <Dialog open={Boolean(revokeTarget)} onOpenChange={(open) => { if (!open && !busyAction) setRevokeTarget(null); }}>
@@ -446,63 +382,12 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   );
 }
 
-function SessionRow({
-  session,
-  selected,
-  onSelect,
-}: {
-  session: CustomerSessionSummary;
-  selected: boolean;
-  onSelect: (button: HTMLButtonElement) => void;
-}) {
-  const image = getPrimaryImage(session.products);
-
-  return (
-    <button
-      type="button"
-      aria-current={selected ? "true" : undefined}
-      onClick={(event) => onSelect(event.currentTarget)}
-      className={cn(
-        "grid w-full grid-cols-[56px_minmax(0,1fr)] items-center gap-3 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus-ring",
-        selected ? "bg-accent-soft/60" : "hover:bg-surface-card",
-      )}
-    >
-      {image ? (
-        <img
-          src={image.public_url}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="size-14 rounded-control border border-hairline bg-surface-card object-cover"
-        />
-      ) : (
-        <span className="grid size-14 place-items-center rounded-control border border-hairline bg-surface-card text-muted">
-          <UsersRound className="size-5" aria-hidden="true" />
-        </span>
-      )}
-      <span className="min-w-0">
-        <span className="block break-words text-sm font-semibold leading-snug text-ink">{session.title}</span>
-        <span className="mt-1 block truncate text-sm text-muted">
-          {session.customer_name ? `${session.customer_name} · ` : ""}{formatDate(session.updated_at)}
-        </span>
-        {(session.assigned_salesperson || session.customer_email || session.customer_phone) && <span className="mt-1 block truncate text-xs text-muted">
-          {[session.assigned_salesperson, session.customer_email, session.customer_phone].filter(Boolean).join(" · ")}
-        </span>}
-        <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-          {session.status === "archived" && <Badge variant="outline">Archived</Badge>}
-          <span>{session.shortlisted_product_ids.length} shortlisted</span>
-        </span>
-      </span>
-    </button>
-  );
-}
-
 function SessionDetail({
   session,
   url,
   busyAction,
   copied,
-  backAction,
+  onClose,
   onCopy,
   onPublish,
   onUnpublish,
@@ -515,7 +400,7 @@ function SessionDetail({
   url: string;
   busyAction: string | null;
   copied: boolean;
-  backAction: React.ReactNode;
+  onClose: () => void;
   onCopy: () => void;
   onPublish: () => void;
   onUnpublish: () => void;
@@ -528,28 +413,24 @@ function SessionDetail({
     `Here is your Vizora showroom session: ${url}`,
   );
   const isBusy = Boolean(busyAction?.startsWith(`${session.id}:`));
+  const [activeTab, setActiveTab] = useState("overview");
 
   return (
-    <article>
-      <Tabs defaultValue="overview" activationMode="manual" className="@container min-w-0">
-        <div className="sticky top-0 z-10 bg-canvas">
-          {backAction}
-          <header className="flex items-start justify-between gap-3 px-3 pt-3 sm:px-5 sm:pt-5 xl:px-6 xl:pt-6">
+    <article className="flex min-h-0 flex-1 flex-col">
+      <Tabs value={activeTab} onValueChange={setActiveTab} activationMode="manual" className="@container flex min-h-0 flex-1 flex-col">
+        <div className="shrink-0 border-b border-[#eeeeee] bg-[#fdfcfe]">
+          <header className="flex items-start justify-between gap-3 border-b border-[#eee] px-5 py-4">
             <div className="min-w-0">
-              <Badge variant={session.status === "active" ? "accent" : "outline"} className="capitalize">{session.status}</Badge>
-              <Badge variant="outline" className="ml-1">Link {session.public_access}</Badge>
-              <div className="mt-1 flex items-center gap-1">
-                <h2 className="min-w-0 break-words text-2xl font-semibold leading-tight tracking-tight text-ink sm:text-3xl">{session.title}</h2>
-                {session.public_access === "published" && <Button variant="ghost" size="icon" className="shrink-0 border-transparent bg-transparent" asChild>
-                  <a href={url} target="_blank" rel="noreferrer" aria-label="Open session" title="Open session">
-                    <ExternalLink className="size-4" aria-hidden="true" />
-                  </a>
-                </Button>}
+              <div className="flex items-center gap-2">
+                <h2 className="min-w-0 break-words text-base font-semibold leading-tight tracking-tight text-[#111]">{session.title}</h2>
+                <Badge variant="outline" className={cn("rounded-full px-[9px] py-0.5 capitalize", session.status === "active" && "border-[#d5efe1] bg-[#d5efe1] text-[#3d7a54]")}>{session.status}</Badge>
               </div>
+              <p className="mt-[3px] text-[11.5px] text-[#999]">{session.customer_name || "Customer"}{session.assigned_salesperson ? ` · ${session.assigned_salesperson}` : ""}</p>
             </div>
+            <div className="flex shrink-0 items-center gap-1">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="More session actions" className="shrink-0" loading={isBusy}>
+                <Button variant="ghost" size="icon" aria-label="More session actions" className="size-8 min-h-8 border-transparent bg-transparent" loading={isBusy}>
                   <MoreHorizontal className="size-4" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
@@ -587,97 +468,61 @@ function SessionDetail({
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+            <Button variant="ghost" size="icon" aria-label="Close session details" className="size-8 min-h-8 border-transparent bg-transparent" onClick={onClose}>
+              <X className="size-4" aria-hidden="true" />
+            </Button>
+            </div>
           </header>
-          <TabsList aria-label="Session details" className="px-3 sm:px-5 xl:px-6">
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="customer">Customer</TabsTrigger>
-            <TabsTrigger value="activity">Recent Activity</TabsTrigger>
-            <TabsTrigger value="estimates">Estimates</TabsTrigger>
+          <TabsList aria-label="Session details" className="gap-[18px] bg-[#fdfcfe] px-5">
+            <TabsTrigger value="overview" className="min-h-0 px-0 py-[10px] text-[12.5px]">Overview</TabsTrigger>
+            <TabsTrigger value="customer" className="min-h-0 px-0 py-[10px] text-[12.5px]">Selections</TabsTrigger>
+            <TabsTrigger value="estimates" className="min-h-0 px-0 py-[10px] text-[12.5px]">Estimates</TabsTrigger>
+            <TabsTrigger value="activity" className="min-h-0 px-0 py-[10px] text-[12.5px]">Activity</TabsTrigger>
           </TabsList>
         </div>
 
-        <TabsContent value="overview" className="p-3 sm:p-5 xl:p-6">
-          <dl className="grid grid-cols-2 gap-2 @lg:grid-cols-3 @3xl:grid-cols-6">
+        <TabsContent value="overview" className="flex-1 overflow-y-auto p-[18px_20px]">
+          <dl className="grid grid-cols-2 gap-3">
             {[
-              ["Products", session.products.length],
-              ["Shortlisted", session.shortlisted_product_ids.length],
-              ["Discussed", session.discussed_product_ids.length],
-              ["Notes", session.note_count],
-              ["Opens", session.open_count],
-              ["Revisits", session.revisit_count],
-            ].map(([label, count]) => (
-              <div key={label} className="rounded-control border border-hairline bg-surface-soft p-3">
-                <dt className="text-xs text-muted">{label}</dt>
-                <dd className="mt-1 text-lg font-semibold tabular-nums text-ink">{count}</dd>
+              ["Customer", session.customer_name || "Not provided"],
+              ["Contact", session.customer_phone || session.customer_email || "Not provided"],
+              ["Selected Products", `${session.products.length} items`],
+              ["Latest Estimate", "View estimates"],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-[10px] bg-[#f8f6f8] p-[10px_12px]">
+                <dt className="mb-[3px] block text-[11px] text-[#999]">{label}</dt>
+                <dd className="text-[13px] font-semibold text-[#111]">{value}</dd>
               </div>
             ))}
           </dl>
-        </TabsContent>
-
-        <TabsContent value="customer" className="p-3 sm:p-5 xl:p-6">
-          <Card className="p-4">
-            <h3 className="text-sm font-semibold text-ink">Customer details</h3>
-            {session.customer_name || session.customer_email || session.customer_phone || session.assigned_salesperson ? (
-              <dl className="mt-3 grid gap-x-5 gap-y-3 text-sm sm:grid-cols-2">
-                {[
-                  ["Name", session.customer_name],
-                  ["Email", session.customer_email],
-                  ["Phone", session.customer_phone],
-                  ["Assigned salesperson", session.assigned_salesperson],
-                  ["Project / room", session.title],
-                ].filter(([, value]) => value).map(([label, value]) => <div key={label} className="min-w-0">
-                  <dt className="text-xs text-muted">{label}</dt>
-                  <dd className="mt-0.5 break-words text-ink">{value}</dd>
-                </div>)}
-              </dl>
-            ) : (
-              <p className="mt-2 text-sm text-muted">No customer information has been added to this session.</p>
-            )}
+          <Card className="mt-4 overflow-hidden rounded-[10px] shadow-none">
+            <div className="border-b border-[#eee] px-[18px] py-[14px] text-sm font-semibold text-[#111]">Shortlisted Finishes</div>
+            <div className="p-4"><SelectionSummary sessionId={session.id} vendorId={session.vendor_id} products={session.products} /></div>
           </Card>
-          <div className="mt-5">
-            <SelectionSummary sessionId={session.id} vendorId={session.vendor_id} products={session.products} />
-          </div>
         </TabsContent>
 
-        <TabsContent value="activity" className="p-3 sm:p-5 xl:p-6">
+        <TabsContent value="customer" className="flex-1 overflow-y-auto p-[18px_20px]">
+          <SelectionSummary sessionId={session.id} vendorId={session.vendor_id} products={session.products} />
+        </TabsContent>
+
+        <TabsContent value="activity" className="flex-1 overflow-y-auto p-[18px_20px]">
           <SessionActivity session={session} />
         </TabsContent>
 
-        <TabsContent value="estimates" className="p-3 sm:p-5 xl:p-6">
+        <TabsContent value="estimates" className="flex-1 overflow-y-auto p-[18px_20px]">
           <SessionEstimates sessionId={session.id} vendorId={session.vendor_id} />
         </TabsContent>
       </Tabs>
+      <footer className="flex shrink-0 items-center justify-between gap-[10px] border-t border-[#eee] bg-[#fdfcfe] px-5 py-3">
+        <Button variant="outline" className="min-h-[34px] rounded-full px-[14px] text-[12.5px] font-medium" onClick={session.public_access === "published" ? onCopy : onPublish}>
+          {session.public_access === "published" ? "Copy customer link" : "Publish customer link"}
+        </Button>
+        <Button variant="ink" className="min-h-[34px] rounded-full border-[#141414] bg-[#141414] px-[14px] text-[12.5px] font-medium text-white hover:border-[#2a2a2a] hover:bg-[#2a2a2a]" onClick={() => setActiveTab("estimates")}>
+          Prepare Estimate
+        </Button>
+      </footer>
     </article>
   );
-}
-
-function Metric({
-  icon,
-  label,
-  value,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-control border border-hairline bg-surface-soft p-3">
-      <div className="flex items-center gap-2 text-muted [&>svg]:size-4">
-        {icon}
-        <span className="text-sm font-medium">{label}</span>
-      </div>
-      <p className="mt-2 text-lg font-semibold tabular-nums text-ink">{value}</p>
-    </div>
-  );
-}
-
-function getPrimaryImage(products: ProductWithImages[]) {
-  for (const product of products) {
-    const image =
-      product.images.find((item) => item.is_primary) ?? product.images[0];
-    if (image) return image;
-  }
-  return null;
 }
 
 function formatDate(value: string) {

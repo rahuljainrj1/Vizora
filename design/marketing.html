@@ -1,0 +1,3485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vizora — Showroom Product Selection & Customer Decision Platform</title>
+  <meta name="description" content="Bring your showroom conversations, product selections, and customer decisions into one considered experience.">
+  <meta property="og:title" content="Vizora — Every selection deserves a better way forward.">
+  <meta property="og:description" content="Bring your showroom conversations, product selections, and customer decisions into one considered experience.">
+  <meta property="og:type" content="website">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Inter:wght@400;500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-ivory: #fdfdf8;
+      --bg-announce: #d9d6c9;
+      --bg-stone: #e5e3da;
+      --bg-sage: #dedecb;
+      --bg-hero-load: #bcbca9;
+
+      --ink-main: #30302d;
+      --ink-wordmark: #1d1d1a;
+      --ink-hero-lead: #565650;
+      --ink-problem-lede: #5d5d53;
+      --ink-stage-desc: #6d6d63;
+      --ink-included: #66665e;
+      --ink-role: #88887e;
+      --ink-caption: #99998e;
+
+      --btn-black: #050505;
+      --btn-black-hover: #1d1d1a;
+      --btn-stone: #a8a79f;
+      --btn-stone-ink: #22221e;
+
+      --rule-nav: #e8e8e1;
+      --rule-section: #dedfd6;
+      --rule-arrow: #d9d9cf;
+
+      --mark-check: #4c7f62;
+      --mark-tick: #e6efe3;
+      --mark-dark-arrow: #333333;
+
+      --ui-white: #ffffff;
+      --ui-ink: #222222;
+      --ui-topbar: #f4f4ef;
+      --ui-dot: #d0d0c8;
+      --ui-rail: #f8f8f5;
+      --ui-strip: #faf9f7;
+      --ui-divider: #f0f0e9;
+      --ui-pill: #f4f3ef;
+      --ui-sub-1: #777777;
+      --ui-sub-2: #888888;
+      --ui-sub-3: #999999;
+      --ui-sub-4: #aaaaaa;
+      --ui-swatch-bg: #f5f4f0;
+      --ui-swatch-border: #d8d8d0;
+      --ui-swatch-ring: #555555;
+      --ui-filter-bg: #f7f6f2;
+      --ui-table-line: #eeeeee;
+      --ui-green: #6fae8c;
+      --ui-pointer: #4b7fbd;
+      --ui-avatar: #3b3b36;
+
+      --phone-bezel: #111111;
+      --phone-island: #3a3a35;
+      --phone-search: #f3f3ee;
+      --phone-border: #dddddd;
+      --phone-chip-bg: #f2f1ec;
+      --phone-chip-ink: #707068;
+
+      --font-serif: 'Cormorant Garamond', Georgia, serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-wordmark: 'Playfair Display', Georgia, serif;
+
+      --col-width: min(88vw, 1266px);
+      --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-in-out-firm: cubic-bezier(0.65, 0, 0.35, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-ivory);
+      color: var(--ink-main);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      background-color: var(--bg-ivory);
+      color: var(--ink-main);
+      overflow-x: hidden;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      border: none;
+      background: none;
+      cursor: pointer;
+      color: inherit;
+    }
+
+    .container {
+      width: var(--col-width);
+      max-width: 1620px;
+      margin: 0 auto;
+    }
+
+    /* Typography */
+    .eyebrow {
+      font-family: var(--font-sans);
+      font-size: 10px;
+      line-height: 12px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--ink-caption);
+    }
+
+    .h-hero {
+      font-family: var(--font-serif);
+      font-size: 76px;
+      line-height: 84px;
+      font-weight: 400;
+      letter-spacing: -1.5px;
+      color: var(--ink-main);
+    }
+
+    .h-section {
+      font-family: var(--font-serif);
+      font-size: 54px;
+      line-height: 61px;
+      font-weight: 400;
+      letter-spacing: -1.5px;
+      color: var(--ink-main);
+    }
+
+    .h-customer {
+      font-family: var(--font-serif);
+      font-size: 44px;
+      line-height: 55px;
+      font-weight: 400;
+      letter-spacing: -1px;
+      color: var(--ink-main);
+    }
+
+    .h-closing {
+      font-family: var(--font-serif);
+      font-size: 68px;
+      line-height: 78px;
+      font-weight: 400;
+      letter-spacing: -1.5px;
+      color: var(--ink-main);
+    }
+
+    .wordmark {
+      font-family: var(--font-wordmark);
+      font-size: 25px;
+      line-height: 25px;
+      font-weight: 700;
+      letter-spacing: -1px;
+      color: var(--ink-wordmark);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 44px;
+      padding: 13px 20px;
+      border-radius: 30px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 400;
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 120ms ease;
+      white-space: nowrap;
+    }
+
+    .btn-black {
+      background-color: var(--btn-black);
+      color: #ffffff;
+    }
+
+    .btn-black:hover {
+      background-color: var(--btn-black-hover);
+    }
+
+    .btn-black:active {
+      background-color: var(--btn-black-hover);
+      transform: scale(0.985);
+    }
+
+    .btn-outline {
+      background-color: transparent;
+      color: var(--ink-main);
+      border: 1px solid var(--ink-caption);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--ink-main);
+      background-color: rgba(48, 48, 45, 0.04);
+    }
+
+    .btn-stone {
+      background-color: var(--btn-stone);
+      color: var(--btn-stone-ink);
+    }
+
+    .btn-stone:hover {
+      background-color: #9b9a92;
+    }
+
+    .btn .btn-arrow {
+      display: inline-block;
+      transition: transform 180ms ease;
+    }
+
+    .btn:hover .btn-arrow {
+      transform: translateX(3px);
+    }
+
+    /* Announcement Bar */
+    .announcement-bar {
+      width: 100%;
+      background-color: var(--bg-announce);
+      padding: 12px 16px;
+      text-align: center;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--ink-main);
+    }
+
+    .announcement-bar a {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .announcement-bar a:hover .ann-arrow {
+      transform: translateX(3px);
+    }
+
+    .ann-arrow {
+      display: inline-block;
+      transition: transform 180ms ease;
+    }
+
+    /* Hero Section */
+    .hero {
+      position: relative;
+      min-height: 876px;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--bg-ivory);
+    }
+
+    .hero-photo-wrap {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 62%;
+      height: 100%;
+      background-color: var(--bg-hero-load);
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .hero-photo-clip {
+      width: 100%;
+      height: 100%;
+      clip-path: inset(0 0 0 0);
+      transition: clip-path 900ms var(--ease-out-soft);
+    }
+
+    .hero-photo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      transform: scale(1);
+      transition: transform 900ms var(--ease-out-soft);
+    }
+
+    .js-animate .hero-photo-clip {
+      clip-path: inset(0 0 0 100%);
+    }
+
+    .js-animate .hero-photo-wrap img {
+      transform: scale(1.04);
+    }
+
+    .js-animate .hero-photo-wrap.is-loaded .hero-photo-clip {
+      clip-path: inset(0 0 0 0);
+    }
+
+    .js-animate .hero-photo-wrap.is-loaded img {
+      transform: scale(1);
+    }
+
+    /* Soft ivory glow behind hero copy */
+    .hero-glow {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 58%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--bg-ivory) 0%, var(--bg-ivory) 62%, rgba(253, 253, 248, 0.88) 78%, rgba(253, 253, 248, 0) 100%);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Navigation */
+    .nav-wrap {
+      position: relative;
+      z-index: 10;
+    }
+
+    .nav-bar {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--rule-nav);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 30px;
+      list-style: none;
+    }
+
+    .nav-link {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--ink-main);
+      padding: 4px 0;
+    }
+
+    .nav-link::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 1px;
+      background-color: var(--ink-main);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 200ms ease;
+    }
+
+    .nav-link:hover::after {
+      transform: scaleX(1);
+    }
+
+    .nav-link svg {
+      width: 14px;
+      height: 14px;
+      stroke-width: 1.5;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .menu-toggle {
+      display: none;
+      width: 40px;
+      height: 40px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      color: var(--ink-main);
+    }
+
+    .mobile-menu {
+      display: none;
+      position: absolute;
+      top: 66px;
+      left: 0;
+      right: 0;
+      background-color: var(--bg-ivory);
+      border-bottom: 1px solid var(--rule-section);
+      padding: 24px 6vw 32px;
+      z-index: 30;
+      box-shadow: 0 20px 40px rgba(48, 48, 45, 0.08);
+    }
+
+    .mobile-menu.is-open {
+      display: block;
+    }
+
+    .mobile-menu ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .mobile-menu a {
+      font-size: 16px;
+      line-height: 24px;
+      color: var(--ink-main);
+    }
+
+    /* Hero Copy */
+    .hero-inner {
+      position: relative;
+      z-index: 5;
+      padding-top: 64px;
+      padding-left: 45px;
+      padding-bottom: 80px;
+    }
+
+    .hero-copy {
+      max-width: 620px;
+    }
+
+    .hero-line-wrap {
+      display: block;
+      overflow: hidden;
+      padding-bottom: 4px;
+      margin-bottom: -4px;
+    }
+
+    .hero-line {
+      display: block;
+      transform: translateY(0);
+      opacity: 1;
+      transition: transform 700ms var(--ease-out-soft), opacity 700ms var(--ease-out-soft);
+    }
+
+    .js-animate .hero-line {
+      transform: translateY(105%);
+      opacity: 0;
+    }
+
+    .js-animate .hero-copy.is-loaded .hero-line {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .hero-copy.is-loaded .hero-line-wrap:nth-child(1) .hero-line { transition-delay: 200ms; }
+    .hero-copy.is-loaded .hero-line-wrap:nth-child(2) .hero-line { transition-delay: 300ms; }
+    .hero-copy.is-loaded .hero-line-wrap:nth-child(3) .hero-line { transition-delay: 400ms; }
+
+    .hero-lead {
+      margin-top: 18px;
+      max-width: 445px;
+      font-size: 18px;
+      line-height: 26px;
+      color: var(--ink-hero-lead);
+      opacity: 1;
+      transition: opacity 400ms ease;
+    }
+
+    .hero-actions {
+      margin-top: 30px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      opacity: 1;
+      transition: opacity 400ms ease;
+    }
+
+    .js-animate .hero-lead,
+    .js-animate .hero-actions {
+      opacity: 0;
+    }
+
+    .js-animate .hero-copy.is-loaded .hero-lead,
+    .js-animate .hero-copy.is-loaded .hero-actions {
+      opacity: 1;
+      transition-delay: 650ms;
+    }
+
+    /* Section 2: Problem */
+    .problem-section {
+      padding-top: 125px;
+      padding-bottom: 40px;
+      text-align: center;
+    }
+
+    .problem-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .problem-header .h-section {
+      margin-top: 18px;
+      max-width: 780px;
+    }
+
+    .problem-lede {
+      margin-top: 20px;
+      max-width: 630px;
+      font-size: 17px;
+      line-height: 25px;
+      color: var(--ink-problem-lede);
+    }
+
+    .collage-stage {
+      position: relative;
+      width: 100%;
+      height: 600px;
+      margin-top: 15px;
+    }
+
+    .collage-item {
+      position: absolute;
+      border-radius: 15px;
+      overflow: hidden;
+      box-shadow: 0 15px 25px rgba(72, 62, 48, 0.08);
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transition: transform 600ms var(--ease-out-soft), opacity 600ms var(--ease-out-soft);
+    }
+
+    .js-animate .collage-item {
+      opacity: 0;
+      transform: translateY(-12px) scale(0.97);
+    }
+
+    .js-animate .collage-stage.is-visible .collage-item {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .collage-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .collage-1 { left: 0; top: 70px; width: 75px; height: 125px; }
+    .collage-2 { left: 8%; top: 145px; width: 110px; height: 190px; }
+    .collage-3 { left: 22%; top: 70px; width: 110px; height: 190px; }
+    .collage-5 { left: 78%; top: 350px; width: 145px; height: 100px; }
+    .collage-6 { left: 65%; top: 455px; width: 145px; height: 100px; }
+    .collage-7 { right: 0; top: 100px; width: 195px; height: 145px; }
+
+    .collage-card {
+      position: absolute;
+      left: 39%;
+      top: 45px;
+      width: 210px;
+      min-height: 205px;
+      background-color: var(--ui-white);
+      border-radius: 8px;
+      padding: 16px;
+      text-align: left;
+      box-shadow: 0 10px 20px rgba(48, 48, 45, 0.06), 0 15px 25px rgba(72, 62, 48, 0.08);
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transition: transform 600ms var(--ease-out-soft), opacity 600ms var(--ease-out-soft);
+      z-index: 4;
+    }
+
+    .js-animate .collage-card {
+      opacity: 0;
+      transform: translateY(-12px) scale(0.97);
+    }
+
+    .js-animate .collage-stage.is-visible .collage-card {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .collage-card-img {
+      width: 100%;
+      height: 112px;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .collage-card-img img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .collage-card-title {
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 700;
+      color: var(--ui-ink);
+    }
+
+    .collage-card-sub {
+      font-size: 9px;
+      line-height: 13px;
+      color: var(--ui-sub-2);
+      margin-top: 2px;
+    }
+
+    .collage-card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      gap: 6px;
+    }
+
+    .chip-compare {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background-color: var(--ui-strip);
+      border: 1px solid var(--ui-divider);
+      border-radius: 20px;
+      padding: 4px 8px;
+      font-size: 9px;
+      color: var(--ui-ink);
+    }
+
+    .chip-compare svg {
+      width: 10px;
+      height: 10px;
+    }
+
+    .chip-save {
+      display: inline-flex;
+      align-items: center;
+      background-color: var(--ui-pill);
+      border-radius: 20px;
+      padding: 4px 9px;
+      font-size: 9px;
+      font-weight: 500;
+      color: var(--ui-ink);
+      transition: background-color 150ms ease;
+    }
+
+    .chip-save:hover {
+      background-color: #e9e7e0;
+    }
+
+    .problem-caption {
+      margin-top: 28px;
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--ink-caption);
+    }
+
+    /* Section 3: Journey */
+    .journey-section {
+      padding-top: 130px;
+      padding-bottom: 60px;
+    }
+
+    .section-header-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      padding-bottom: 30px;
+      border-bottom: 1px solid var(--rule-section);
+    }
+
+    .journey-grid {
+      margin-top: 80px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 40px;
+    }
+
+    .journey-copy {
+      width: 510px;
+      flex-shrink: 0;
+      opacity: 1;
+      transition: opacity 500ms ease;
+    }
+
+    .js-animate .journey-copy {
+      opacity: 0;
+    }
+
+    .js-animate .journey-copy.is-visible {
+      opacity: 1;
+    }
+
+    .journey-kicker {
+      font-size: 17px;
+      line-height: 25px;
+      font-weight: 500;
+      color: var(--ink-main);
+    }
+
+    .journey-intro {
+      margin-top: 18px;
+      font-size: 16px;
+      line-height: 23px;
+      color: var(--ink-main);
+    }
+
+    .journey-rows {
+      margin-top: 140px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .journey-row {
+      display: grid;
+      grid-template-columns: 90px 1fr;
+      gap: 40px;
+      align-items: baseline;
+    }
+
+    .journey-row-title {
+      font-size: 16px;
+      line-height: 23px;
+      font-weight: 500;
+      color: var(--ink-main);
+    }
+
+    .journey-row-desc {
+      font-size: 15px;
+      line-height: 22px;
+      color: var(--ink-stage-desc);
+    }
+
+    .journey-staircase {
+      display: flex;
+      align-items: flex-start;
+      gap: 28px;
+      padding-bottom: 320px;
+    }
+
+    .stage-card {
+      width: 175px;
+      flex-shrink: 0;
+      will-change: transform;
+    }
+
+    .stage-card:nth-child(1) { margin-top: 0; }
+    .stage-card:nth-child(2) { margin-top: 102px; }
+    .stage-card:nth-child(3) { margin-top: 204px; }
+    .stage-card:nth-child(4) { margin-top: 306px; }
+
+    .stage-img-wrap {
+      width: 175px;
+      height: 175px;
+      border-radius: 18px;
+      overflow: hidden;
+      background-color: var(--bg-stone);
+    }
+
+    .stage-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 250ms ease;
+    }
+
+    .stage-card:hover .stage-img-wrap img {
+      transform: scale(1.03);
+    }
+
+    .stage-caption {
+      margin-top: 16px;
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--ink-main);
+    }
+
+    /* Section 4: Product Showcase */
+    .showcase-section {
+      padding: 125px 0;
+    }
+
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: 560px 1fr;
+      gap: 70px;
+      align-items: start;
+    }
+
+    .showcase-copy .h-section {
+      max-width: 520px;
+    }
+
+    .showcase-lead {
+      margin-top: 22px;
+      font-size: 17px;
+      line-height: 25px;
+      color: var(--ink-main);
+    }
+
+    .showcase-cta {
+      margin-top: 30px;
+    }
+
+    .showcase-features {
+      margin-top: 65px;
+      display: flex;
+      flex-direction: column;
+      gap: 65px;
+    }
+
+    .feature-item-title {
+      font-size: 16px;
+      line-height: 23px;
+      font-weight: 500;
+      color: var(--ink-main);
+      margin-bottom: 6px;
+    }
+
+    .feature-item-desc {
+      font-size: 15px;
+      line-height: 22px;
+      color: var(--ink-stage-desc);
+      max-width: 420px;
+    }
+
+    .feature-divider {
+      padding-bottom: 30px;
+      border-bottom: 1px solid var(--rule-section);
+    }
+
+    /* Browser Plinth & Window */
+    .browser-col {
+      display: flex;
+      justify-content: flex-end;
+      overflow: visible;
+    }
+
+    .browser-plinth {
+      background-color: var(--bg-ivory);
+      padding-bottom: 40px;
+      width: 865px;
+      max-width: 100%;
+    }
+
+    .browser-window {
+      width: 100%;
+      height: 600px;
+      background-color: var(--ui-white);
+      border-radius: 12px 12px 4px 4px;
+      box-shadow: 0 24px 48px rgba(34, 34, 30, 0.22), 0 0 0 2px #dddddd;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(0);
+      opacity: 1;
+      transition: transform 800ms var(--ease-out-soft), opacity 800ms var(--ease-out-soft);
+    }
+
+    .js-animate .browser-window {
+      transform: translateY(32px);
+      opacity: 0;
+    }
+
+    .js-animate .browser-window.is-visible {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .browser-topbar {
+      height: 30px;
+      background-color: var(--ui-topbar);
+      border-bottom: 1px solid var(--ui-divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      flex-shrink: 0;
+    }
+
+    .browser-dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .browser-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--ui-dot);
+    }
+
+    .browser-url {
+      font-size: 8px;
+      color: var(--ui-sub-3);
+      letter-spacing: 0.2px;
+    }
+
+    .browser-top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ui-avatar-sm {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      overflow: hidden;
+      background-color: var(--ui-avatar);
+    }
+
+    .ui-avatar-sm img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .ui-help-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background-color: var(--ui-white);
+      border: 1px solid var(--ui-divider);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ui-sub-1);
+    }
+
+    .ui-help-btn svg {
+      width: 11px;
+      height: 11px;
+    }
+
+    .browser-body {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+
+    .browser-rail {
+      width: 34px;
+      background-color: var(--ui-rail);
+      border-right: 1px solid var(--ui-divider);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      flex-shrink: 0;
+    }
+
+    .rail-top {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .rail-mark {
+      font-family: var(--font-wordmark);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-wordmark);
+      margin-bottom: 4px;
+    }
+
+    .rail-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ui-sub-2);
+    }
+
+    .rail-icon.is-active {
+      background-color: var(--ui-white);
+      color: var(--ui-ink);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    .rail-icon svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .rail-help {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background-color: var(--ui-white);
+      border: 1px solid var(--ui-divider);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ui-sub-1);
+    }
+
+    .rail-help svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    .browser-main {
+      width: 62%;
+      border-right: 1px solid var(--ui-divider);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .ui-panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ui-ink);
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--ui-divider);
+    }
+
+    .ui-customer-strip {
+      margin-top: 12px;
+      background-color: var(--ui-strip);
+      border: 1px solid var(--ui-divider);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ui-strip-label {
+      font-size: 8px;
+      color: var(--ui-sub-2);
+    }
+
+    .ui-strip-val {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ui-ink);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .ui-green-badge {
+      font-size: 8px;
+      font-weight: 600;
+      color: var(--ui-green);
+    }
+
+    .ui-filters {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .ui-filter-input {
+      flex: 1;
+      height: 24px;
+      background-color: var(--ui-filter-bg);
+      border: 1px solid var(--ui-divider);
+      border-radius: 5px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 8px;
+      color: var(--ui-sub-3);
+    }
+
+    .ui-filter-input svg {
+      width: 10px;
+      height: 10px;
+    }
+
+    .ui-filter-select {
+      width: 82px;
+      height: 24px;
+      background-color: var(--ui-filter-bg);
+      border: 1px solid var(--ui-divider);
+      border-radius: 5px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 8px;
+      color: var(--ui-sub-1);
+    }
+
+    .ui-table {
+      margin-top: 12px;
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9px;
+      position: relative;
+    }
+
+    .ui-table th {
+      text-align: left;
+      font-weight: 500;
+      color: var(--ui-sub-3);
+      font-size: 8px;
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--ui-table-line);
+    }
+
+    .ui-table td {
+      padding: 11px 4px;
+      border-bottom: 1px solid var(--ui-table-line);
+      color: var(--ui-ink);
+    }
+
+    .ui-table tbody tr {
+      cursor: pointer;
+      transition: background-color 150ms ease;
+    }
+
+    .ui-table tbody tr:hover,
+    .ui-table tbody tr.is-selected {
+      background-color: var(--ui-strip);
+    }
+
+    .ui-status-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background-color: var(--ui-pill);
+      font-size: 7px;
+      color: var(--ui-sub-1);
+    }
+
+    /* Dora Pointer */
+    .dora-pointer {
+      position: absolute;
+      left: 195px;
+      top: 192px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      pointer-events: none;
+      z-index: 6;
+      transform: translateY(0);
+      transition: transform 600ms var(--ease-out-soft);
+    }
+
+    .dora-pointer.is-glided {
+      transform: translateY(40px);
+    }
+
+    .dora-cursor-circle {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background-color: var(--ui-pointer);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(75, 127, 189, 0.35);
+    }
+
+    .dora-cursor-circle svg {
+      width: 10px;
+      height: 10px;
+    }
+
+    .dora-tag {
+      background-color: var(--ui-white);
+      color: var(--ui-ink);
+      font-size: 8px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+      border: 1px solid var(--ui-divider);
+    }
+
+    /* Browser Right Details */
+    .browser-details {
+      width: 38%;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .details-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ui-ink);
+    }
+
+    .details-sub {
+      font-size: 8px;
+      color: var(--ui-sub-2);
+      margin-top: 2px;
+    }
+
+    .swatch-grid {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .swatch-tile {
+      background-color: var(--ui-swatch-bg);
+      border: 1px solid var(--ui-swatch-border);
+      border-radius: 5px;
+      padding: 7px;
+      text-align: left;
+      transition: border-color 150ms ease;
+    }
+
+    .swatch-tile.is-active {
+      border-color: var(--ui-swatch-ring);
+      box-shadow: 0 0 0 1px var(--ui-swatch-ring);
+    }
+
+    .swatch-chip {
+      height: 36px;
+      border-radius: 3px;
+      margin-bottom: 5px;
+    }
+
+    .swatch-name {
+      font-size: 8px;
+      color: var(--ui-ink);
+      font-weight: 500;
+    }
+
+    .details-section-label {
+      margin-top: 14px;
+      font-size: 8px;
+      font-weight: 700;
+      color: var(--ui-ink);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .details-desc {
+      margin-top: 5px;
+      font-size: 8px;
+      line-height: 13px;
+      color: var(--ui-sub-1);
+    }
+
+    .details-attrs {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .details-attr-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--ui-table-line);
+    }
+
+    .details-attr-key { color: var(--ui-sub-3); }
+    .details-attr-val { color: var(--ui-ink); font-weight: 500; }
+
+    .details-save-btn {
+      margin-top: auto;
+      width: 100%;
+      height: 30px;
+      background-color: var(--btn-black);
+      color: #ffffff;
+      border-radius: 6px;
+      font-size: 9px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 150ms ease;
+    }
+
+    .details-save-btn:hover {
+      background-color: var(--btn-black-hover);
+    }
+
+    /* Section 5: Showroom Strip */
+    .showroom-section {
+      padding-top: 125px;
+      padding-bottom: 100px;
+      overflow: hidden;
+    }
+
+    .strip-arrows {
+      display: flex;
+      gap: 12px;
+    }
+
+    .arrow-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--rule-arrow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-main);
+      transition: background-color 180ms ease, border-color 180ms ease;
+    }
+
+    .arrow-circle:hover {
+      background-color: var(--bg-stone);
+      border-color: var(--ink-main);
+    }
+
+    .arrow-circle svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .strip-viewport {
+      margin-top: 60px;
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .strip-track {
+      display: flex;
+      gap: 15px;
+      width: max-content;
+      will-change: transform;
+    }
+
+    .strip-card {
+      width: 332px;
+      height: 332px;
+      border-radius: 18px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background-color: var(--bg-stone);
+    }
+
+    .strip-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 250ms ease;
+    }
+
+    .strip-card:hover img {
+      transform: scale(1.03);
+    }
+
+    .strip-caption {
+      margin-top: 65px;
+      text-align: center;
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--ink-main);
+      max-width: 780px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .strip-caption-sub {
+      display: block;
+      margin-top: 4px;
+      color: var(--ink-caption);
+    }
+
+    /* Section 6: Customer Experience */
+    .customer-band-wrap {
+      padding: 0 24px;
+    }
+
+    .customer-band {
+      background-color: var(--bg-stone);
+      border-radius: 28px;
+      min-height: 1060px;
+      padding: 100px 0;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .customer-grid {
+      display: grid;
+      grid-template-columns: 480px 1fr;
+      gap: 80px;
+      align-items: center;
+    }
+
+    .customer-copy .h-customer {
+      margin-top: 14px;
+    }
+
+    .customer-lead {
+      margin-top: 18px;
+      font-size: 17px;
+      line-height: 25px;
+      color: var(--ink-main);
+    }
+
+    .customer-cta {
+      margin-top: 26px;
+    }
+
+    .customer-included-label {
+      margin-top: 30px;
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--ink-included);
+    }
+
+    .customer-checks {
+      margin-top: 16px;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .customer-check-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 16px;
+      line-height: 23px;
+      color: var(--ink-main);
+    }
+
+    .check-disc {
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background-color: var(--mark-check);
+      color: var(--mark-tick);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .check-disc svg {
+      width: 10px;
+      height: 10px;
+      stroke-width: 2.5;
+    }
+
+    /* Device Stage */
+    .device-stage {
+      position: relative;
+      height: 520px;
+      width: 100%;
+    }
+
+    .stage-desktop {
+      position: absolute;
+      left: 36px;
+      bottom: 0;
+      width: 735px;
+      height: 475px;
+      background-color: var(--ui-white);
+      border-radius: 8px 8px 4px 4px;
+      box-shadow: 0 20px 44px rgba(48, 48, 45, 0.14);
+      overflow: hidden;
+      transform: translateY(0);
+      opacity: 1;
+      transition: transform 700ms var(--ease-out-soft), opacity 700ms var(--ease-out-soft);
+    }
+
+    .js-animate .stage-desktop {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+
+    .js-animate .device-stage.is-visible .stage-desktop {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .desktop-room-bg {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .desktop-room-bg img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .desktop-room-header {
+      position: absolute;
+      top: 18px;
+      left: 22px;
+      background-color: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(6px);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ui-ink);
+    }
+
+    .desktop-kitchen-card {
+      position: absolute;
+      top: 56px;
+      left: 220px;
+      width: 230px;
+      background-color: var(--ui-white);
+      border-radius: 8px;
+      padding: 16px;
+      box-shadow: 0 10px 20px rgba(48, 48, 45, 0.12);
+    }
+
+    .desktop-kitchen-card h4 {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ui-ink);
+    }
+
+    .desktop-kitchen-card p {
+      margin-top: 4px;
+      font-size: 9px;
+      line-height: 14px;
+      color: var(--ui-sub-1);
+    }
+
+    .kitchen-stats {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 8px;
+      color: var(--ui-sub-2);
+    }
+
+    .kitchen-stats span {
+      background-color: var(--ui-strip);
+      padding: 4px 6px;
+      border-radius: 4px;
+      color: var(--ui-ink);
+      font-weight: 500;
+    }
+
+    .kitchen-explore-btn {
+      margin-top: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--btn-black);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 6px 12px;
+      font-size: 9px;
+      font-weight: 500;
+    }
+
+    /* Floating Flooring Menu */
+    .floating-flooring {
+      position: absolute;
+      left: 0;
+      top: 90px;
+      width: 262px;
+      background-color: var(--ui-white);
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 10px 20px rgba(48, 48, 45, 0.08);
+      z-index: 4;
+      transform: translateX(0);
+      opacity: 1;
+      transition: transform 450ms var(--ease-out-soft) 250ms, opacity 450ms ease 250ms;
+    }
+
+    .js-animate .floating-flooring {
+      transform: translateX(-12px);
+      opacity: 0;
+    }
+
+    .js-animate .device-stage.is-visible .floating-flooring {
+      transform: translateX(0);
+      opacity: 1;
+    }
+
+    .floating-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ui-ink);
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--ui-divider);
+    }
+
+    .flooring-item {
+      padding: 9px 0;
+      border-bottom: 1px solid var(--ui-table-line);
+    }
+
+    .flooring-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .flooring-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--ui-ink);
+    }
+
+    .flooring-sub {
+      font-size: 8px;
+      color: var(--ui-sub-2);
+      margin-top: 2px;
+    }
+
+    .flooring-pills {
+      margin-top: 7px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-pill {
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 8px;
+      background-color: var(--ui-pill);
+      color: var(--ui-ink);
+    }
+
+    .mini-pill-dark {
+      background-color: var(--btn-black);
+      color: #ffffff;
+    }
+
+    /* Floating Complete Look */
+    .floating-complete {
+      position: absolute;
+      left: 110px;
+      bottom: 16px;
+      width: 400px;
+      background-color: var(--ui-white);
+      border-radius: 8px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 20px rgba(48, 48, 45, 0.1);
+      z-index: 5;
+      transform: translateY(0);
+      opacity: 1;
+      transition: transform 450ms var(--ease-out-soft) 320ms, opacity 450ms ease 320ms;
+    }
+
+    .js-animate .floating-complete {
+      transform: translateY(12px);
+      opacity: 0;
+    }
+
+    .js-animate .device-stage.is-visible .floating-complete {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .complete-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 10px;
+    }
+
+    .complete-head strong {
+      font-size: 10px;
+      color: var(--ui-ink);
+    }
+
+    .complete-head span {
+      font-size: 8px;
+      color: var(--ui-sub-2);
+    }
+
+    .complete-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .complete-item img {
+      width: 100%;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 4px;
+      margin-bottom: 4px;
+    }
+
+    .complete-name {
+      font-size: 7px;
+      color: var(--ui-sub-1);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .complete-price {
+      font-size: 8px;
+      font-weight: 600;
+      color: var(--ui-ink);
+    }
+
+    /* Phone Device */
+    .stage-phone {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 248px;
+      aspect-ratio: 248 / 518;
+      background-color: var(--phone-bezel);
+      border-radius: 38px;
+      padding: 6px;
+      box-shadow: 0 24px 48px rgba(17, 17, 17, 0.25);
+      z-index: 6;
+      transform: translateY(0);
+      opacity: 1;
+      transition: transform 700ms var(--ease-out-soft) 150ms, opacity 700ms var(--ease-out-soft) 150ms;
+    }
+
+    .js-animate .stage-phone {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+
+    .js-animate .device-stage.is-visible .stage-phone {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .phone-screen {
+      width: 100%;
+      height: 100%;
+      background-color: var(--ui-white);
+      border-radius: 32px;
+      padding: 10px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .phone-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--ui-ink);
+      margin-bottom: 8px;
+    }
+
+    .phone-island {
+      width: 64px;
+      height: 16px;
+      border-radius: 10px;
+      background-color: var(--phone-island);
+    }
+
+    .phone-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .phone-brand {
+      font-family: var(--font-wordmark);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-wordmark);
+    }
+
+    .phone-nav-icons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ui-ink);
+    }
+
+    .phone-nav-icons svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .phone-search {
+      height: 24px;
+      background-color: var(--phone-search);
+      border-radius: 12px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 9px;
+      color: var(--ui-sub-3);
+      margin-bottom: 10px;
+    }
+
+    .phone-search svg {
+      width: 10px;
+      height: 10px;
+    }
+
+    .phone-greeting {
+      font-size: 17px;
+      line-height: 20px;
+      font-weight: 700;
+      color: var(--ui-ink);
+    }
+
+    .phone-sub {
+      margin-top: 3px;
+      font-size: 10px;
+      line-height: 13px;
+      color: var(--ui-sub-2);
+    }
+
+    .phone-tabs {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .phone-chip-active {
+      background-color: var(--phone-chip-bg);
+      color: var(--phone-chip-ink);
+      font-size: 8px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 12px;
+    }
+
+    .phone-chip-link {
+      font-size: 8px;
+      color: var(--ui-sub-3);
+    }
+
+    .phone-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .phone-card {
+      border: 1px solid var(--phone-border);
+      border-radius: 7px;
+      padding: 7px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .phone-card img {
+      width: 36px;
+      height: 36px;
+      border-radius: 5px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .phone-card-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .phone-card-title {
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--ui-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .phone-card-meta {
+      font-size: 7px;
+      color: var(--ui-sub-2);
+    }
+
+    .phone-card-price {
+      font-size: 8px;
+      font-weight: 600;
+      color: var(--ui-ink);
+      margin-top: 1px;
+    }
+
+    .phone-add-chip {
+      background-color: var(--phone-chip-bg);
+      color: var(--phone-chip-ink);
+      font-size: 8px;
+      padding: 3px 7px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+
+    .phone-recent-label {
+      margin-top: 10px;
+      margin-bottom: 6px;
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--ui-ink);
+    }
+
+    .phone-recent-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .phone-recent-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .phone-recent-row img {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      object-fit: cover;
+    }
+
+    .phone-home-bar {
+      margin-top: auto;
+      width: 82px;
+      height: 4px;
+      border-radius: 2px;
+      background-color: #111111;
+      align-self: center;
+    }
+
+    /* Section 7: Testimonial */
+    .testimonial-section {
+      padding: 125px 0;
+    }
+
+    .testimonial-grid {
+      display: grid;
+      grid-template-columns: 245px 1fr;
+      gap: 55px;
+      align-items: start;
+      padding-bottom: 80px;
+      border-bottom: 1px solid var(--rule-section);
+    }
+
+    .testimonial-portrait {
+      width: 245px;
+      height: 245px;
+      border-radius: 18px;
+      overflow: hidden;
+      background-color: var(--bg-stone);
+    }
+
+    .testimonial-portrait img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .testimonial-quote {
+      font-family: var(--font-serif);
+      font-size: 34px;
+      line-height: 41px;
+      font-weight: 400;
+      letter-spacing: -0.5px;
+      color: var(--ink-main);
+      max-width: 820px;
+      transition: opacity 250ms ease;
+    }
+
+    .testimonial-author {
+      margin-top: 28px;
+      font-size: 16px;
+      line-height: 23px;
+      font-weight: 500;
+      color: var(--ink-main);
+    }
+
+    .testimonial-role {
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--ink-role);
+    }
+
+    .testimonial-arrows {
+      margin-top: 30px;
+      display: flex;
+      gap: 12px;
+    }
+
+    .arrow-circle-dark {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--mark-dark-arrow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--mark-dark-arrow);
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    .arrow-circle-dark:hover {
+      background-color: var(--mark-dark-arrow);
+      color: #ffffff;
+    }
+
+    .arrow-circle-dark svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* Section 8: Closing CTA */
+    .closing-section {
+      position: relative;
+      width: 100%;
+      min-height: 780px;
+      background-color: var(--bg-sage);
+      border-radius: 0 0 25px 25px;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      padding: 125px 0;
+    }
+
+    .closing-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
+    .closing-bg img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .closing-glow {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(253, 253, 248, 0.92) 0%, rgba(253, 253, 248, 0.78) 38%, rgba(48, 48, 45, 0.25) 70%, rgba(48, 48, 45, 0.45) 100%);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .closing-inner {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 40px;
+    }
+
+    .closing-copy {
+      max-width: 560px;
+    }
+
+    .closing-lead {
+      margin-top: 25px;
+      font-size: 17px;
+      line-height: 25px;
+      color: var(--ink-main);
+    }
+
+    .closing-cta {
+      margin-top: 30px;
+    }
+
+    .closing-footer-nav {
+      display: flex;
+      align-items: center;
+      gap: 45px;
+      padding-bottom: 6px;
+    }
+
+    .closing-footer-nav .wordmark {
+      color: #ffffff;
+    }
+
+    .closing-footer-links {
+      display: flex;
+      align-items: center;
+      gap: 45px;
+      list-style: none;
+    }
+
+    .closing-footer-links a {
+      font-size: 14px;
+      line-height: 20px;
+      color: #ffffff;
+      opacity: 0.92;
+      transition: opacity 180ms ease;
+    }
+
+    .closing-footer-links a:hover {
+      opacity: 1;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    /* Walkthrough Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: rgba(29, 29, 26, 0.48);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal-card {
+      background-color: var(--bg-ivory);
+      border-radius: 18px;
+      padding: 36px;
+      width: 100%;
+      max-width: 460px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.18);
+      position: relative;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-main);
+    }
+
+    .modal-close:hover {
+      background-color: var(--bg-stone);
+    }
+
+    .modal-card h3 {
+      font-family: var(--font-serif);
+      font-size: 36px;
+      line-height: 42px;
+      font-weight: 400;
+      color: var(--ink-main);
+    }
+
+    .modal-card p {
+      margin-top: 8px;
+      font-size: 15px;
+      line-height: 22px;
+      color: var(--ink-stage-desc);
+    }
+
+    .modal-form {
+      margin-top: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-main);
+      margin-bottom: 5px;
+    }
+
+    .modal-field input {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--rule-arrow);
+      background-color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      color: var(--ink-main);
+    }
+
+    .modal-field input:focus {
+      outline: 2px solid var(--ink-main);
+      outline-offset: 1px;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1100px) {
+      .nav-links {
+        gap: 18px;
+      }
+
+      .journey-copy {
+        width: 420px;
+      }
+
+      .journey-staircase {
+        gap: 20px;
+      }
+
+      .stage-card,
+      .stage-img-wrap {
+        width: 145px;
+      }
+
+      .stage-img-wrap {
+        height: 145px;
+      }
+
+      .showcase-grid {
+        grid-template-columns: 440px 1fr;
+        gap: 35px;
+      }
+
+      .customer-grid {
+        grid-template-columns: 400px 1fr;
+        gap: 40px;
+      }
+
+      .testimonial-grid {
+        grid-template-columns: 200px 1fr;
+      }
+
+      .testimonial-portrait {
+        width: 200px;
+        height: 200px;
+      }
+
+      .testimonial-quote {
+        font-size: 30px;
+        line-height: 37px;
+      }
+    }
+
+    @media (max-width: 800px) {
+      :root {
+        --col-width: 92vw;
+      }
+
+      .nav-links,
+      .nav-right .btn-black {
+        display: none;
+      }
+
+      .menu-toggle {
+        display: inline-flex;
+      }
+
+      .hero {
+        min-height: 1000px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .hero-glow {
+        display: none;
+      }
+
+      .hero-inner {
+        padding-top: 40px;
+        padding-left: 0;
+        padding-bottom: 40px;
+      }
+
+      .h-hero {
+        font-size: 48px;
+        line-height: 54px;
+      }
+
+      .hero-photo-wrap {
+        position: relative;
+        width: 100%;
+        height: 500px;
+        margin-top: auto;
+      }
+
+      .h-section {
+        font-size: 38px;
+        line-height: 44px;
+      }
+
+      .h-customer {
+        font-size: 36px;
+        line-height: 44px;
+      }
+
+      .h-closing {
+        font-size: 42px;
+        line-height: 48px;
+      }
+
+      .collage-stage {
+        height: 420px;
+      }
+
+      .collage-1 { width: 55px; height: 90px; top: 30px; }
+      .collage-2 { width: 80px; height: 130px; top: 110px; }
+      .collage-3 { width: 80px; height: 130px; top: 30px; }
+      .collage-card { left: 26%; top: 55px; width: 180px; }
+      .collage-5 { width: 100px; height: 70px; top: 270px; left: 68%; }
+      .collage-6 { width: 100px; height: 70px; top: 340px; left: 48%; }
+      .collage-7 { width: 115px; height: 90px; top: 60px; }
+
+      .section-header-row {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .journey-grid {
+        flex-direction: column;
+      }
+
+      .journey-copy {
+        width: 100%;
+      }
+
+      .journey-rows {
+        margin-top: 48px;
+      }
+
+      .journey-row {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+
+      .journey-staircase {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        width: 100%;
+        padding-bottom: 0;
+      }
+
+      .stage-card {
+        width: 100%;
+        margin-top: 0 !important;
+        transform: none !important;
+      }
+
+      .stage-img-wrap {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1 / 1;
+      }
+
+      .showcase-grid {
+        grid-template-columns: 1fr;
+        gap: 48px;
+      }
+
+      .browser-window {
+        height: auto;
+      }
+
+      .browser-body {
+        flex-direction: column;
+      }
+
+      .browser-rail {
+        display: none;
+      }
+
+      .browser-main,
+      .browser-details {
+        width: 100%;
+        border-right: none;
+      }
+
+      .strip-viewport {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      .strip-card {
+        width: 230px;
+        height: 230px;
+      }
+
+      .customer-band-wrap {
+        padding: 0 12px;
+      }
+
+      .customer-band {
+        min-height: auto;
+        padding: 64px 0;
+      }
+
+      .customer-grid {
+        grid-template-columns: 1fr;
+        gap: 48px;
+      }
+
+      .device-stage {
+        height: auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
+      }
+
+      .stage-desktop {
+        position: relative;
+        left: 0;
+        width: 100%;
+        height: 360px;
+      }
+
+      .floating-flooring,
+      .floating-complete {
+        display: none;
+      }
+
+      .stage-phone {
+        position: relative;
+        right: auto;
+        top: auto;
+      }
+
+      .testimonial-grid {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
+
+      .closing-section {
+        min-height: 620px;
+        padding: 64px 0;
+      }
+
+      .closing-inner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 40px;
+      }
+
+      .closing-footer-nav,
+      .closing-footer-links {
+        flex-wrap: wrap;
+        gap: 20px;
+      }
+    }
+
+    /* Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      .js-animate .hero-photo-clip,
+      .js-animate .hero-photo-wrap img,
+      .js-animate .hero-line,
+      .js-animate .hero-lead,
+      .js-animate .hero-actions,
+      .js-animate .collage-item,
+      .js-animate .collage-card,
+      .js-animate .journey-copy,
+      .js-animate .browser-window,
+      .js-animate .stage-desktop,
+      .js-animate .stage-phone,
+      .js-animate .floating-flooring,
+      .js-animate .floating-complete {
+        clip-path: none !important;
+        transform: none !important;
+        opacity: 1 !important;
+        transition: none !important;
+      }
+
+      .stage-card {
+        transform: none !important;
+      }
+
+      .nav-link::after,
+      .btn {
+        transition-duration: 150ms;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Announcement Bar -->
+  <div class="announcement-bar">
+    <a href="#experience">Vizora Raises $2.7M to Transform Showroom Experiences <span class="ann-arrow">→</span></a>
+  </div>
+
+  <!-- Hero Section -->
+  <header class="hero">
+    <div class="hero-photo-wrap" id="heroPhoto">
+      <div class="hero-photo-clip">
+        <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/0.jpg" data-img="0" alt="A woman in a pale blue shirt at a cream kitchen island with dark veined stone backsplash, black tap, olive stools, grey cabinetry and a leafy plant in soft natural daylight">
+      </div>
+    </div>
+    <div class="hero-glow" aria-hidden="true"></div>
+
+    <!-- Navigation -->
+    <div class="nav-wrap">
+      <div class="container">
+        <nav class="nav-bar" aria-label="Primary">
+          <a href="#" class="wordmark">Vizora</a>
+
+          <ul class="nav-links">
+            <li><a href="#showcase" class="nav-link">Platform</a></li>
+            <li>
+              <a href="#showrooms" class="nav-link">
+                Solutions
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </a>
+            </li>
+            <li>
+              <a href="#experience" class="nav-link">
+                Resources
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </a>
+            </li>
+            <li>
+              <a href="#testimonial" class="nav-link">
+                Company
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </a>
+            </li>
+            <li><a href="#closing" class="nav-link">Pricing</a></li>
+          </ul>
+
+          <div class="nav-right">
+            <button type="button" class="btn btn-black js-open-modal">Book a walkthrough</button>
+            <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle navigation" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="7" x2="21" y2="7"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="17" x2="21" y2="17"></line></svg>
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <div class="mobile-menu" id="mobileMenu">
+        <ul>
+          <li><a href="#showcase">Platform</a></li>
+          <li><a href="#showrooms">Solutions</a></li>
+          <li><a href="#experience">Resources</a></li>
+          <li><a href="#testimonial">Company</a></li>
+          <li><a href="#closing">Pricing</a></li>
+        </ul>
+        <button type="button" class="btn btn-black js-open-modal" style="width: 100%;">Book a walkthrough</button>
+      </div>
+    </div>
+
+    <!-- Hero Copy -->
+    <div class="container">
+      <div class="hero-inner">
+        <div class="hero-copy" id="heroCopy">
+          <h1 class="h-hero">
+            <span class="hero-line-wrap"><span class="hero-line">Every selection</span></span>
+            <span class="hero-line-wrap"><span class="hero-line">deserves a better</span></span>
+            <span class="hero-line-wrap"><span class="hero-line">way forward.</span></span>
+          </h1>
+          <p class="hero-lead">Bring your showroom conversations, product selections, and customer decisions into one considered experience.</p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-black js-open-modal">Book a walkthrough</button>
+            <a href="#experience" class="btn btn-outline">Explore Vizora</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Section 2: The Problem -->
+    <section class="problem-section" id="problem">
+      <div class="container">
+        <div class="problem-header">
+          <span class="eyebrow">The problem</span>
+          <h2 class="h-section">Good decisions shouldn't get lost between the showroom and home.</h2>
+          <p class="problem-lede">Customers explore multiple materials and finishes. Preferences get scattered across conversations, photographs, and notes. Decisions get delayed when other stakeholders need to review options.</p>
+        </div>
+
+        <div class="collage-stage" id="collageStage">
+          <div class="collage-item collage-1" style="transition-delay: 0ms;">
+            <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/1.jpg" data-img="1" alt="Narrow upright wood-grain material swatch">
+          </div>
+          <div class="collage-item collage-2" style="transition-delay: 70ms;">
+            <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/2.jpg" data-img="2" alt="Pale marble slab with fine grey veining">
+          </div>
+          <div class="collage-item collage-3" style="transition-delay: 140ms;">
+            <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/3.jpg" data-img="3" alt="Dark vertical walnut boards">
+          </div>
+
+          <div class="collage-card" style="transition-delay: 420ms;">
+            <div class="collage-card-img">
+              <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/4.jpg" data-img="4" alt="Pale speckled stone surface sample">
+            </div>
+            <div class="collage-card-title">Stone Surface</div>
+            <div class="collage-card-sub">Granite · Grade A</div>
+            <div class="collage-card-actions">
+              <span class="chip-compare">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle></svg>
+                Compare
+              </span>
+              <button type="button" class="chip-save" id="collageSaveBtn">+ Save</button>
+            </div>
+          </div>
+
+          <div class="collage-item collage-6" style="transition-delay: 210ms;">
+            <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/5.jpg" data-img="6" alt="Warm brown textured material surface">
+          </div>
+          <div class="collage-item collage-5" style="transition-delay: 280ms;">
+            <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/6.jpg" data-img="5" alt="Blush-pink architectural material sample">
+          </div>
+          <div class="collage-item collage-7" style="transition-delay: 350ms;">
+            <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/7.jpg" data-img="7" alt="Pale mottled terrazzo tile">
+          </div>
+        </div>
+
+        <p class="problem-caption">Vizora helps showrooms turn exploration into confident decisions.</p>
+      </div>
+    </section>
+
+    <!-- Section 3: The Vizora Experience (Journey) -->
+    <section class="journey-section" id="experience">
+      <div class="container">
+        <div class="section-header-row">
+          <h2 class="h-section">From first impression to final selection.</h2>
+          <a href="#showcase" class="btn btn-black">See how it works</a>
+        </div>
+
+        <div class="journey-grid">
+          <div class="journey-copy" id="journeyCopy">
+            <p class="journey-kicker">The Vizora Experience</p>
+            <p class="journey-intro">Vizora gives showroom teams a structured way to present products, capture customer preferences, and continue the conversation beyond the visit. Instead of assumptions and lost notes, every selection stays connected to the customer.</p>
+
+            <div class="journey-rows">
+              <div class="journey-row">
+                <div class="journey-row-title">Present</div>
+                <div class="journey-row-desc">Bring your product catalogue and collections into a structured digital showroom.</div>
+              </div>
+              <div class="journey-row">
+                <div class="journey-row-title">Explore</div>
+                <div class="journey-row-desc">Let customers browse products, materials, finishes, and available options.</div>
+              </div>
+              <div class="journey-row">
+                <div class="journey-row-title">Shortlist</div>
+                <div class="journey-row-desc">Capture the exact products and combinations customers want to revisit.</div>
+              </div>
+              <div class="journey-row">
+                <div class="journey-row-title">Continue</div>
+                <div class="journey-row-desc">Keep selections, conversations, and estimates connected beyond the showroom visit.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="journey-staircase" id="journeyStaircase">
+            <div class="stage-card" data-speed="0.06">
+              <div class="stage-img-wrap">
+                <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/8.jpg" data-img="8" alt="Close-up of pale oak planks for Present stage">
+              </div>
+              <div class="stage-caption">Present</div>
+            </div>
+            <div class="stage-card" data-speed="0.12">
+              <div class="stage-img-wrap">
+                <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/9.jpg" data-img="9" alt="White kitchen cabinets with veined stone wall for Explore stage">
+              </div>
+              <div class="stage-caption">Explore</div>
+            </div>
+            <div class="stage-card" data-speed="0.18">
+              <div class="stage-img-wrap">
+                <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/10.jpg" data-img="10" alt="Cream kitchen island with olive stools for Shortlist stage">
+              </div>
+              <div class="stage-caption">Shortlist</div>
+            </div>
+            <div class="stage-card" data-speed="0.24">
+              <div class="stage-img-wrap">
+                <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/11.jpg" data-img="11" alt="Sunlit kitchen with a woman at the counter for Continue stage">
+              </div>
+              <div class="stage-caption">Continue</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Product Showcase -->
+    <section class="showcase-section" id="showcase">
+      <div class="container">
+        <div class="showcase-grid">
+          <div class="showcase-copy">
+            <h2 class="h-section">The details are what move decisions forward.</h2>
+            <p class="showcase-lead">Vizora connects products, configurations, availability, conversations, and selections in one clear workspace. Showroom teams can guide customers with more confidence, while customers can revisit what they liked and move closer to a decision.</p>
+            <div class="showcase-cta">
+              <button type="button" class="btn btn-black js-open-modal">Book a walkthrough</button>
+            </div>
+
+            <div class="showcase-features">
+              <div>
+                <h3 class="feature-item-title">Product Catalogue</h3>
+                <p class="feature-item-desc">Organize products, finishes, materials, and options in a clear digital collection.</p>
+              </div>
+              <div class="feature-divider">
+                <h3 class="feature-item-title">Customer Shortlist</h3>
+                <p class="feature-item-desc">Help customers save the products and combinations they want to consider.</p>
+              </div>
+              <div>
+                <h3 class="feature-item-title">Session Activity</h3>
+                <p class="feature-item-desc">See what customers explored, compared, and saved during the experience.</p>
+              </div>
+              <div>
+                <h3 class="feature-item-title">Estimates &amp; Selections</h3>
+                <p class="feature-item-desc">Connect customer preferences to the next step in the sales process.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="browser-col">
+            <div class="browser-plinth">
+              <div class="browser-window" id="showcaseBrowser" role="region" aria-label="Vizora application interface preview">
+                <div class="browser-topbar">
+                  <div class="browser-dots">
+                    <span class="browser-dot"></span>
+                    <span class="browser-dot"></span>
+                    <span class="browser-dot"></span>
+                  </div>
+                  <div class="browser-url">vizora.com</div>
+                  <div class="browser-top-right">
+                    <div class="ui-avatar-sm">
+                      <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/30.jpg" data-img="12" alt="Showroom consultant Dora McKenna">
+                    </div>
+                    <span class="ui-help-btn" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.2-2.3 3.7"></path><line x1="12" y1="17.5" x2="12.01" y2="17.5"></line></svg>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="browser-body">
+                  <div class="browser-rail" aria-hidden="true">
+                    <div class="rail-top">
+                      <span class="rail-mark">V</span>
+                      <span class="rail-icon is-active">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                      </span>
+                      <span class="rail-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7L6 8z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path></svg>
+                      </span>
+                      <span class="rail-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="14 3 14 9 20 9"></polyline></svg>
+                      </span>
+                      <span class="rail-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20a6 6 0 0 1 12 0"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M16 14.5a4.5 4.5 0 0 1 5 4.5"></path></svg>
+                      </span>
+                      <span class="rail-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon><line x1="12" y1="22" x2="12" y2="12"></line><polyline points="21 7 12 12 3 7"></polyline></svg>
+                      </span>
+                    </div>
+                    <span class="rail-help">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.2-2.3 3.7"></path><line x1="12" y1="17.5" x2="12.01" y2="17.5"></line></svg>
+                    </span>
+                  </div>
+
+                  <div class="browser-main">
+                    <div class="ui-panel-title">Customer Shortlist</div>
+
+                    <div class="ui-customer-strip">
+                      <div>
+                        <div class="ui-strip-label">Customer</div>
+                        <div class="ui-strip-val">Elena &amp; Mark Reid <span class="ui-green-badge">+12.4%</span></div>
+                      </div>
+                      <div style="text-align: right;">
+                        <div class="ui-strip-label">Shortlisted items</div>
+                        <div class="ui-strip-val" style="justify-content: flex-end;">8</div>
+                      </div>
+                    </div>
+
+                    <div class="ui-filters">
+                      <div class="ui-filter-input">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16" y2="16"></line></svg>
+                        Search products...
+                      </div>
+                      <div class="ui-filter-select">
+                        Category
+                        <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                      </div>
+                    </div>
+
+                    <table class="ui-table" aria-label="Shortlisted products">
+                      <thead>
+                        <tr>
+                          <th>Product</th>
+                          <th>Category</th>
+                          <th>Price</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr data-product="Oak Floor L15021" data-cat="Floors · Natural Oak" data-mat="Oak" data-fin="Brushed">
+                          <td>Oak Floor L15021</td>
+                          <td>Floors</td>
+                          <td>$ 149.00/m²</td>
+                          <td><span class="ui-status-pill">Shortlisted</span></td>
+                        </tr>
+                        <tr class="is-selected" data-product="Stone Countertop X9" data-cat="Surfaces · Granite" data-mat="Granite" data-fin="Matte">
+                          <td>Stone Countertop X9</td>
+                          <td>Surfaces</td>
+                          <td>$ 210.00/m²</td>
+                          <td><span class="ui-status-pill">In review</span></td>
+                        </tr>
+                        <tr data-product="Matte Paint M10" data-cat="Paint · Mineral" data-mat="Mineral" data-fin="Matte">
+                          <td>Matte Paint M10</td>
+                          <td>Paint</td>
+                          <td>$ 42.00/kit</td>
+                          <td><span class="ui-status-pill">Shortlisted</span></td>
+                        </tr>
+                        <tr data-product="Walnut Panel W40" data-cat="Surfaces · Walnut" data-mat="Walnut" data-fin="Oiled">
+                          <td>Walnut Panel W40</td>
+                          <td>Surfaces</td>
+                          <td>$ 180.00/m²</td>
+                          <td><span class="ui-status-pill">In review</span></td>
+                        </tr>
+                        <tr data-product="Ceramic Tile T220" data-cat="Floors · Ceramic" data-mat="Ceramic" data-fin="Honed">
+                          <td>Ceramic Tile T220</td>
+                          <td>Floors</td>
+                          <td>$ 96.00/m²</td>
+                          <td><span class="ui-status-pill">Shortlisted</span></td>
+                        </tr>
+                      </tbody>
+                    </table>
+
+                    <div class="dora-pointer" id="doraPointer" aria-hidden="true">
+                      <span class="dora-cursor-circle">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 12 13 9 20 5 3"></polygon></svg>
+                      </span>
+                      <span class="dora-tag">Dora</span>
+                    </div>
+                  </div>
+
+                  <div class="browser-details">
+                    <div class="details-title" id="detailTitle">Stone Countertop X9</div>
+                    <div class="details-sub" id="detailSub">Surfaces · Granite</div>
+
+                    <div class="swatch-grid" id="swatchGrid">
+                      <button type="button" class="swatch-tile is-active">
+                        <div class="swatch-chip" style="background: linear-gradient(135deg, #e7e5df, #d5d2c8);"></div>
+                        <div class="swatch-name">Granite Frost</div>
+                      </button>
+                      <button type="button" class="swatch-tile">
+                        <div class="swatch-chip" style="background: linear-gradient(135deg, #43433f, #2c2c29);"></div>
+                        <div class="swatch-name">Granite Night</div>
+                      </button>
+                      <button type="button" class="swatch-tile">
+                        <div class="swatch-chip" style="background: linear-gradient(135deg, #f2f1ed, #deddd6);"></div>
+                        <div class="swatch-name">Marble Cloud</div>
+                      </button>
+                      <button type="button" class="swatch-tile">
+                        <div class="swatch-chip" style="background: linear-gradient(135deg, #d8d4cb, #b8b3a8);"></div>
+                        <div class="swatch-name">Marble Vein</div>
+                      </button>
+                    </div>
+
+                    <div class="details-section-label">Description</div>
+                    <p class="details-desc">A refined stone surface with natural veining, created for contemporary kitchens, bathrooms, and architectural interiors.</p>
+
+                    <div class="details-section-label">Attributes</div>
+                    <div class="details-attrs">
+                      <div class="details-attr-row">
+                        <span class="details-attr-key">Material</span>
+                        <span class="details-attr-val" id="detailMat">Granite</span>
+                      </div>
+                      <div class="details-attr-row">
+                        <span class="details-attr-key">Finish</span>
+                        <span class="details-attr-val" id="detailFin">Matte</span>
+                      </div>
+                      <div class="details-attr-row">
+                        <span class="details-attr-key">Availability</span>
+                        <span class="details-attr-val">In stock</span>
+                      </div>
+                    </div>
+
+                    <button type="button" class="details-save-btn" id="detailSaveBtn">Save to shortlist</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Designed Around the Showroom -->
+    <section class="showroom-section" id="showrooms">
+      <div class="container">
+        <div class="section-header-row">
+          <h2 class="h-section">Designed around the showroom.</h2>
+          <div class="strip-arrows">
+            <button type="button" class="arrow-circle" id="stripPrev" aria-label="Previous showroom image">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            </button>
+            <button type="button" class="arrow-circle" id="stripNext" aria-label="Next showroom image">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="strip-viewport" id="stripViewport">
+        <div class="strip-track" id="stripTrack">
+          <div class="strip-card"><img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/12.jpg" data-img="16" alt="Consultant and client looking at floor samples on warm wooden flooring"></div>
+          <div class="strip-card"><img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/13.jpg" data-img="17" alt="Man in brown jacket and woman in cream beside tall slate window frames"></div>
+          <div class="strip-card"><img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/14.jpg" data-img="18" alt="Woman in beige coat holding a tablet in a bright display space"></div>
+          <div class="strip-card"><img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/15.jpg" data-img="19" alt="Close-up of fanned wood-grain sample boards"></div>
+          <div class="strip-card"><img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/16.jpg" data-img="20" alt="Woman in white blazer holding an open material sample book"></div>
+          <div class="strip-card"><img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/17.jpg" data-img="21" alt="Close-up of dark ribbed architectural material samples"></div>
+          <div class="strip-card"><img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/18.jpg" data-img="22" alt="Display of vertically hanging wood and material samples"></div>
+          <!-- Seamless repeat -->
+          <div class="strip-card"><img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/19.jpg" data-img="16" alt="Consultant and client looking at floor samples on warm wooden flooring"></div>
+          <div class="strip-card"><img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/20.jpg" data-img="17" alt="Man in brown jacket and woman in cream beside tall slate window frames"></div>
+          <div class="strip-card"><img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/21.jpg" data-img="18" alt="Woman in beige coat holding a tablet in a bright display space"></div>
+          <div class="strip-card"><img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/22.jpg" data-img="19" alt="Close-up of fanned wood-grain sample boards"></div>
+        </div>
+      </div>
+
+      <div class="container">
+        <p class="strip-caption">
+          Built for showroom environments where products, finishes, and customer conversations matter.
+          <span class="strip-caption-sub">Suitable for kitchen and modular furniture showrooms, windows and doors, surface and stone suppliers, flooring and wall finishes, interior materials and home improvement businesses.</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- Section 6: Customer Experience -->
+    <section class="customer-band-wrap" id="customer-experience">
+      <div class="customer-band">
+        <div class="container">
+          <div class="customer-grid">
+            <div class="customer-copy">
+              <span class="eyebrow">The experience</span>
+              <h2 class="h-customer">A better customer experience.</h2>
+              <p class="customer-lead">Customers can revisit what they explored, compare shortlisted options, and continue the conversation with the showroom. This helps reduce uncertainty and creates a clearer path from discovery to selection.</p>
+              <div class="customer-cta">
+                <a href="#showcase" class="btn btn-stone">Explore Vizora</a>
+              </div>
+
+              <div class="customer-included-label">Included:</div>
+              <ul class="customer-checks">
+                <li class="customer-check-row">
+                  <span class="check-disc" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </span>
+                  Shortlist continuation after the showroom visit
+                </li>
+                <li class="customer-check-row">
+                  <span class="check-disc" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </span>
+                  Clearer product comparison for customers
+                </li>
+                <li class="customer-check-row">
+                  <span class="check-disc" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </span>
+                  A more confident next step toward selection
+                </li>
+              </ul>
+            </div>
+
+            <div class="device-stage" id="deviceStage">
+              <!-- Desktop Window -->
+              <div class="stage-desktop" aria-label="Vizora desktop room selector">
+                <div class="desktop-room-bg">
+                  <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/23.jpg" data-img="14" alt="Veined stone kitchen with woman at the counter">
+                  <div class="desktop-room-header">Select a room</div>
+
+                  <div class="desktop-kitchen-card">
+                    <h4>Kitchen</h4>
+                    <p>Explore kitchen products, finishes, and material options.</p>
+                    <div class="kitchen-stats">
+                      <span>128 Products</span>
+                      <span>24 Finishes</span>
+                      <span>8 Collections</span>
+                      <span>In stock</span>
+                    </div>
+                    <span class="kitchen-explore-btn">Explore kitchen</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Floating Flooring Menu -->
+              <div class="floating-flooring" aria-label="Flooring selection menu">
+                <div class="floating-title">Flooring</div>
+                <div class="flooring-item">
+                  <div class="flooring-row-top">
+                    <span>Stone Countertop X9</span>
+                    <span>$ 210.00/m²</span>
+                  </div>
+                  <div class="flooring-sub">Granite · Matte</div>
+                  <div class="flooring-pills">
+                    <span class="mini-pill">Details</span>
+                    <span class="mini-pill mini-pill-dark">Add</span>
+                  </div>
+                </div>
+                <div class="flooring-item">
+                  <div class="flooring-row-top">
+                    <span>Oak Floor L15021</span>
+                    <span>$ 149.00/m²</span>
+                  </div>
+                  <div class="flooring-sub">Oak · Natural</div>
+                  <div class="flooring-pills">
+                    <span class="mini-pill">Details</span>
+                    <span class="mini-pill mini-pill-dark">Add</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Floating Complete Look Card -->
+              <div class="floating-complete" aria-label="Complete look summary">
+                <div class="complete-head">
+                  <strong>Complete look</strong>
+                  <span>4 Products · $ 4,860.00</span>
+                </div>
+                <div class="complete-grid">
+                  <div class="complete-item">
+                    <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/24.jpg" data-img="15" alt="Pale cabinet finish">
+                    <div class="complete-name">Cabinet Finish</div>
+                    <div class="complete-price">$ 2,400.00</div>
+                  </div>
+                  <div class="complete-item">
+                    <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/25.jpg" data-img="15" alt="Light oak floor">
+                    <div class="complete-name">Flooring</div>
+                    <div class="complete-price">$ 1,150.00</div>
+                  </div>
+                  <div class="complete-item">
+                    <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/26.jpg" data-img="15" alt="Dark countertop finish">
+                    <div class="complete-name">Countertop</div>
+                    <div class="complete-price">$ 860.00</div>
+                  </div>
+                  <div class="complete-item">
+                    <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/27.jpg" data-img="15" alt="White wall paint">
+                    <div class="complete-name">Wall Paint</div>
+                    <div class="complete-price">$ 450.00</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Phone Device -->
+              <div class="stage-phone" aria-label="Vizora mobile customer shortlist">
+                <div class="phone-screen">
+                  <div class="phone-status">
+                    <span>9:41</span>
+                    <span class="phone-island" aria-hidden="true"></span>
+                    <span>5G</span>
+                  </div>
+
+                  <div class="phone-nav">
+                    <span class="phone-brand">Vizora</span>
+                    <div class="phone-nav-icons">
+                      <div class="ui-avatar-sm">
+                        <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/31.jpg" data-img="12" alt="Dora McKenna">
+                      </div>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"></circle><circle cx="18" cy="20" r="1.5"></circle><path d="M3 4h2l2.4 11h11.2l2-7H6"></path></svg>
+                    </div>
+                  </div>
+
+                  <div class="phone-search">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16" y2="16"></line></svg>
+                    Search
+                  </div>
+
+                  <div class="phone-greeting">Good morning, John</div>
+                  <div class="phone-sub">Continue exploring products and materials you saved.</div>
+
+                  <div class="phone-tabs">
+                    <span class="phone-chip-active">Countertop</span>
+                    <span class="phone-chip-link">Recent</span>
+                  </div>
+
+                  <div class="phone-cards">
+                    <div class="phone-card">
+                      <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/32.jpg" data-img="23" alt="Stone Countertop X9">
+                      <div class="phone-card-info">
+                        <div class="phone-card-title">Stone Countertop X9</div>
+                        <div class="phone-card-meta">Granite · Matte</div>
+                        <div class="phone-card-price">$ 210.00/m²</div>
+                      </div>
+                      <span class="phone-add-chip">Add</span>
+                    </div>
+
+                    <div class="phone-card">
+                      <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/33.jpg" data-img="24" alt="Oak Cabinet C20">
+                      <div class="phone-card-info">
+                        <div class="phone-card-title">Oak Cabinet C20</div>
+                        <div class="phone-card-meta">Oak · Light</div>
+                        <div class="phone-card-price">$ 320.00/linear</div>
+                      </div>
+                      <span class="phone-add-chip">Add</span>
+                    </div>
+                  </div>
+
+                  <div class="phone-recent-label">Recent</div>
+                  <div class="phone-recent-list">
+                    <div class="phone-recent-row">
+                      <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/34.jpg" data-img="25" alt="Oak Floor L15021">
+                      <div class="phone-card-info">
+                        <div class="phone-card-title">Oak Floor L15021</div>
+                        <div class="phone-card-meta">Floors · Natural</div>
+                      </div>
+                      <div class="phone-card-price">$ 149.00/m²</div>
+                    </div>
+                    <div class="phone-recent-row">
+                      <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/35.jpg" data-img="15" alt="Paint P40">
+                      <div class="phone-card-info">
+                        <div class="phone-card-title">Paint P40</div>
+                        <div class="phone-card-meta">Paint · Matte</div>
+                      </div>
+                      <div class="phone-card-price">$ 42.00/kit</div>
+                    </div>
+                  </div>
+
+                  <div class="phone-home-bar" aria-hidden="true"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 7: Testimonial -->
+    <section class="testimonial-section" id="testimonial">
+      <div class="container">
+        <div class="testimonial-grid">
+          <div class="testimonial-portrait">
+            <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/28.jpg" data-img="26" alt="Portrait of Michael R., Showroom Sales Director">
+          </div>
+
+          <div>
+            <blockquote class="testimonial-quote" id="testimonialQuote">
+              “Vizora helps us continue the conversation after the showroom visit. Customers can revisit what they liked, compare options more clearly, and move forward with more confidence.”
+            </blockquote>
+            <div class="testimonial-author" id="testimonialAuthor">Michael R.</div>
+            <div class="testimonial-role" id="testimonialRole">Showroom Sales Director</div>
+
+            <div class="testimonial-arrows">
+              <button type="button" class="arrow-circle-dark" id="testPrev" aria-label="Previous testimonial">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+              </button>
+              <button type="button" class="arrow-circle-dark" id="testNext" aria-label="Next testimonial">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Section 8: Closing CTA -->
+  <footer class="closing-section" id="closing">
+    <div class="closing-bg">
+      <img src="https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/29.jpg" data-img="27" alt="A man and woman reviewing large material boards together in a bright, warm showroom">
+    </div>
+    <div class="closing-glow" aria-hidden="true"></div>
+
+    <div class="container">
+      <div class="closing-inner">
+        <div class="closing-copy">
+          <h2 class="h-closing">Make every showroom conversation count.</h2>
+          <p class="closing-lead">Give your customers a clearer way to explore, decide, and move forward.</p>
+          <div class="closing-cta">
+            <button type="button" class="btn btn-black js-open-modal">Book a walkthrough</button>
+          </div>
+        </div>
+
+        <nav class="closing-footer-nav" aria-label="Footer">
+          <a href="#" class="wordmark">Vizora</a>
+          <ul class="closing-footer-links">
+            <li><a href="#showcase">Platform</a></li>
+            <li><a href="#closing">Pricing</a></li>
+            <li><a href="#testimonial">Company</a></li>
+            <li><a href="#experience">Resources</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Walkthrough Modal -->
+  <div class="modal-backdrop" id="walkthroughModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="modalClose" aria-label="Close dialog">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+      <h3 id="modalTitle">Book a walkthrough</h3>
+      <p>See how Vizora fits your showroom floor, product catalogue, and customer follow-up.</p>
+      <form class="modal-form" id="walkthroughForm">
+        <div class="modal-field">
+          <label for="wfName">Your name</label>
+          <input type="text" id="wfName" required placeholder="Elena Reid">
+        </div>
+        <div class="modal-field">
+          <label for="wfEmail">Work email</label>
+          <input type="email" id="wfEmail" required placeholder="elena@showroom.com">
+        </div>
+        <div class="modal-field">
+          <label for="wfShowroom">Showroom name</label>
+          <input type="text" id="wfShowroom" required placeholder="Reid Kitchens &amp; Stone">
+        </div>
+        <button type="submit" class="btn btn-black" style="width: 100%; margin-top: 6px;">Request walkthrough</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (!prefersReduced) {
+        document.documentElement.classList.add('js-animate');
+      }
+
+      // 1. Hero Load Sequence
+      window.addEventListener('DOMContentLoaded', function () {
+        var heroPhoto = document.getElementById('heroPhoto');
+        var heroCopy = document.getElementById('heroCopy');
+        requestAnimationFrame(function () {
+          if (heroPhoto) heroPhoto.classList.add('is-loaded');
+          if (heroCopy) heroCopy.classList.add('is-loaded');
+        });
+      });
+
+      // 2. Scroll Reveals (IntersectionObserver)
+      if (!prefersReduced && 'IntersectionObserver' in window) {
+        var revealObserver = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              if (entry.target.id === 'showcaseBrowser') {
+                setTimeout(function () {
+                  var pointer = document.getElementById('doraPointer');
+                  if (pointer) pointer.classList.add('is-glided');
+                }, 1100);
+              }
+              revealObserver.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.18 });
+
+        ['collageStage', 'journeyCopy', 'showcaseBrowser', 'deviceStage'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) revealObserver.observe(el);
+        });
+      }
+
+      // 3. Signature Journey Staircase Scroll Parallax
+      if (!prefersReduced) {
+        var staircase = document.getElementById('journeyStaircase');
+        var stageCards = staircase ? staircase.querySelectorAll('.stage-card') : [];
+        var ticking = false;
+
+        function updateStaircase() {
+          if (!staircase || window.innerWidth <= 800) {
+            ticking = false;
+            return;
+          }
+          var rect = staircase.getBoundingClientRect();
+          var vh = window.innerHeight;
+          var progress = (vh - rect.top) / (vh + rect.height);
+          var clamped = Math.max(0, Math.min(1, progress));
+
+          stageCards.forEach(function (card) {
+            var speed = parseFloat(card.getAttribute('data-speed')) || 0.1;
+            var offset = (0.5 - clamped) * 180 * speed * 4;
+            card.style.transform = 'translateY(' + offset.toFixed(1) + 'px)';
+          });
+          ticking = false;
+        }
+
+        window.addEventListener('scroll', function () {
+          if (!ticking) {
+            requestAnimationFrame(updateStaircase);
+            ticking = true;
+          }
+        }, { passive: true });
+      }
+
+      // 4. Showroom Strip Continuous Drift + Arrow Controls
+      var stripViewport = document.getElementById('stripViewport');
+      var stripTrack = document.getElementById('stripTrack');
+      var stripPrev = document.getElementById('stripPrev');
+      var stripNext = document.getElementById('stripNext');
+      var stripX = 0;
+      var stripPaused = false;
+      var cardStep = 347; // 332px + 15px gap
+      var loopWidth = cardStep * 7;
+
+      if (stripTrack && !prefersReduced) {
+        var lastTime = performance.now();
+        function animateStrip(now) {
+          var dt = (now - lastTime) / 1000;
+          lastTime = now;
+          if (!stripPaused && window.innerWidth > 800) {
+            stripX -= 25 * dt;
+            if (Math.abs(stripX) >= loopWidth) {
+              stripX += loopWidth;
+            }
+            stripTrack.style.transform = 'translateX(' + stripX.toFixed(2) + 'px)';
+          }
+          requestAnimationFrame(animateStrip);
+        }
+        requestAnimationFrame(animateStrip);
+
+        if (stripViewport) {
+          stripViewport.addEventListener('mouseenter', function () { stripPaused = true; });
+          stripViewport.addEventListener('mouseleave', function () { stripPaused = false; });
+        }
+      }
+
+      function nudgeStrip(dir) {
+        if (!stripTrack) return;
+        stripX += dir * cardStep;
+        if (stripX > 0) stripX -= loopWidth;
+        if (Math.abs(stripX) >= loopWidth) stripX += loopWidth;
+        stripTrack.style.transition = 'transform 500ms cubic-bezier(0.65, 0, 0.35, 1)';
+        stripTrack.style.transform = 'translateX(' + stripX.toFixed(2) + 'px)';
+        setTimeout(function () {
+          stripTrack.style.transition = '';
+        }, 520);
+      }
+
+      if (stripPrev) stripPrev.addEventListener('click', function () { nudgeStrip(1); });
+      if (stripNext) stripNext.addEventListener('click', function () { nudgeStrip(-1); });
+
+      // 5. Interactive Showcase Browser Table & Swatches
+      var tableRows = document.querySelectorAll('.ui-table tbody tr');
+      var detailTitle = document.getElementById('detailTitle');
+      var detailSub = document.getElementById('detailSub');
+      var detailMat = document.getElementById('detailMat');
+      var detailFin = document.getElementById('detailFin');
+
+      tableRows.forEach(function (row) {
+        row.addEventListener('click', function () {
+          tableRows.forEach(function (r) { r.classList.remove('is-selected'); });
+          row.classList.add('is-selected');
+          if (detailTitle) detailTitle.textContent = row.getAttribute('data-product');
+          if (detailSub) detailSub.textContent = row.getAttribute('data-cat');
+          if (detailMat) detailMat.textContent = row.getAttribute('data-mat');
+          if (detailFin) detailFin.textContent = row.getAttribute('data-fin');
+        });
+      });
+
+      var swatches = document.querySelectorAll('#swatchGrid .swatch-tile');
+      swatches.forEach(function (tile) {
+        tile.addEventListener('click', function () {
+          swatches.forEach(function (s) { s.classList.remove('is-active'); });
+          tile.classList.add('is-active');
+        });
+      });
+
+      var detailSaveBtn = document.getElementById('detailSaveBtn');
+      if (detailSaveBtn) {
+        detailSaveBtn.addEventListener('click', function () {
+          detailSaveBtn.textContent = 'Saved to shortlist';
+          setTimeout(function () {
+            detailSaveBtn.textContent = 'Save to shortlist';
+          }, 1800);
+        });
+      }
+
+      var collageSaveBtn = document.getElementById('collageSaveBtn');
+      if (collageSaveBtn) {
+        collageSaveBtn.addEventListener('click', function () {
+          collageSaveBtn.textContent = collageSaveBtn.textContent === '+ Save' ? 'Saved' : '+ Save';
+        });
+      }
+
+      // 6. Testimonial Switcher
+      var testimonials = [
+        {
+          quote: '“Vizora helps us continue the conversation after the showroom visit. Customers can revisit what they liked, compare options more clearly, and move forward with more confidence.”',
+          author: 'Michael R.',
+          role: 'Showroom Sales Director'
+        },
+        {
+          quote: '“Instead of chasing handwritten notes and scattered photos, our consultants send a clear shortlist before the client even gets home. Decisions happen twice as quickly.”',
+          author: 'Claire D.',
+          role: 'Managing Partner, Architectural Surfaces'
+        }
+      ];
+      var testIdx = 0;
+      var testQuote = document.getElementById('testimonialQuote');
+      var testAuthor = document.getElementById('testimonialAuthor');
+      var testRole = document.getElementById('testimonialRole');
+
+      function showTestimonial(idx) {
+        testIdx = (idx + testimonials.length) % testimonials.length;
+        var t = testimonials[testIdx];
+        if (testQuote) testQuote.textContent = t.quote;
+        if (testAuthor) testAuthor.textContent = t.author;
+        if (testRole) testRole.textContent = t.role;
+      }
+
+      var testPrev = document.getElementById('testPrev');
+      var testNext = document.getElementById('testNext');
+      if (testPrev) testPrev.addEventListener('click', function () { showTestimonial(testIdx - 1); });
+      if (testNext) testNext.addEventListener('click', function () { showTestimonial(testIdx + 1); });
+
+      // 7. Mobile Menu Toggle
+      var menuToggle = document.getElementById('menuToggle');
+      var mobileMenu = document.getElementById('mobileMenu');
+      if (menuToggle && mobileMenu) {
+        menuToggle.addEventListener('click', function () {
+          var isOpen = mobileMenu.classList.toggle('is-open');
+          menuToggle.setAttribute('aria-expanded', String(isOpen));
+        });
+        mobileMenu.querySelectorAll('a').forEach(function (link) {
+          link.addEventListener('click', function () {
+            mobileMenu.classList.remove('is-open');
+            menuToggle.setAttribute('aria-expanded', 'false');
+          });
+        });
+      }
+
+      // 8. Walkthrough Modal
+      var modal = document.getElementById('walkthroughModal');
+      var modalClose = document.getElementById('modalClose');
+      var form = document.getElementById('walkthroughForm');
+
+      document.querySelectorAll('.js-open-modal').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (modal) modal.classList.add('is-open');
+        });
+      });
+
+      if (modalClose && modal) {
+        modalClose.addEventListener('click', function () {
+          modal.classList.remove('is-open');
+        });
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) modal.classList.remove('is-open');
+        });
+      }
+
+      if (form && modal) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var submitBtn = form.querySelector('button[type="submit"]');
+          if (submitBtn) submitBtn.textContent = 'Walkthrough requested';
+          setTimeout(function () {
+            modal.classList.remove('is-open');
+            form.reset();
+            if (submitBtn) submitBtn.textContent = 'Request walkthrough';
+          }, 1200);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

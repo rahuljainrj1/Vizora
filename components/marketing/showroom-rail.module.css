@@ -1,0 +1,12 @@
+.viewport { width:100%;overflow:hidden;margin-top:60px; }
+.track { display:flex;width:max-content;gap:15px;will-change:transform; }
+.card { width:clamp(230px,24vw,332px);height:clamp(230px,24vw,332px);position:relative;flex:none;overflow:hidden;background:#e5e3da; }
+.card img { object-fit:cover;opacity:0;transform:scale(.94);transition:opacity 700ms ease,transform 900ms cubic-bezier(.2,.7,.2,1); }
+.visible .card img { opacity:1;transform:scale(1); }
+.card:nth-child(2) img,.card:nth-child(9) img { transition-delay:80ms; }
+.card:nth-child(3) img,.card:nth-child(10) img { transition-delay:160ms; }
+.card:nth-child(4) img,.card:nth-child(11) img { transition-delay:240ms; }
+.card:nth-child(5) img,.card:nth-child(12) img { transition-delay:320ms; }
+.card:hover img { transform:scale(1.04); }
+@media (max-width:800px) { .viewport { margin-top:35px; }.card { width:230px;height:230px; } }
+@media (prefers-reduced-motion:reduce) { .track { transform:none!important; }.card img { opacity:1;transform:none;transition:none; } }
