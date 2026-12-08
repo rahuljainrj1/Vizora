@@ -543,6 +543,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     }}>
       <SheetContent side="right"
         className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-surface-soft p-0 text-ink sm:w-[min(36rem,90vw)] sm:max-w-none"
+        overlayClassName="bg-[rgba(17,17,17,0.28)]"
         closeClassName="hidden"
         onCloseAutoFocus={event => {
           event.preventDefault();

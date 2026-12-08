@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeftRight,
+  Bell,
   Boxes,
   BookOpen,
   ChartNoAxesCombined,
@@ -17,6 +18,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Plus,
   Sun,
   PencilRuler,
   Settings,
@@ -25,6 +27,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { DashboardTopbarActions } from "@/components/app/dashboard-topbar-actions";
+import { Button } from "@/components/ui/button";
 import {
   Sidebar, SidebarProvider, SidebarTrigger, useSidebar,
 } from "@/components/ui/sidebar";
@@ -217,6 +220,7 @@ function WorkspaceShell({ businessName, userName, userImage, dark, toggleTheme, 
           ><Menu size={18} aria-hidden="true" /></SidebarTrigger>}
           <PageBreadcrumb businessName={showroomName} pathname={pathname} />
           {pathname?.startsWith("/dashboard") && <DashboardTopbarActions />}
+          {!pathname?.startsWith("/dashboard") && <WorkspaceTopbarActions />}
         </header>
         {!online && <p role="status" className="border-b border-hairline px-4 py-2 text-sm text-muted">
           Offline. Previously loaded data may be available.
@@ -228,6 +232,25 @@ function WorkspaceShell({ businessName, userName, userImage, dark, toggleTheme, 
       </div>
     </>
   );
+}
+
+function WorkspaceTopbarActions() {
+  return <div className="flex shrink-0 items-center gap-2">
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon" className="size-[34px] min-h-[34px] rounded-full bg-white p-0" aria-label="Notifications">
+          <Bell size={16} aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64 p-3">
+        <DropdownMenuLabel className="px-1 text-sm font-semibold">Notifications</DropdownMenuLabel>
+        <p className="px-1 pb-1 pt-2 text-xs text-muted">You’re all caught up.</p>
+      </DropdownMenuContent>
+    </DropdownMenu>
+    <Button asChild variant="ink" className="min-h-[34px] h-[34px] rounded-full px-3.5 text-xs font-medium">
+      <Link href="/sessions/create"><Plus size={14} aria-hidden="true" /><span className="max-[420px]:hidden">Create session</span><span className="hidden max-[420px]:inline">Session</span></Link>
+    </Button>
+  </div>;
 }
 
 function PageBreadcrumb({ businessName, pathname }: { businessName: string; pathname: string | null }) {
