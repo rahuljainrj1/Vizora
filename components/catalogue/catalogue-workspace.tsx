@@ -8,13 +8,10 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Boxes, ChevronRight, ClipboardCheck, FileText, Grid2X2, ImageIcon, List, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
-import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import { useWorkspaceRole } from "@/components/app/workspace-role-context";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { workspaceFetch } from "@/lib/client-api";
@@ -36,7 +33,7 @@ const size = 24;
 const date = (value: string) => new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" });
 const statusLabel = (status: string) => status.replaceAll("_", " ").replace(/^./, letter => letter.toUpperCase());
 
-// Exact values from the Vizora mockup's :root.
+// Exact values from the Vizora mockup's :root, plus status tokens used across the app.
 const vizoraTokens = {
   "--bg-page": "#f7f6f8",
   "--bg-surface": "#ffffff",
@@ -57,16 +54,36 @@ const vizoraTokens = {
   "--status-won-ink": "#3d7a54",
   "--status-neutral-bg": "#f2f1f3",
   "--status-neutral-ink": "#555555",
+  "--status-sent-bg": "#f5eee2",
+  "--status-sent-ink": "#8a6d3b",
+  "--status-lost-bg": "#fde8e8",
+  "--status-lost-ink": "#b04a4a",
+  "--status-info-bg": "#eaeff8",
+  "--status-info-ink": "#4a5f8a",
 } as CSSProperties;
 
-const btnBase = "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-3.5 text-[12.5px] font-medium transition-[background-color,border-color] duration-150 motion-reduce:transition-none [&_svg]:size-3.5";
+const btnBase = "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-3.5 text-[12.5px] font-medium transition-[background-color,border-color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
 const btnAccent = `${btnBase} bg-[var(--accent-tan)] text-white hover:bg-[var(--accent-tan-hover)]`;
 const btnSecondary = `${btnBase} border border-[var(--border-input)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-chip)]`;
-const btnChip = "inline-flex h-7 items-center rounded-lg border border-[var(--border-card)] bg-[var(--bg-action-chip)] px-2.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-input)] hover:bg-[var(--bg-chip)] disabled:pointer-events-none disabled:opacity-50";
+const btnChip = "inline-flex h-7 items-center gap-1.5 rounded-lg border border-[var(--border-card)] bg-[var(--bg-action-chip)] px-2.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-input)] hover:bg-[var(--bg-chip)] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
+const iconBtn = "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4";
+const fieldPill = "h-[30px] rounded-[20px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
+const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-[11px] font-semibold whitespace-nowrap";
+const sectionLabel = "text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]";
+const card = "rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]";
+const gutter = "px-6 max-[820px]:px-3.5";
+
+const tone = {
+  won: "bg-[var(--status-won-bg)] text-[var(--status-won-ink)]",
+  neutral: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]",
+  warn: "bg-[var(--status-sent-bg)] text-[var(--status-sent-ink)]",
+  lost: "bg-[var(--status-lost-bg)] text-[var(--status-lost-ink)]",
+  info: "bg-[var(--status-info-bg)] text-[var(--status-info-ink)]",
+} as const;
 
 const availability: Record<string, { label: string; className: string }> = {
-  active: { label: "Active", className: "bg-[var(--status-won-bg)] text-[var(--status-won-ink)]" },
-  archived: { label: "Archived", className: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]" },
+  active: { label: "Active", className: tone.won },
+  archived: { label: "Archived", className: tone.neutral },
 };
 
 function formatPrice(price?: string | null, currency?: string | null, unit?: string | null) {
@@ -297,17 +314,18 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     }
   }
 
-  const feedback = <>
-    {message ? <p role="status" className="rounded-control border border-hairline bg-surface-card p-3 text-sm">{message}</p> : null}
-    {actionError || current.error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-danger/20 bg-danger-soft p-3 text-sm text-danger">
+  const hasFeedback = !!message || !!actionError || !!current.error;
+  const feedbackBody = <>
+    {message ? <p role="status" className={cn(card, "px-3.5 py-2.5 text-[13px]")}>{message}</p> : null}
+    {actionError || current.error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#f0c8c8] bg-[var(--status-lost-bg)] px-3.5 py-2.5 text-[13px] text-[var(--status-lost-ink)]">
       <p>{actionError || (migrationPending ? "Catalogue setup is pending. Apply the database migration to load this view." : current.error?.message)}</p>
-      {current.error && <Button size="sm" variant="outline" onClick={() => void current.refetch()}>Reload list</Button>}
+      {current.error && <button type="button" className={btnChip} onClick={() => void current.refetch()}>Reload list</button>}
     </div> : null}
   </>;
-  const pagination = count > size || offset > 0 ? <div className="flex flex-wrap items-center justify-end gap-2 p-3 text-sm">
-    <Button variant="outline" size="sm" disabled={!offset || busy} onClick={() => { setOffset(Math.max(0, offset - size)); setSelected([]); }}>Previous</Button>
+  const pagination = count > size || offset > 0 ? <div className="flex flex-wrap items-center justify-end gap-2 py-1 text-xs text-[var(--ink-muted)]">
+    <button type="button" className={btnChip} disabled={!offset || busy} onClick={() => { setOffset(Math.max(0, offset - size)); setSelected([]); }}>Previous</button>
     <span>Page {Math.floor(offset / size) + 1}</span>
-    <Button variant="outline" size="sm" disabled={offset + size >= count || busy} onClick={() => { setOffset(offset + size); setSelected([]); }}>Next</Button>
+    <button type="button" className={btnChip} disabled={offset + size >= count || busy} onClick={() => { setOffset(offset + size); setSelected([]); }}>Next</button>
   </div> : null;
   const productPagination = count > size || offset > 0 ? <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-rule)] px-4 py-2.5 text-xs text-[var(--ink-muted)]">
     <span>Showing {offset + 1}–{Math.min(offset + size, count)} of {count} products</span>
@@ -318,53 +336,51 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     </div>
   </div> : null;
 
+  const tabClass = (active: boolean) => cn("-mb-px inline-flex h-10 items-center gap-2 border-b-2 px-0.5 text-[13px] font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-focus-ring",
+    active ? "border-[var(--accent-tan)] text-[var(--ink-primary)]" : "border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]");
+
   if (!isProducts) return (
-    <section data-catalogue-scroll aria-labelledby="pdf-import-heading" className="mx-auto flex h-full min-h-0 w-full max-w-[82rem] flex-col">
-      <div className="grid shrink-0 gap-3 bg-surface-soft px-4 pt-3 sm:gap-4 sm:px-6 sm:pt-5 lg:px-8">
-        <header className="grid gap-3">
-          <Link href="/catalogue" aria-label="Back to saved catalogues" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted hover:text-ink">
-            <ArrowLeft size={16} aria-hidden="true" /> Catalogue
-          </Link>
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-            <div className="min-w-0">
-              <h2 id="pdf-import-heading" className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{tab === "review" ? "Review queue" : "PDF imports"}</h2>
-              <p className="mt-1.5 max-w-[52ch] text-sm text-muted">Track PDF imports and review extracted products before adding them to your library.</p>
-            </div>
-            <Button onClick={openUpload}><Upload size={16} aria-hidden="true" /> Upload Catalogue</Button>
+    <section data-catalogue-scroll aria-labelledby="pdf-import-heading" style={vizoraTokens}
+      className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+      <header className={cn("grid shrink-0 gap-3 pt-5 pb-3 max-[820px]:pt-4", gutter)}>
+        <Link href="/catalogue" aria-label="Back to saved catalogues" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+          <ArrowLeft size={14} aria-hidden="true" /> Catalogue
+        </Link>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h2 id="pdf-import-heading" className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{tab === "review" ? "Review queue" : "PDF imports"}</h2>
+            <p className="mt-0.5 max-w-[52ch] text-[12.5px] text-[var(--ink-secondary)]">Track PDF imports and review extracted products before adding them to your library.</p>
           </div>
-        </header>
-        <nav aria-label="PDF import views" className="flex flex-wrap items-center gap-x-5 border-b border-hairline sm:gap-x-7">
-          <button type="button" aria-current={tab === "documents" ? "page" : undefined} onClick={() => go("documents")}
-            className={cn("inline-flex min-h-11 items-center gap-2 border-b-2 px-1 text-sm font-semibold transition-colors",
-              tab === "documents" ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink")}>
-            <FileText size={16} aria-hidden="true" /> Uploaded documents
-          </button>
-          <button type="button" aria-current={tab === "review" ? "page" : undefined} onClick={() => go("review")}
-            className={cn("inline-flex min-h-11 items-center gap-2 border-b-2 px-1 text-sm font-semibold transition-colors",
-              tab === "review" ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink")}>
-            <ClipboardCheck size={16} aria-hidden="true" /> Review queue
-            {!!metrics.data?.pending && tab === "documents" && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs tabular-nums text-accent">{metrics.data.pending}</span>}
-          </button>
-          {tab === "review" && <Link href="/products" className="ml-auto inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
-            View products <ArrowRight size={14} aria-hidden="true" />
-          </Link>}
-        </nav>
-      </div>
+          <button type="button" className={btnAccent} onClick={openUpload}><Upload aria-hidden="true" /> Upload Catalogue</button>
+        </div>
+      </header>
+      <nav aria-label="PDF import views" className={cn("flex shrink-0 flex-wrap items-center gap-x-6 border-b border-[var(--border-rule)]", gutter)}>
+        <button type="button" aria-current={tab === "documents" ? "page" : undefined} onClick={() => go("documents")} className={tabClass(tab === "documents")}>
+          <FileText size={15} aria-hidden="true" /> Uploaded documents
+        </button>
+        <button type="button" aria-current={tab === "review" ? "page" : undefined} onClick={() => go("review")} className={tabClass(tab === "review")}>
+          <ClipboardCheck size={15} aria-hidden="true" /> Review queue
+          {!!metrics.data?.pending && tab === "documents" && <span className={cn("rounded-full px-2 py-0.5 text-[11px] tabular-nums", tone.warn)}>{metrics.data.pending}</span>}
+        </button>
+        {tab === "review" && <Link href="/products" className="ml-auto inline-flex h-10 items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+          View products <ArrowRight size={14} aria-hidden="true" />
+        </Link>}
+      </nav>
       <div ref={importsScroll} role="region" aria-label={tab === "documents" ? "Import list" : "Review results"} tabIndex={0}
-        className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring sm:px-6 lg:px-8">
-        {feedback}
-        {current.isPaused && !current.data ? <p className="text-sm text-muted">This view has no offline data yet.</p> : current.isPending && <div role="status" className="grid gap-3">
+        className={cn("grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring", gutter)}>
+        {feedbackBody}
+        {current.isPaused && !current.data ? <p className="text-[13px] text-[var(--ink-secondary)]">This view has no offline data yet.</p> : current.isPending && <div role="status" className="grid gap-3">
           <span className="sr-only">Loading {tab === "review" ? "review queue" : "documents"}</span>
-          {[0, 1, 2].map(index => <Skeleton key={index} className="h-24 rounded-panel bg-surface-card motion-reduce:animate-none" />)}
+          {[0, 1, 2].map(index => <Skeleton key={index} className="h-24 rounded-[14px] bg-[var(--bg-chip)] motion-reduce:animate-none" />)}
         </div>}
         {tab === "documents" ? (
           <section aria-label="Uploaded documents" className="grid gap-3">
             {jobs.data?.count === 0 && <Empty title="Upload your first catalogue">
               <p>Choose a searchable or scanned PDF up to 20 MB.</p>
-              <Button className="mt-4" size="sm" onClick={openUpload}><Upload size={16} aria-hidden="true" /> Upload a PDF</Button>
+              <button type="button" className={cn(btnAccent, "mt-4")} onClick={openUpload}><Upload aria-hidden="true" /> Upload a PDF</button>
             </Empty>}
             {!!jobs.data?.count && <>
-              <p role="status" className="text-sm font-medium text-muted">{jobs.data.count} {jobs.data.count === 1 ? "document" : "documents"}</p>
+              <p role="status" className="text-xs tabular-nums text-[var(--ink-muted)]">{jobs.data.count} {jobs.data.count === 1 ? "document" : "documents"}</p>
               <div className="grid gap-3 @container">
                 {jobs.data.jobs.map(job => <DocumentDetails key={job.id} job={job} busy={busy}
                   retry={() => void act({ action: "retry", id: job.id }, "Document queued for retry.", false, () => trackImport(job.id, jobName(job)))}
@@ -375,56 +391,59 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
           </section>
         ) : (
           <div className="grid gap-4">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <OptionSelect label="Review status" className="w-full sm:w-52" value={reviewStatus} onValueChange={value => { setReviewStatus(value); setOffset(0); setSelected([]); }}
                 options={[{ value: "pending_review", label: "Review required" }, { value: "ready", label: "Ready for approval" },
                   { value: "draft", label: "Draft" }, { value: "active", label: "Approved" }, { value: "rejected", label: "Rejected" }]} />
-              <Input type="search" className="w-full sm:w-56" aria-label="Search candidates" placeholder="Search name or SKU" value={reviewSearch}
+              <input type="search" className={cn(fieldPill, "w-full sm:w-56")} aria-label="Search candidates" placeholder="Search name or SKU" value={reviewSearch}
                 onChange={event => { setReviewSearch(event.target.value); setOffset(0); setSelected([]); }} />
               <OptionSelect label="Review category" className="w-full sm:w-52" value={reviewCategory || "all"}
                 onValueChange={value => { setReviewCategory(value === "all" ? "" : value); setOffset(0); setSelected([]); }}
                 options={[{ value: "all", label: "All categories" }, { value: "uncategorized", label: "Uncategorized" },
                   ...Object.keys(taxonomy).map(value => ({ value, label: value }))]} />
-              {documentId && <Button variant="outline" className="max-w-full" aria-label={`Clear document filter for ${documentName}`} onClick={() => go("review")}>
-                <span className="truncate">{documentName}</span><X size={16} className="shrink-0" aria-hidden="true" />
-              </Button>}
-              {selected.length > 0 && <div className="flex flex-wrap gap-2 sm:ml-auto">
-                <Button variant="outline" loading={busy} onClick={() => void act({ action: "reject", ids: selected }, "Selected products rejected.")}>Reject selected</Button>
-                <Button disabled={!eligibleIds.length} loading={busy} onClick={() => void act({ action: "approve", ids: eligibleIds },
+              {documentId && <button type="button" className={cn(btnSecondary, "max-w-full")} aria-label={`Clear document filter for ${documentName}`} onClick={() => go("review")}>
+                <span className="truncate">{documentName}</span><X className="shrink-0" aria-hidden="true" />
+              </button>}
+              {selected.length > 0 && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+                <button type="button" className={btnSecondary} disabled={busy} onClick={() => void act({ action: "reject", ids: selected }, "Selected products rejected.")}>Reject selected</button>
+                <button type="button" className={btnAccent} disabled={!eligibleIds.length || busy} onClick={() => void act({ action: "approve", ids: eligibleIds },
                   eligibleIds.length === selected.length ? "Selected products approved." :
-                    `${eligibleIds.length} approved. ${selected.length - eligibleIds.length} still require review.`)}>Approve selected ({eligibleIds.length})</Button>
+                    `${eligibleIds.length} approved. ${selected.length - eligibleIds.length} still require review.`)}>Approve selected ({eligibleIds.length})</button>
                 <OptionSelect label="Reassign category" value={batchCategory || "choose"}
                   onValueChange={value => setBatchCategory(value === "choose" ? "" : value)}
                   options={[{ value: "choose", label: "Reassign category" }, { value: "uncategorized", label: "Uncategorized" },
                     ...Object.keys(taxonomy).map(value => ({ value, label: value }))]} />
-                <Button variant="outline" disabled={!batchCategory || busy} onClick={() => void act({ action: "batchCategory",
+                <button type="button" className={btnSecondary} disabled={!batchCategory || busy} onClick={() => void act({ action: "batchCategory",
                   ids: selected, category: batchCategory === "uncategorized" ? null : batchCategory },
-                  "Category updated. Confirm the revised reviews before approval.", false, () => setBatchCategory(""))}>Apply category</Button>
+                  "Category updated. Confirm the revised reviews before approval.", false, () => setBatchCategory(""))}>Apply category</button>
               </div>}
             </div>
-            {review.data && <p role="status" className="text-sm font-medium text-muted">{review.data.count} {review.data.count === 1 ? "candidate" : "candidates"}</p>}
+            {review.data && <p role="status" className="text-xs tabular-nums text-[var(--ink-muted)]">{review.data.count} {review.data.count === 1 ? "candidate" : "candidates"}</p>}
             {review.data && !review.data.candidates.length && <Empty title="No products in this queue"><p>{documentId ? "There are no products for this document and status." : "Extracted candidates appear here when a document is ready for review."}</p></Empty>}
-            {review.data?.candidates.length ? <Card className="divide-y divide-hairline overflow-hidden">
-              {review.data.candidates.map(candidate => <article key={candidate.id} className="flex flex-wrap items-center gap-3 px-3 py-3.5 sm:flex-nowrap sm:px-4">
-                {candidate.status !== "rejected" && candidate.status !== "active" && <input type="checkbox" className="size-4 shrink-0 accent-accent" aria-label={`Select ${candidate.fields.name || candidate.fields.sku || "unnamed candidate"}`} checked={selected.includes(candidate.id)} disabled={busy}
-                  onChange={event => setSelected(previous => event.target.checked ? [...previous, candidate.id] : previous.filter(id => id !== candidate.id))} />}
-                <div className="size-14 shrink-0 overflow-hidden rounded-control border border-hairline"><ProductImage url={candidate.imageUrl} /></div>
-                <div className="min-w-0 flex-1 basis-32">
-                  <p className="break-words text-sm font-semibold">{candidate.fields.name || "Unnamed product"}</p>
-                  <p className="mt-0.5 break-words text-xs text-muted">{candidate.documentName} · Page {candidate.source_page}</p>
-                  <p className="mt-1 break-words text-xs text-body">
-                    {candidate.fields.sku ? <span className="font-medium tabular-nums">{candidate.fields.sku}</span> : <span>No SKU</span>}
-                    <span> · {[candidate.fields.category, candidate.fields.subcategory].filter(Boolean).join(" / ") || "Uncategorized"}</span>
-                  </p>
-                  {candidate.status === "pending_review" && <Badge variant={candidate.ready && !hasSkuConflict(candidate) ? "success" : "warning"} className="mt-1 mr-1">
-                    {candidate.ready && !hasSkuConflict(candidate) ? "Ready for approval" : "Review required"}
-                  </Badge>}
-                  {candidate.duplicates.length > 0 && <Badge variant="warning" className="mt-1">Possible duplicate</Badge>}
-                  {candidate.decision && <p className="mt-1 text-xs text-muted">{statusLabel(candidate.decision)}</p>}
-                </div>
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => setReviewing(candidate)}>{candidate.status === "rejected" || candidate.status === "active" ? "View evidence" : "Review"}</Button>
-              </article>)}
-            </Card> : null}
+            {review.data?.candidates.length ? <div className={cn(card, "divide-y divide-[var(--border-rule)] overflow-hidden")}>
+              {review.data.candidates.map(candidate => {
+                const ready = candidate.ready && !hasSkuConflict(candidate);
+                return <article key={candidate.id} className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors duration-[120ms] motion-reduce:transition-none hover:bg-[var(--bg-row-selected)] sm:flex-nowrap">
+                  {candidate.status !== "rejected" && candidate.status !== "active" && <input type="checkbox" className="size-4 shrink-0 accent-[var(--accent-tan)]" aria-label={`Select ${candidate.fields.name || candidate.fields.sku || "unnamed candidate"}`} checked={selected.includes(candidate.id)} disabled={busy}
+                    onChange={event => setSelected(previous => event.target.checked ? [...previous, candidate.id] : previous.filter(id => id !== candidate.id))} />}
+                  <div className="size-14 shrink-0 overflow-hidden rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)]"><ProductImage url={candidate.imageUrl} /></div>
+                  <div className="min-w-0 flex-1 basis-32">
+                    <p className="break-words text-[13px] font-semibold text-[var(--ink-primary)]">{candidate.fields.name || "Unnamed product"}</p>
+                    <p className="mt-0.5 break-words text-[11.5px] text-[var(--ink-muted)]">{candidate.documentName} · Page {candidate.source_page}</p>
+                    <p className="mt-1 break-words text-xs text-[var(--ink-secondary)]">
+                      {candidate.fields.sku ? <span className="font-medium tabular-nums text-[var(--ink-dashboard)]">{candidate.fields.sku}</span> : <span>No SKU</span>}
+                      <span> · {[candidate.fields.category, candidate.fields.subcategory].filter(Boolean).join(" / ") || "Uncategorized"}</span>
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {candidate.status === "pending_review" && <span className={cn(chip, ready ? tone.won : tone.warn)}>{ready ? "Ready for approval" : "Review required"}</span>}
+                      {candidate.duplicates.length > 0 && <span className={cn(chip, tone.warn)}>Possible duplicate</span>}
+                    </div>
+                    {candidate.decision && <p className="mt-1 text-xs text-[var(--ink-muted)]">{statusLabel(candidate.decision)}</p>}
+                  </div>
+                  <button type="button" className={btnChip} disabled={busy} onClick={() => setReviewing(candidate)}>{candidate.status === "rejected" || candidate.status === "active" ? "View evidence" : "Review"}</button>
+                </article>;
+              })}
+            </div> : null}
           </div>
         )}
         {pagination}
@@ -475,19 +494,17 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
 
   return <div style={vizoraTokens}
     className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
-    <header className="flex shrink-0 flex-wrap items-end justify-between gap-4 px-6 pt-5 pb-[18px] max-[820px]:px-3.5 max-[820px]:pt-4">
+    <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 pt-5 pb-[18px] max-[820px]:pt-4", gutter)}>
       <div>
         <h2 className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Product Catalogue</h2>
         <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Showroom finishes, cabinetry, countertops, and manufacturer SKUs.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {isOwner && !showEmpty && <>
-          <button type="button" className={btnSecondary} onClick={openAddProduct}><Plus aria-hidden="true" /> Add product</button>
-        </>}
+        {isOwner && !showEmpty && <button type="button" className={btnSecondary} onClick={openAddProduct}><Plus aria-hidden="true" /> Add product</button>}
         <Link href="/catalogue?tab=documents" className={btnAccent}>Import Catalogue / PDF</Link>
       </div>
     </header>
-    {feedback}
+    {hasFeedback && <div className={cn("grid shrink-0 gap-2 pb-3", gutter)}>{feedbackBody}</div>}
     <div className="min-h-0 flex-1 overflow-y-auto">
       {showEmpty ? <EmptyProducts onAdd={isOwner ? openAddProduct : undefined} /> : <div className="@container min-w-0 px-6 pb-9 max-[820px]:px-3.5 max-[820px]:pb-7">
         <section aria-label="Product list" className="overflow-hidden rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]">
@@ -507,7 +524,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
             <div className="flex items-center gap-2">
               <input ref={productSearch} type="text" aria-label="Search products" maxLength={120} value={search} placeholder="Search SKU or product..."
                 onChange={event => { setSearch(event.target.value); setOffset(0); }}
-                className="h-[30px] w-[190px] rounded-[20px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]" />
+                className={cn(fieldPill, "w-[190px]")} />
               <div role="group" aria-label="Product view" className="flex shrink-0 gap-0.5">
                 {([["table", "List view", List], ["grid", "Grid view", Grid2X2]] as const).map(([value, label, Icon]) =>
                   <button key={value} type="button" aria-label={label} aria-pressed={layout === value} onClick={() => setPreferredLayout(value)}
@@ -530,9 +547,9 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
               if (isMobile && document.activeElement instanceof HTMLElement) mobileOpener.current = document.activeElement;
               setActiveProductId(currentId => currentId === id ? null : id);
             }} /> : null}
-          {current.isPaused && !current.data ? <p className="p-4 text-sm text-[var(--ink-secondary)]">This view has no offline data yet.</p> : current.isPending && <div role="status" className={cn("grid gap-3 p-4", layout === "grid" && "grid-cols-2")}>
+          {current.isPaused && !current.data ? <p className="p-4 text-[13px] text-[var(--ink-secondary)]">This view has no offline data yet.</p> : current.isPending && <div role="status" className={cn("grid gap-3 p-4", layout === "grid" && "grid-cols-2")}>
             <span className="sr-only">Loading products</span>
-            {[0, 1, 2, 3].map(index => <Skeleton key={index} className={cn("bg-surface-card motion-reduce:animate-none", layout === "grid" ? "aspect-square" : "h-[60px]")} />)}
+            {[0, 1, 2, 3].map(index => <Skeleton key={index} className={cn("bg-[var(--bg-chip)] motion-reduce:animate-none", layout === "grid" ? "aspect-square" : "h-[60px]")} />)}
           </div>}
           {productPagination}
         </section>
@@ -541,8 +558,9 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     <Sheet open={Boolean(detail)} onOpenChange={open => {
       if (!open) closeDetails();
     }}>
-      <SheetContent side="right"
-        className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-surface-soft p-0 text-ink sm:w-[min(36rem,90vw)] sm:max-w-none"
+      {/* The Sheet is portaled outside the root above, so it needs the tokens itself. */}
+      <SheetContent side="right" style={vizoraTokens}
+        className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-[var(--ink-dashboard)] sm:w-[min(36rem,90vw)] sm:max-w-none"
         overlayClassName="bg-[rgba(17,17,17,0.28)]"
         closeClassName="hidden"
         onCloseAutoFocus={event => {
@@ -551,10 +569,10 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
           if (opener?.isConnected && opener !== document.body) opener.focus();
           else productSearch.current?.focus();
         }}>
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-soft p-3">
-          <Button variant="ghost" size="sm" onClick={closeDetails}>
-            <ArrowLeft size={16} aria-hidden="true" /> Back to products
-          </Button>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-rule)] bg-[var(--bg-page)] p-3">
+          <button type="button" className={btnSecondary} onClick={closeDetails}>
+            <ArrowLeft aria-hidden="true" /> Back to products
+          </button>
           <SheetTitle className="sr-only">Product details</SheetTitle>
           <SheetDescription className="sr-only">{activeProduct?.name ?? "Product details"}</SheetDescription>
         </div>
@@ -579,8 +597,6 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
         editOpener.current?.focus();
       }}
     />}
-
-
   </div>;
 }
 
@@ -600,62 +616,62 @@ function DocumentDetails({ job, busy, retry, openReview, openSource, requestDele
     ? `${(document.file_size / 1024 ** 2).toFixed(1)} MB`
     : `${Math.max(1, Math.round(document.file_size / 1024))} KB`;
   const status = {
-    queued: { label: "Queued", variant: "outline", detail: null },
-    processing: { label: "Processing", variant: "accent", detail: null },
-    review_required: { label: "Ready for review", variant: "warning", detail: job.error_message },
-    completed: { label: emptyImport ? "No products found" : "Completed", variant: emptyImport ? "warning" : "success", detail: job.error_message },
-    failed: { label: "Failed", variant: "danger", detail: job.error_message || "Extraction failed." },
+    queued: { label: "Queued", className: tone.neutral, detail: null },
+    processing: { label: "Processing", className: tone.info, detail: null },
+    review_required: { label: "Ready for review", className: tone.warn, detail: job.error_message },
+    completed: { label: emptyImport ? "No products found" : "Completed", className: emptyImport ? tone.warn : tone.won, detail: job.error_message },
+    failed: { label: "Failed", className: tone.lost, detail: job.error_message || "Extraction failed." },
   } as const;
   const state = status[job.status];
-  return <article className="grid gap-3 rounded-panel border border-hairline bg-surface-card p-4 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-center @2xl:gap-x-5">
+  return <article className={cn(card, "grid gap-3 p-4 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-center @2xl:gap-x-5")}>
     <div className="flex min-w-0 items-start gap-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-control bg-accent-soft text-accent"><FileText size={18} aria-hidden="true" /></span>
+      <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-secondary)]"><FileText size={18} aria-hidden="true" /></span>
       <div className="min-w-0">
-        <h3 className="break-words text-sm font-semibold leading-5 text-ink">{jobName(job)}</h3>
-        <p className="mt-0.5 break-words text-xs leading-5 text-muted">
+        <h3 className="break-words text-[13px] font-semibold leading-5 text-[var(--ink-primary)]">{jobName(job)}</h3>
+        <p className="mt-0.5 break-words text-xs leading-5 text-[var(--ink-muted)]">
           {customName && <span>{document.name} · </span>}{fileSize}{document.page_count ? ` · ${document.page_count} pages` : ""}
           {" · "}<time dateTime={document.created_at}>{date(document.created_at)}</time>
         </p>
       </div>
     </div>
     <div className="flex flex-wrap items-center gap-2 @2xl:justify-end">
-      <Badge variant={state.variant}>{state.label}</Badge>
-      {!working && found !== undefined && <span className="text-xs tabular-nums text-muted">{found} {found === 1 ? "product" : "products"} found</span>}
-      {(job.status === "failed" || emptyImport) && <Button size="sm" variant="outline" disabled={busy} onClick={retry}>Retry</Button>}
-      {!working && !!document.page_count && <Button size="sm" variant="outline" onClick={openSource}>Browse source</Button>}
-      {job.status === "review_required" && <Button size="sm" variant="outline" onClick={openReview}>Review products <ArrowRight size={14} aria-hidden="true" /></Button>}
-      {!working && requestDelete && <Button size="icon" variant="ghost" className="size-9 text-muted hover:text-danger" disabled={busy}
-        aria-label={`Delete import ${jobName(job)}`} title="Delete import" onClick={requestDelete}><Trash2 size={16} aria-hidden="true" /></Button>}
+      <span className={cn(chip, state.className)}>{state.label}</span>
+      {!working && found !== undefined && <span className="text-xs tabular-nums text-[var(--ink-muted)]">{found} {found === 1 ? "product" : "products"} found</span>}
+      {(job.status === "failed" || emptyImport) && <button type="button" className={btnChip} disabled={busy} onClick={retry}>Retry</button>}
+      {!working && !!document.page_count && <button type="button" className={btnChip} onClick={openSource}>Browse source</button>}
+      {job.status === "review_required" && <button type="button" className={btnChip} onClick={openReview}>Review products <ArrowRight aria-hidden="true" /></button>}
+      {!working && requestDelete && <button type="button" className={cn(iconBtn, "hover:text-[var(--status-lost-ink)]")} disabled={busy}
+        aria-label={`Delete import ${jobName(job)}`} title="Delete import" onClick={requestDelete}><Trash2 aria-hidden="true" /></button>}
     </div>
     {job.status === "processing" && <div className="col-span-full flex items-center gap-3">
-      <progress className="h-1.5 min-w-0 flex-1 accent-accent" aria-label={`Extraction progress for ${jobName(job)}`} max={100} value={job.progress} />
-      <span className="text-xs tabular-nums text-muted">{job.progress}%</span>
+      <progress className="h-1.5 min-w-0 flex-1 accent-[var(--accent-tan)]" aria-label={`Extraction progress for ${jobName(job)}`} max={100} value={job.progress} />
+      <span className="text-xs tabular-nums text-[var(--ink-muted)]">{job.progress}%</span>
     </div>}
-    {!!job.extraction_issues?.length && <details className="col-span-full text-xs text-muted">
+    {!!job.extraction_issues?.length && <details className="col-span-full text-xs text-[var(--ink-secondary)]">
       <summary className="cursor-pointer">Extraction issues ({job.extraction_issues.length})</summary>
       <ul className="mt-1 list-disc pl-4">{job.extraction_issues.map((issue, index) => <li key={index}>
         Page {issue.page}{issue.ordinal !== undefined ? ` · Candidate ${issue.ordinal + 1}` : ""} · {statusLabel(issue.step)}
       </li>)}</ul>
     </details>}
-    {state.detail && <p className={cn("col-span-full border-t border-hairline pt-2 text-xs leading-5",
-      job.status === "failed" ? "text-danger" : "text-muted")}>{state.detail}</p>}
+    {state.detail && <p className={cn("col-span-full border-t border-[var(--border-rule)] pt-2 text-xs leading-5",
+      job.status === "failed" ? "text-[var(--status-lost-ink)]" : "text-[var(--ink-secondary)]")}>{state.detail}</p>}
   </article>;
 }
 
 function Empty({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="rounded-xl border border-dashed border-hairline-strong bg-surface-soft px-5 py-10 text-center">
-    <h3 className="mb-2 font-semibold">{title}</h3><div className="text-sm text-body">{children}</div>
+  return <div className="rounded-[14px] border border-dashed border-[var(--border-input)] bg-[var(--bg-chip)] px-5 py-10 text-center">
+    <h3 className="mb-1 text-[13px] font-semibold text-[var(--ink-primary)]">{title}</h3><div className="text-xs text-[var(--ink-secondary)]">{children}</div>
   </div>;
 }
 
 function EmptyProducts({ onAdd }: { onAdd?: React.MouseEventHandler<HTMLButtonElement> }) {
   return <section aria-labelledby="catalogue-empty-title" className="grid min-h-80 place-content-center px-4 py-10 text-center">
-    <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-accent-soft text-accent"><Boxes aria-hidden="true" size={22} /></div>
-    <h2 id="catalogue-empty-title" className="text-xl font-semibold tracking-tight">No products yet</h2>
-    <p className="mt-2 text-sm text-muted">Add a product manually or import products from a PDF.</p>
+    <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-secondary)]"><Boxes aria-hidden="true" size={22} /></div>
+    <h2 id="catalogue-empty-title" className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">No products yet</h2>
+    <p className="mt-1.5 text-[12.5px] text-[var(--ink-secondary)]">Add a product manually or import products from a PDF.</p>
     <div className="mt-5 flex flex-wrap justify-center gap-2">
-      {onAdd && <Button size="sm" className="text-xs! font-semibold!" onClick={onAdd}><Plus size={16} aria-hidden="true" /> Add product</Button>}
-      <Button variant="outline" asChild><Link href="/catalogue?tab=documents">Import from PDF</Link></Button>
+      {onAdd && <button type="button" className={btnAccent} onClick={onAdd}><Plus aria-hidden="true" /> Add product</button>}
+      <Link href="/catalogue?tab=documents" className={btnSecondary}>Import from PDF</Link>
     </div>
   </section>;
 }
@@ -664,7 +680,7 @@ function ProductImage({ url, cover = false, alt = "" }: { url?: string | null; c
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   return url && url !== failedUrl
     ? <img src={url} alt={alt} loading="lazy" className={cn("h-full w-full", cover ? "object-cover" : "object-contain")} onError={() => setFailedUrl(url)} />
-    : <span className="grid h-full w-full place-items-center bg-surface-card text-muted/65"><ImageIcon size={20} aria-hidden="true" /></span>;
+    : <span className="grid h-full w-full place-items-center bg-[var(--bg-avatar)] text-[var(--ink-muted)]"><ImageIcon size={20} aria-hidden="true" /></span>;
 }
 
 function ProductResults({ products, layout, activeId, select }: {
@@ -678,16 +694,16 @@ function ProductResults({ products, layout, activeId, select }: {
         return <li key={product.id} className="min-w-0">
           <button type="button" aria-label={product.name} aria-expanded={active}
             aria-controls={active ? "catalogue-product-details" : undefined} onClick={() => select(product.id)}
-            className={cn("group flex h-full w-full flex-col overflow-hidden rounded-panel border bg-surface-soft text-left transition-colors hover:border-hairline-strong focus-visible:outline-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
-              active ? "border-accent ring-1 ring-accent" : "border-hairline")}>
-            <span className="relative block aspect-[4/3] w-full shrink-0 bg-surface-card">
+            className={cn("group flex h-full w-full flex-col overflow-hidden rounded-[14px] border bg-[var(--bg-surface)] text-left transition-colors hover:border-[var(--border-input)] focus-visible:outline-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
+              active ? "border-[var(--accent-tan)] ring-1 ring-[var(--accent-tan)]" : "border-[var(--border-card)]")}>
+            <span className="relative block aspect-[4/3] w-full shrink-0 bg-[var(--bg-avatar)]">
               <span className="absolute inset-0"><ProductImage url={product.assets[0]?.url} cover /></span>
-              {product.status === "archived" && <Badge className="absolute top-2 left-2 bg-surface-soft">Archived</Badge>}
+              {product.status === "archived" && <span className={cn(chip, "absolute top-2 left-2 border border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]")}>Archived</span>}
             </span>
             <span className="grid flex-1 content-start gap-1 p-3 @lg:p-4">
-              {product.category && <span className="block truncate text-xs text-muted">{product.category}</span>}
-              <span className="line-clamp-2 break-words text-sm font-semibold leading-snug text-ink group-hover:underline @lg:text-base">{product.name}</span>
-              <span className="block truncate text-xs text-muted">{[product.sku, finish].filter(Boolean).join(" · ")}</span>
+              {product.category && <span className="block truncate text-xs text-[var(--ink-muted)]">{product.category}</span>}
+              <span className="line-clamp-2 break-words text-[13px] font-semibold leading-snug text-[var(--ink-primary)] group-hover:underline @lg:text-sm">{product.name}</span>
+              <span className="block truncate text-xs text-[var(--ink-secondary)]">{[product.sku, finish].filter(Boolean).join(" · ")}</span>
             </span>
           </button>
         </li>;
@@ -735,7 +751,7 @@ function ProductResults({ products, layout, activeId, select }: {
               </span>
             : <span className="text-[var(--ink-muted)]">—</span>}</td>
           <td className={cn(cell, "font-semibold tabular-nums")}>{price || <span className="font-normal text-[var(--ink-muted)]">—</span>}</td>
-          <td className={cell}><span className={cn("inline-flex items-center rounded-3xl px-[9px] py-0.5 text-[11px] font-semibold whitespace-nowrap", state.className)}>{state.label}</span></td>
+          <td className={cell}><span className={cn(chip, state.className)}>{state.label}</span></td>
         </tr>;
       })}</tbody>
     </table>
@@ -788,37 +804,37 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
         <p className="mt-0.5 truncate text-xs text-[var(--ink-secondary)]">{[product.category, attributes.subcategory].filter(Boolean).join(" / ") || "Product catalogue"}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {onEdit && <Button size="sm" variant="outline" onClick={onEdit} loading={openingEditor} disabled={busy}>
-          <Pencil size={14} aria-hidden="true" /> Edit
-        </Button>}
-        {close && <Button size="icon" variant="outline" aria-label="Close product details" onClick={close}><X size={18} aria-hidden="true" /></Button>}
+        {onEdit && <button type="button" className={btnSecondary} onClick={onEdit} disabled={busy || openingEditor}>
+          {openingEditor ? "Opening…" : <><Pencil aria-hidden="true" /> Edit</>}
+        </button>}
+        {close && <button type="button" className={cn(btnSecondary, "w-[34px] px-0")} aria-label="Close product details" onClick={close}><X aria-hidden="true" /></button>}
       </div>
     </header>
-    {editUnavailable && <p role="alert" className="-mt-3 text-sm text-danger">Couldn’t load the product editor. Try again.</p>}
+    {editUnavailable && <p role="alert" className="-mt-3 text-xs text-[var(--status-lost-ink)]">Couldn’t load the product editor. Try again.</p>}
 
     {activeImage && <section aria-label="Product images" className="grid gap-3">
       <div className="relative aspect-[4/3] max-h-[min(56vh,34rem)] overflow-hidden rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-avatar)] shadow-[0_12px_32px_rgba(17,17,17,0.06)]">
         <div className="absolute inset-0"><ProductImage url={activeImage.url} alt={`${product.name} · ${activeImage.asset_metadata.origin === "source_page_fallback" ? "Catalogue source page" : assetLabels[activeImage.asset_type]}`} /></div>
-        {product.status === "archived" && <Badge className="absolute left-3 top-3 border border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]">Archived</Badge>}
+        {product.status === "archived" && <span className={cn(chip, "absolute left-3 top-3 border border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]")}>Archived</span>}
       </div>
-      {activeImage.asset_metadata.origin === "source_page_fallback" && <p className="text-xs text-muted">Catalogue source page</p>}
+      {activeImage.asset_metadata.origin === "source_page_fallback" && <p className="text-xs text-[var(--ink-muted)]">Catalogue source page</p>}
       {images.length > 1 && <div role="group" aria-label="Choose product image" className="flex gap-2 overflow-x-auto p-1">
         {images.map((asset, index) => <button key={asset.id} type="button" aria-pressed={asset.id === activeImage.id}
           aria-label={`${assetLabels[asset.asset_type]} ${index + 1}`} onClick={() => setSelectedImageId(asset.id)}
-          className={cn("size-14 shrink-0 overflow-hidden rounded-control border bg-surface-card focus-visible:outline-2 focus-visible:outline-focus-ring",
-            asset.id === activeImage.id ? "border-accent ring-1 ring-accent" : "border-hairline hover:border-hairline-strong")}>
+          className={cn("size-14 shrink-0 overflow-hidden rounded-lg border bg-[var(--bg-avatar)] focus-visible:outline-2 focus-visible:outline-focus-ring",
+            asset.id === activeImage.id ? "border-[var(--accent-tan)] ring-1 ring-[var(--accent-tan)]" : "border-[var(--border-card)] hover:border-[var(--border-input)]")}>
           <ProductImage url={asset.url} cover />
         </button>)}
       </div>}
     </section>}
 
-    <section className="grid gap-3 rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-4 shadow-[0_4px_16px_rgba(17,17,17,0.03)]">
+    <section className={cn(card, "grid gap-3 p-4 shadow-[0_4px_16px_rgba(17,17,17,0.03)]")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="break-words text-xl font-semibold leading-tight tracking-[-0.025em] text-[var(--ink-primary)] @lg:text-2xl">{product.name}</h2>
           <p className="mt-1 break-all text-xs tabular-nums text-[var(--ink-secondary)]">{product.sku ? `SKU ${product.sku}` : "No supplier SKU"}</p>
         </div>
-        <span className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-semibold", (availability[product.status] ?? availability.archived).className)}>
+        <span className={cn(chip, "shrink-0 !px-2.5 !py-1", (availability[product.status] ?? availability.archived).className)}>
           {(availability[product.status] ?? { label: statusLabel(product.status) }).label}
         </span>
       </div>
@@ -831,43 +847,45 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
     </section>
 
     {product.variants.length > 0 && <section className="grid gap-2">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">Variants</h3>
+      <h3 className={sectionLabel}>Variants</h3>
       <ul className="divide-y divide-[var(--border-rule)] overflow-hidden rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-surface)]">
-        {product.variants.map(variant => <li key={variant.id} className="grid gap-1 break-words px-3.5 py-3 text-sm">
+        {product.variants.map(variant => <li key={variant.id} className="grid gap-1 break-words px-3.5 py-3 text-[13px] text-[var(--ink-primary)]">
           <span>{variant.label}</span>
-          {variant.sku && <span className="text-xs tabular-nums text-muted">{variant.sku}</span>}
+          {variant.sku && <span className="text-xs tabular-nums text-[var(--ink-muted)]">{variant.sku}</span>}
         </li>)}
       </ul>
     </section>}
-    <Card className="divide-y divide-[var(--border-rule)] overflow-hidden rounded-[14px] border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[0_4px_16px_rgba(17,17,17,0.03)]">
+    <div className={cn(card, "divide-y divide-[var(--border-rule)] overflow-hidden shadow-[0_4px_16px_rgba(17,17,17,0.03)]")}>
       {groups.map(group => {
         const fields = group.fields.filter(([, value]) => Boolean(value?.trim()));
         if (!fields.length) return null;
         return <section key={group.name} className="grid gap-3.5 p-4">
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">{group.name}</h3>
+          <h3 className={sectionLabel}>{group.name}</h3>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
             {fields.map(([label, value]) => <div key={label} className="min-w-0">
               <dt className="text-[11px] text-[var(--ink-muted)]">{label}</dt>
               <dd className="mt-1 flex items-center gap-2 break-words text-xs font-medium text-[var(--ink-primary)]">
                 {label === "Colour" && colour.hex && <span role="img" title={colour.hex} aria-label={`Colour swatch ${colour.hex}`}
-                  className="size-5 shrink-0 rounded-sm border border-hairline" style={{ backgroundColor: colour.hex }} />}
+                  className="size-5 shrink-0 rounded-sm border border-[var(--border-card)]" style={{ backgroundColor: colour.hex }} />}
                 <span className="min-w-0">{value}</span>
               </dd>
             </div>)}
           </dl>
         </section>;
       })}
-    </Card>
+    </div>
 
-    {attributes.specifications && <details className="group rounded-panel border border-hairline bg-surface-soft">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
-        Specifications <ChevronRight size={16} aria-hidden="true" className="text-muted group-open:rotate-90" />
+    {attributes.specifications && <details className={cn(card, "group overflow-hidden")}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-[13px] font-semibold text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
+        Specifications <ChevronRight size={16} aria-hidden="true" className="text-[var(--ink-muted)] group-open:rotate-90" />
       </summary>
-      <p className="whitespace-pre-wrap break-words border-t border-hairline p-4 text-sm leading-6 text-body">{attributes.specifications}</p>
+      <p className="whitespace-pre-wrap break-words border-t border-[var(--border-rule)] p-4 text-[13px] leading-6 text-[var(--ink-secondary)]">{attributes.specifications}</p>
     </details>}
 
     {onStatusChange && <div className="flex justify-end border-t border-[var(--border-rule)] pt-4">
-      <Button size="sm" variant="outline" loading={busy} onClick={onStatusChange}>{product.status === "active" ? "Archive product" : "Restore product"}</Button>
+      <button type="button" className={btnSecondary} disabled={busy} onClick={onStatusChange}>
+        {busy ? "Working…" : product.status === "active" ? "Archive product" : "Restore product"}
+      </button>
     </div>}
   </aside>;
 }
