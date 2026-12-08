@@ -225,7 +225,7 @@ export function CatalogueBrowser({ item, actions, headerAction, engagement }: {
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <div className="relative min-w-0 flex-1">
             <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-            <Input ref={inputRef} value={searchValue} onChange={event => searchFor(event.target.value)} aria-label="Search products in this catalogue" placeholder="Search…" className={cn("min-h-11 pl-9 shadow-none", searchValue && "pr-11")} />
+            <Input ref={inputRef} value={searchValue} onChange={event => searchFor(event.target.value)} aria-label="Search products in this catalogue" placeholder="Search…" className={cn("h-[30px] min-h-0 rounded-full py-0 pl-9 text-xs shadow-none", searchValue && "pr-11")} />
             {searchValue && <Button variant="ghost" size="icon" className="absolute right-0 top-0 border-transparent bg-transparent" aria-label="Clear search" onClick={() => { searchFor(""); inputRef.current?.focus(); }}><X size={16} /></Button>}
           </div>
           {hasFilters && <Popover open={draft !== null} onOpenChange={open => setDraft(open ? filters : null)}>

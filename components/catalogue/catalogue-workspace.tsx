@@ -7,7 +7,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Boxes, ChevronRight, ClipboardCheck, FileText, Grid2X2, ImageIcon, List, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
-import { WorkspaceSplitView } from "@/components/app/workspace-split-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
@@ -24,10 +23,9 @@ import { readProductColour } from "@/lib/product-colour";
 import { cn } from "@/lib/utils";
 import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
 import { taxonomy } from "@/lib/catalogue/identification.mjs";
-import type { CatalogueJob, CatalogueProduct, ProductOverviewStats, ProductPage, ReviewCandidate } from "@/lib/catalogue/types";
+import type { CatalogueJob, CatalogueProduct, ProductPage, ReviewCandidate } from "@/lib/catalogue/types";
 import { ProductFormDialog, type ProductFormPayload } from "@/components/products/product-form-dialog";
 import { ProductPhotoUploadError, saveProductEntry } from "@/lib/product-editor";
-import { ProductOverview } from "./product-overview";
 import { SourcePagePreview } from "./source-page-preview";
 import { UploadDialog } from "./upload-dialog";
 import { ReviewDialog, catalogueAction } from "./review-dialog";
@@ -118,7 +116,6 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   const router = useRouter();
   const isProducts = initialTab === "products";
   const isMobile = useIsMobile();
-  const [mobileOverview, setMobileOverview] = useState(false);
   const mobileOpener = useRef<HTMLElement | null>(null);
   const productSearch = useRef<HTMLInputElement>(null);
   const tab = isProducts ? "products" : params.get("tab") === "review" ? "review" : "documents";
@@ -190,9 +187,6 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     .test(current.error?.message ?? "");
 
   const showEmpty = !!metrics.data && metrics.data.total - metrics.data.draft - metrics.data.pending === 0;
-  const overview = useCatalogue<ProductOverviewStats>("overview", {
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  }, isProducts && !activeProduct && !showEmpty && (!isMobile || mobileOverview));
   const filtered = !!search || !!category || status !== "active";
 
   function go(next: "documents" | "review", document?: CatalogueJob) {
@@ -466,9 +460,6 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     </section>
   );
 
-  const overviewContent = <ProductOverview active={metrics.data?.active}
-    archived={metrics.data && metrics.data.total - metrics.data.draft - metrics.data.pending - metrics.data.active}
-    stats={overview.data} loading={overview.isPending && !overview.isPaused} error={!!overview.error} retry={() => void overview.refetch()} />;
   const detail = activeProduct ? <ProductDetails key={activeProduct.id} product={activeProduct} close={isMobile ? undefined : closeDetails}
     busy={busy} onStatusChange={isOwner ? () => changeProduct(activeProduct) : undefined}
     openingEditor={editProductId === activeProduct.id && editData.isFetching && !editableProduct}
@@ -490,27 +481,15 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
         <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Showroom finishes, cabinetry, countertops, and manufacturer SKUs.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {!showEmpty && <button type="button" className={cn(btnSecondary, "md:hidden")} onClick={event => {
-          mobileOpener.current = event.currentTarget;
-          setMobileOverview(true);
-        }}>Overview</button>}
         {isOwner && !showEmpty && <>
-          <Link href="/products/manage" className={cn(btnSecondary, "hidden sm:inline-flex")}>Edit products</Link>
           <button type="button" className={btnSecondary} onClick={openAddProduct}><Plus aria-hidden="true" /> Add product</button>
         </>}
         <Link href="/catalogue?tab=documents" className={btnAccent}>Import Catalogue / PDF</Link>
       </div>
     </header>
     {feedback}
-    <WorkspaceSplitView
-      className={cn("h-auto flex-1", !showEmpty && "md:grid-cols-[minmax(0,3fr)_minmax(17rem,2fr)] lg:grid-cols-[minmax(0,3fr)_minmax(19rem,2fr)]")}
-      listLabel="Products"
-      detailLabel={activeProduct?.name ?? "Product overview"}
-      listHidden={showEmpty && !activeProduct}
-      hideDetailOnMobile
-      detail={isMobile ? null : detail}
-      emptyDetail={showEmpty ? <EmptyProducts onAdd={isOwner ? openAddProduct : undefined} /> : isMobile ? null : overviewContent}
-      list={<div className="@container min-w-0 px-6 pb-9 max-[820px]:px-3.5 max-[820px]:pb-7">
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      {showEmpty ? <EmptyProducts onAdd={isOwner ? openAddProduct : undefined} /> : <div className="@container min-w-0 px-6 pb-9 max-[820px]:px-3.5 max-[820px]:pb-7">
         <section aria-label="Product list" className="overflow-hidden rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]">
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -558,15 +537,12 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
           {productPagination}
         </section>
       </div>}
-    />
-    {isMobile && <Sheet open={Boolean(detail) || mobileOverview} onOpenChange={open => {
-      if (!open) {
-        closeDetails();
-        setMobileOverview(false);
-      }
+    </div>
+    <Sheet open={Boolean(detail)} onOpenChange={open => {
+      if (!open) closeDetails();
     }}>
       <SheetContent side="right"
-        className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-surface-soft p-0 text-ink sm:max-w-none"
+        className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-surface-soft p-0 text-ink sm:w-[min(36rem,90vw)] sm:max-w-none"
         closeClassName="hidden"
         onCloseAutoFocus={event => {
           event.preventDefault();
@@ -575,18 +551,17 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
           else productSearch.current?.focus();
         }}>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-soft p-3">
-          <Button variant="ghost" size="sm" onClick={() => { closeDetails(); setMobileOverview(false); }}>
+          <Button variant="ghost" size="sm" onClick={closeDetails}>
             <ArrowLeft size={16} aria-hidden="true" /> Back to products
           </Button>
-          {mobileOverview && isOwner && <Button size="sm" variant="outline" asChild><Link href="/products/manage">Edit products</Link></Button>}
-          <SheetTitle className="sr-only">{activeProduct ? "Product details" : "Product overview"}</SheetTitle>
-          <SheetDescription className="sr-only">{activeProduct ? activeProduct.name : "Product counts and SKU statistics."}</SheetDescription>
+          <SheetTitle className="sr-only">Product details</SheetTitle>
+          <SheetDescription className="sr-only">{activeProduct?.name ?? "Product details"}</SheetDescription>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          {detail ?? (mobileOverview ? overviewContent : null)}
+          {detail}
         </div>
       </SheetContent>
-    </Sheet>}
+    </Sheet>
     {isOwner && (addingProduct || (editableProduct && activeProduct?.id === editableProduct.id)) && <ProductFormDialog
       key={addingProduct ? "new" : editableProduct?.id} open product={addingProduct ? null : editableProduct ?? null}
       categories={editData.data?.categories ?? products.data?.categories ?? []}
@@ -805,29 +780,25 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
     ] },
   ];
 
-  return <aside id="catalogue-product-details" aria-label="Product details" className="@container grid min-w-0 content-start gap-5">
-    <header className="flex items-start justify-between gap-3">
+  return <aside id="catalogue-product-details" aria-label="Product details" className="@container grid min-w-0 content-start gap-5 bg-[var(--bg-page)] p-4 text-[13px] leading-[1.45] text-[var(--ink-dashboard)] sm:p-6">
+    <header className="flex items-center justify-between gap-3">
       <div className="min-w-0">
-        {product.category && <p className="mb-1 text-xs font-medium text-muted">{[product.category, attributes.subcategory].filter(Boolean).join(" / ")}</p>}
-        <h2 className="break-words text-2xl font-semibold leading-tight tracking-tight @lg:text-3xl">{product.name}</h2>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <p className="break-all text-sm tabular-nums text-muted">{product.sku ?? "No supplier SKU"}</p>
-          {product.status === "archived" && <Badge variant="outline">Archived</Badge>}
-        </div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">Product preview</p>
+        <p className="mt-0.5 truncate text-xs text-[var(--ink-secondary)]">{[product.category, attributes.subcategory].filter(Boolean).join(" / ") || "Product catalogue"}</p>
       </div>
-      {close && <Button size="icon" variant="outline" className="shrink-0" aria-label="Close product details" onClick={close}><X size={18} aria-hidden="true" /></Button>}
+      <div className="flex shrink-0 items-center gap-2">
+        {onEdit && <Button size="sm" variant="outline" onClick={onEdit} loading={openingEditor} disabled={busy}>
+          <Pencil size={14} aria-hidden="true" /> Edit
+        </Button>}
+        {close && <Button size="icon" variant="outline" aria-label="Close product details" onClick={close}><X size={18} aria-hidden="true" /></Button>}
+      </div>
     </header>
+    {editUnavailable && <p role="alert" className="-mt-3 text-sm text-danger">Couldn’t load the product editor. Try again.</p>}
 
-    {onEdit && <div>
-      <Button size="sm" variant="outline" onClick={onEdit} loading={openingEditor} disabled={busy}>
-        <Pencil size={16} aria-hidden="true" /> Edit product
-      </Button>
-      {editUnavailable && <p role="alert" className="mt-2 text-sm text-danger">Couldn’t load the product editor. Try again.</p>}
-    </div>}
-
-    {activeImage && <section aria-label="Product images" className="grid gap-2">
-      <div className="relative aspect-[4/3] max-h-96 overflow-hidden rounded-panel border border-hairline bg-surface-card">
+    {activeImage && <section aria-label="Product images" className="grid gap-3">
+      <div className="relative aspect-[4/3] max-h-[min(56vh,34rem)] overflow-hidden rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-avatar)] shadow-[0_12px_32px_rgba(17,17,17,0.06)]">
         <div className="absolute inset-0"><ProductImage url={activeImage.url} alt={`${product.name} · ${activeImage.asset_metadata.origin === "source_page_fallback" ? "Catalogue source page" : assetLabels[activeImage.asset_type]}`} /></div>
+        {product.status === "archived" && <Badge className="absolute left-3 top-3 border border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]">Archived</Badge>}
       </div>
       {activeImage.asset_metadata.origin === "source_page_fallback" && <p className="text-xs text-muted">Catalogue source page</p>}
       {images.length > 1 && <div role="group" aria-label="Choose product image" className="flex gap-2 overflow-x-auto p-1">
@@ -840,30 +811,43 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
       </div>}
     </section>}
 
-    {product.description && <section className="grid gap-2">
-      <h3 className="text-sm font-semibold">Description</h3>
-      <p className="whitespace-pre-wrap break-words text-sm leading-6 text-body">{product.description}</p>
-    </section>}
+    <section className="grid gap-3 rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-4 shadow-[0_4px_16px_rgba(17,17,17,0.03)]">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="break-words text-xl font-semibold leading-tight tracking-[-0.025em] text-[var(--ink-primary)] @lg:text-2xl">{product.name}</h2>
+          <p className="mt-1 break-all text-xs tabular-nums text-[var(--ink-secondary)]">{product.sku ? `SKU ${product.sku}` : "No supplier SKU"}</p>
+        </div>
+        <span className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-semibold", (availability[product.status] ?? availability.archived).className)}>
+          {(availability[product.status] ?? { label: statusLabel(product.status) }).label}
+        </span>
+      </div>
+      {product.description && <p className="whitespace-pre-wrap break-words border-t border-[var(--border-rule)] pt-3 text-[13px] leading-6 text-[var(--ink-secondary)]">{product.description}</p>}
+      {(product.brand || product.manufacturer || attributes.price) && <dl className="grid grid-cols-2 gap-3 border-t border-[var(--border-rule)] pt-3">
+        {product.brand && <div className="min-w-0"><dt className="text-[11px] text-[var(--ink-muted)]">Brand</dt><dd className="mt-0.5 break-words text-xs font-medium text-[var(--ink-primary)]">{product.brand}</dd></div>}
+        {product.manufacturer && <div className="min-w-0"><dt className="text-[11px] text-[var(--ink-muted)]">Manufacturer</dt><dd className="mt-0.5 break-words text-xs font-medium text-[var(--ink-primary)]">{product.manufacturer}</dd></div>}
+        {attributes.price && <div className="min-w-0"><dt className="text-[11px] text-[var(--ink-muted)]">Price</dt><dd className="mt-0.5 break-words text-xs font-semibold text-[var(--ink-primary)]">{formatPrice(attributes.price, attributes.currency, attributes.pricingUnit)}</dd></div>}
+      </dl>}
+    </section>
 
     {product.variants.length > 0 && <section className="grid gap-2">
-      <h3 className="text-sm font-semibold">Variants</h3>
-      <ul className="divide-y divide-hairline rounded-control border border-hairline">
-        {product.variants.map(variant => <li key={variant.id} className="grid gap-1 break-words p-2 text-sm">
+      <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">Variants</h3>
+      <ul className="divide-y divide-[var(--border-rule)] overflow-hidden rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-surface)]">
+        {product.variants.map(variant => <li key={variant.id} className="grid gap-1 break-words px-3.5 py-3 text-sm">
           <span>{variant.label}</span>
           {variant.sku && <span className="text-xs tabular-nums text-muted">{variant.sku}</span>}
         </li>)}
       </ul>
     </section>}
-    <Card className="divide-y divide-hairline">
+    <Card className="divide-y divide-[var(--border-rule)] overflow-hidden rounded-[14px] border-[var(--border-card)] bg-[var(--bg-surface)] shadow-[0_4px_16px_rgba(17,17,17,0.03)]">
       {groups.map(group => {
         const fields = group.fields.filter(([, value]) => Boolean(value?.trim()));
         if (!fields.length) return null;
-        return <section key={group.name} className="grid gap-3 p-4">
-          <h3 className="text-sm font-semibold">{group.name}</h3>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+        return <section key={group.name} className="grid gap-3.5 p-4">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">{group.name}</h3>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
             {fields.map(([label, value]) => <div key={label} className="min-w-0">
-              <dt className="text-xs text-muted">{label}</dt>
-              <dd className="mt-0.5 flex items-center gap-2 break-words text-sm font-medium">
+              <dt className="text-[11px] text-[var(--ink-muted)]">{label}</dt>
+              <dd className="mt-1 flex items-center gap-2 break-words text-xs font-medium text-[var(--ink-primary)]">
                 {label === "Colour" && colour.hex && <span role="img" title={colour.hex} aria-label={`Colour swatch ${colour.hex}`}
                   className="size-5 shrink-0 rounded-sm border border-hairline" style={{ backgroundColor: colour.hex }} />}
                 <span className="min-w-0">{value}</span>
@@ -881,8 +865,8 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
       <p className="whitespace-pre-wrap break-words border-t border-hairline p-4 text-sm leading-6 text-body">{attributes.specifications}</p>
     </details>}
 
-    {onStatusChange && <div className="flex justify-end">
-      <Button size="sm" variant="outline" loading={busy} onClick={onStatusChange}>{product.status === "active" ? "Archive" : "Restore"}</Button>
+    {onStatusChange && <div className="flex justify-end border-t border-[var(--border-rule)] pt-4">
+      <Button size="sm" variant="outline" loading={busy} onClick={onStatusChange}>{product.status === "active" ? "Archive product" : "Restore product"}</Button>
     </div>}
   </aside>;
 }

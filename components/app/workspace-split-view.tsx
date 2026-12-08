@@ -6,6 +6,7 @@ export function WorkspaceSplitView({
   detail,
   emptyDetail,
   listHidden = false,
+  listOnly = false,
   hideDetailOnMobile = false,
   hideListOnMobile = false,
   listFooter,
@@ -18,6 +19,7 @@ export function WorkspaceSplitView({
   detail: ReactNode;
   emptyDetail?: ReactNode;
   listHidden?: boolean;
+  listOnly?: boolean;
   hideDetailOnMobile?: boolean;
   hideListOnMobile?: boolean;
   listFooter?: ReactNode;
@@ -30,7 +32,7 @@ export function WorkspaceSplitView({
     <div
       className={cn(
         "grid h-[calc(100dvh-3.75rem)] grid-rows-[minmax(0,1fr)] overflow-hidden bg-surface-soft",
-        listHidden ? "grid-cols-1" : hideDetailOnMobile || hideListOnMobile
+        listHidden || listOnly ? "grid-cols-1" : hideDetailOnMobile || hideListOnMobile
           ? "grid-cols-1 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)] lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]"
           : "grid-cols-[minmax(7.5rem,1fr)_minmax(0,2fr)] sm:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)] lg:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]",
         className,
@@ -43,11 +45,11 @@ export function WorkspaceSplitView({
         </section>
       ) : null}
 
-      <section aria-label={detailLabel} className={cn("scrollbar-thin min-h-0 min-w-0 overflow-auto bg-canvas", hideDetailOnMobile && !listHidden && "max-md:hidden")}>
+      {!listOnly && <section aria-label={detailLabel} className={cn("scrollbar-thin min-h-0 min-w-0 overflow-auto bg-canvas", hideDetailOnMobile && !listHidden && "max-md:hidden")}>
         <div className={cn("min-h-full min-w-0 [overflow-wrap:anywhere]", insetDetail && "p-3 sm:p-5 xl:p-6")}>
           {detail ?? emptyDetail}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

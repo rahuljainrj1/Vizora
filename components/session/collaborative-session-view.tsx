@@ -356,7 +356,7 @@ export function CollaborativeSessionView({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="uppercase-label text-body">{vendor.business_name}</p>
-              <SelectionTitle className={cn("mt-1.5 leading-tight break-words", embedded ? "text-xl font-semibold tracking-tight sm:text-2xl" : "editorial-title text-2xl sm:text-4xl")}>
+              <SelectionTitle className={cn("mt-1.5 leading-tight break-words", embedded ? "text-xl font-semibold tracking-tight sm:text-2xl" : "editorial-title text-2xl sm:text-3xl")}>
                 {session.title}
               </SelectionTitle>
               {session.customer_name && !embedded ? (
@@ -648,7 +648,7 @@ function SessionProductCard({
           <div className="flex items-center justify-between gap-3">
             <p className="uppercase-label text-body">{product.sku}</p>
             {discussed && !compact ? (
-              <Badge variant="accent">
+              <Badge variant="accent" className="rounded-full px-[9px] py-0.5 text-[11px] leading-4">
                 <CheckCircle2 className="mr-1 h-3 w-3" />
                 Discussed
               </Badge>
@@ -714,7 +714,7 @@ function SessionProductCard({
               {product.description && <p className="text-sm leading-6 text-body">{product.description}</p>}
               {product.tags.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                  {product.tags.map((tag) => <Badge key={tag} variant="outline">{tag}</Badge>)}
+                {product.tags.map((tag) => <Badge key={tag} variant="outline" className="rounded-full px-[9px] py-0.5 text-[11px] leading-4">{tag}</Badge>)}
                 </div>
               )}
               <Button variant="outline" aria-pressed={discussed} className={cn(productToggle, "justify-self-start px-3")} disabled={pending} onClick={onDiscussed}>

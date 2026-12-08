@@ -208,9 +208,9 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
     loadError instanceof Error ? loadError.message : loadError ? "Load failed" : null;
   const sessions = data?.sessions ?? [];
   const createAction = (
-    <Button variant="ink" className="min-h-[38px] rounded-full border-[#141414] bg-[#141414] px-[15px] text-[14px] font-medium text-white hover:border-[#2a2a2a] hover:bg-[#2a2a2a]" asChild>
+    <Button variant="ink" className="min-h-[34px] rounded-full border-[#141414] bg-[#141414] px-3.5 text-[12.5px] font-medium text-white hover:border-[#2a2a2a] hover:bg-[#2a2a2a]" asChild>
       <Link href="/sessions/create">
-        <Plus className="size-[14px]" aria-hidden="true" />
+        <Plus className="size-3.5" aria-hidden="true" />
         New Session
       </Link>
     </Button>
@@ -220,10 +220,10 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
     <section aria-labelledby="customer-sessions-heading" className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-[#f7f6f8] text-[15px] text-[#151515] max-[560px]:text-[14px]">
       <header className="mx-auto flex w-full max-w-[1400px] shrink-0 flex-wrap items-end justify-between gap-3 bg-transparent px-4 pt-5 pb-[18px] sm:px-6">
         <div>
-          <h2 id="customer-sessions-heading" className="text-[clamp(24px,2vw,30px)] font-semibold leading-[1.2] tracking-[-0.02em] text-[#111]">
+          <h2 id="customer-sessions-heading" className="text-xl font-semibold leading-[1.25] tracking-[-0.02em] text-[#111]">
             Sessions
           </h2>
-          <p className="mt-1 text-[14px] text-[#777]">Active showroom consultations, product selections, and quote handoffs.</p>
+          <p className="mt-1 text-[12.5px] text-[#777]">Active showroom consultations, product selections, and quote handoffs.</p>
         </div>
         {createAction}
       </header>
@@ -244,18 +244,18 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
         <div className="min-h-0 flex-1 overflow-auto bg-[#f7f6f8]">
           <section aria-label="Customer session list" className="mx-auto min-h-full w-full max-w-[1400px] p-4 sm:px-6">
             <div className="overflow-hidden rounded-[14px] border border-[#e6e6e6] bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eee] bg-white px-4 py-[10px]">
-                <div className="flex items-center gap-[6px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eee] bg-white px-4 py-2.5">
+                <div className="flex items-center gap-1.5">
                 {statusOptions.map((option) => (
                     <button key={option.value} type="button" aria-pressed={status === option.value} onClick={() => setStatus(option.value)}
-                      className={cn("min-h-9 rounded-full border px-3 py-1 text-[13px] transition-colors", status === option.value ? "border-[#111] bg-[#111] text-white" : "border-[#e6e6e6] bg-white text-[#777] hover:border-[#ddd] hover:text-[#111]")}>{option.label}</button>
+                      className={cn("rounded-[20px] border px-[11px] py-1 text-xs leading-4 transition-colors duration-150", status === option.value ? "border-[#111] bg-[#111] text-white" : "border-[#e6e6e6] bg-white text-[#777] hover:border-[#ddd] hover:text-[#111]")}>{option.label}</button>
                   ))}
                 </div>
                 <label className="relative block w-[190px] max-w-full">
                   <span className="sr-only">Filter sessions</span>
                   <Search className="pointer-events-none absolute left-[11px] top-1/2 size-[14px] -translate-y-1/2 text-[#999]" aria-hidden="true" />
                   <Input ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter sessions..."
-                    className="h-9 min-h-9 rounded-full border-[#ddd] bg-white py-0 pl-9 pr-3 text-[13px] shadow-none focus:ring-0" />
+                    className="h-[30px] min-h-0 rounded-[20px] border-[#ddd] bg-white py-0 pl-9 pr-3 text-xs leading-4 shadow-none focus:ring-0" />
                 </label>
               </div>
 
@@ -271,7 +271,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                         <td className="border-b border-[#eee] px-[14px] py-[12px] text-[14px]">{session.assigned_salesperson || "—"}</td>
                         <td className="border-b border-[#eee] px-[14px] py-[12px] text-[14px]">{session.products.length} items</td>
                         <td className="border-b border-[#eee] px-[14px] py-[12px] text-[14px]">—</td>
-                        <td className="border-b border-[#eee] px-[14px] py-[11px]"><Badge variant="outline" className={cn("rounded-full px-[9px] py-0.5 capitalize", session.status === "active" && "border-[#d5efe1] bg-[#d5efe1] text-[#3d7a54]")}>{session.status}</Badge></td>
+                        <td className="border-b border-[#eee] px-[14px] py-[11px]"><Badge variant="outline" className={cn("rounded-full px-[9px] py-0.5 text-[11px] leading-4 capitalize", session.status === "active" && "border-[#d5efe1] bg-[#d5efe1] text-[#3d7a54]")}>{session.status}</Badge></td>
                         <td className="border-b border-[#eee] px-[14px] py-[12px] text-[13px] text-[#777]">{formatDate(session.updated_at)}</td>
                       </tr>)}
                       {!filteredSessions.length && <tr><td colSpan={7} className="px-5 py-9 text-center text-sm text-[#777]">No sessions match this filter.</td></tr>}

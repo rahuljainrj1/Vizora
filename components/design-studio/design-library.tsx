@@ -156,12 +156,11 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
   const selected = matches.find(design => design.id === selectedId);
 
   return (
-    <div className="grid gap-3 px-4 py-5 sm:px-6 lg:px-8">
+    <div className="grid gap-3 px-4 py-4 sm:px-6 lg:px-8">
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Workspace</p>
-        <h2 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{heading}</h2>
-        <p className="mt-1 text-sm text-muted">Explore and refine saved kitchen concepts.</p>
+        <h2 className="text-xl font-semibold leading-[1.25] tracking-[-0.02em] text-ink">{heading}</h2>
+        <p className="mt-1 text-[12.5px] text-muted">Explore and refine saved kitchen concepts.</p>
       </div>
     </header>
     <WorkspaceSplitView
@@ -184,7 +183,7 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
           <label className="sticky top-0 z-10 block border-b border-hairline bg-surface-soft p-3">
             <span className="sr-only">Search designs</span>
             <Search className="pointer-events-none absolute left-6 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <Input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search designs" className="pl-9" />
+            <Input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search designs" className="h-[30px] min-h-0 rounded-full py-0 pl-9 text-xs shadow-none" />
           </label>
           {matches.length ? (
             <ul className="divide-y divide-hairline">

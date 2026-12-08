@@ -14,7 +14,6 @@ import {
   Grid2X2,
   Link2,
   List,
-  Package,
   Pencil,
   Plus,
   RotateCcw,
@@ -246,10 +245,9 @@ export function CatalogLibrary() {
         />
       ) : (
         <section aria-labelledby="saved-catalogues-heading" className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-canvas">
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline bg-canvas px-4 py-4 sm:px-6 md:py-5">
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline bg-canvas px-4 py-4 sm:px-6">
             <div>
-              <p className="mb-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Sales & catalogue</p>
-              <h2 id="saved-catalogues-heading" className="text-xl font-semibold tracking-tight sm:text-[26px]">Saved catalogues</h2>
+              <h2 id="saved-catalogues-heading" className="text-xl font-semibold leading-[1.25] tracking-[-0.02em] text-ink">Saved catalogues</h2>
             </div>
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <Button asChild size="sm" variant="ghost" className="max-sm:w-11 max-sm:px-0"><Link href="/catalogue?tab=documents" aria-label="PDF imports"><FileText size={16} aria-hidden="true" /> <span className="hidden sm:inline">PDF imports</span></Link></Button>
@@ -257,7 +255,8 @@ export function CatalogLibrary() {
             </div>
           </header>
           <WorkspaceSplitView
-            className={cn("h-auto flex-1", !showEmpty && "md:grid-cols-[minmax(0,3fr)_minmax(17rem,2fr)] lg:grid-cols-[minmax(0,3fr)_minmax(19rem,2fr)]")}
+            className="h-auto flex-1"
+            listOnly={!showEmpty}
             listLabel="Saved catalogue results"
             detailLabel="Catalogue overview"
             hideDetailOnMobile
@@ -276,7 +275,7 @@ export function CatalogLibrary() {
               </div>
             ) : isLoading ? (
               <Skeleton className="h-40 rounded-panel bg-surface-card motion-reduce:animate-none" />
-            ) : <CatalogueOverview items={catalogItems} />}
+                ) : null}
             list={<div className="@container min-w-0">
               <div className="sticky top-0 z-10 grid gap-2 border-b border-hairline bg-surface-soft px-4 py-3 sm:px-6">
                 <div className="flex items-center gap-2">
@@ -364,22 +363,6 @@ export function CatalogLibrary() {
   );
 }
 
-function CatalogueOverview({ items }: { items: CatalogLibraryItem[] }) {
-  const products = new Set(items.flatMap(item => item.products.map(product => product.id)));
-  const links = items.reduce((total, item) => total + item.stats.links, 0);
-  const opens = items.reduce((total, item) => total + item.stats.opens, 0);
-
-  return <div className="grid gap-4">
-    <h3 className="text-lg font-semibold tracking-tight">Catalogue overview</h3>
-    <div className="grid grid-cols-2 gap-2">
-      <Metric icon={<BookOpen />} label="Saved catalogues" value={items.length.toLocaleString()} />
-      <Metric icon={<Package />} label="Unique products" value={products.size.toLocaleString()} />
-      <Metric icon={<Link2 />} label="Share links" value={links.toLocaleString()} />
-      <Metric icon={<Eye />} label="Opens" value={opens.toLocaleString()} />
-    </div>
-  </div>;
-}
-
 function CatalogueResults({ items, layout }: { items: CatalogLibraryItem[]; layout: "list" | "grid" }) {
   const grid = layout === "grid";
   return <ul className={grid
@@ -388,14 +371,18 @@ function CatalogueResults({ items, layout }: { items: CatalogLibraryItem[]; layo
     {items.map(item => <li key={item.catalog.id} className="min-w-0">
       <Link href={`/catalogue?catalog=${item.catalog.id}`} className={cn(
         "group flex h-full min-w-0 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
-        grid ? "flex-col overflow-hidden rounded-panel border border-hairline bg-surface-soft hover:border-hairline-strong" : "items-center gap-3 px-3 py-2.5 hover:bg-surface-card",
+        grid ? "flex-col overflow-hidden rounded-panel border border-hairline bg-surface-soft hover:border-hairline-strong" : "items-center gap-4 px-4 py-3 hover:bg-surface-card sm:px-5",
       )}>
-        <CatalogueImage image={item.thumbnails[0]} className={grid ? "aspect-[4/3]" : "size-12 shrink-0 rounded-control"} />
+        <CatalogueImage image={item.thumbnails[0]} className={grid ? "aspect-[4/3]" : "size-14 shrink-0 rounded-[10px]"} />
         <div className={cn("grid min-w-0 flex-1 content-start gap-1", grid && "p-3 @lg:p-4")}>
           <h3 className="line-clamp-2 break-words text-sm font-semibold leading-snug text-ink group-hover:underline" title={item.coverTitle}>{item.coverTitle}</h3>
           <p className="text-xs leading-relaxed text-muted">{item.products.length} {item.products.length === 1 ? "product" : "products"} · Updated {formatDate(item.catalog.updated_at)}</p>
-          {item.stats.links > 0 && <Badge className="mt-1 w-fit" variant="outline">{item.stats.links} {item.stats.links === 1 ? "share link" : "share links"}</Badge>}
+          {item.stats.links > 0 && <Badge className="mt-1 w-fit rounded-full px-[9px] py-0.5 text-[11px] leading-4" variant="outline">{item.stats.links} {item.stats.links === 1 ? "share link" : "share links"}</Badge>}
         </div>
+        {!grid && <div className="hidden shrink-0 items-center gap-8 text-right text-xs text-muted sm:flex">
+          <span className="min-w-16">{item.stats.opens} {item.stats.opens === 1 ? "open" : "opens"}</span>
+          <span className="min-w-16">{item.stats.links} {item.stats.links === 1 ? "link" : "links"}</span>
+        </div>}
         {!grid && <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden="true" />}
       </Link>
     </li>)}
