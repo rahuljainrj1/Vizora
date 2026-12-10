@@ -27,7 +27,7 @@ export async function proxy(request: NextRequest) {
   const loginRedirect = () => {
     const login = new URL("/login", getRequestAppOrigin(request));
     login.searchParams.set("next", path === "/auth/session"
-      ? request.nextUrl.searchParams.get("next") ?? "/sessions"
+      ? request.nextUrl.searchParams.get("next") ?? "/dashboard"
       : path + request.nextUrl.search);
     const response = NextResponse.redirect(login);
     response.headers.set("Cache-Control", "private, no-store");
@@ -81,10 +81,10 @@ export const config = {
   matcher: [
     "/", "/demo/selection",
     "/products/:path*", "/catalogue/:path*", "/catalog/:path*", "/sessions/:path*", "/settings/:path*",
-    "/design-studio/:path*", "/projects", "/dashboard",
+    "/design-studio/:path*", "/projects", "/dashboard", "/onboarding", "/team/:path*", "/administration", "/estimates", "/analytics",
     "/auth/session", "/api/workspace/navigation", "/api/design-studio/photo-layout",
     "/api/bootstrap", "/api/categories", "/api/vendor", "/api/products/:path*",
     "/api/catalogs/:path*", "/api/catalog-sessions", "/api/sessions/:path*",
-    "/api/uploads/:path*", "/api/catalogue/:path*",
+    "/api/onboarding", "/api/team/:path*", "/api/uploads/:path*", "/api/catalogue/:path*",
   ],
 };

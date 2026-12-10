@@ -1,3 +1,4 @@
+import { BackToSetup } from "@/components/onboarding/back-to-setup";
 import type { Metadata } from "next";
 import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { getMarketingAction } from "@/lib/supabase/marketing";
@@ -16,9 +17,9 @@ export const metadata: Metadata = {
 export default async function DemoSelectionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ finishes?: string | string[]; shortlist?: string | string[] }>;
+  searchParams: Promise<{ finishes?: string | string[]; shortlist?: string | string[]; onboarding?: string }>;
 }) {
-  const [{ finishes, shortlist }, action] = await Promise.all([searchParams, getMarketingAction()]);
+  const [{ finishes, shortlist, onboarding }, action] = await Promise.all([searchParams, getMarketingAction()]);
   const finishIds = new Set(typeof finishes === "string" ? finishes.split(",") : []);
   const shortlistIds = new Set(typeof shortlist === "string" ? shortlist.split(",") : []);
   const products = sampleSelection.products.filter((product) => finishIds.has(product.id));
@@ -40,10 +41,11 @@ export default async function DemoSelectionPage({
   return (
     <>
       <MarketingHeader action={action} />
+      {onboarding === "1" && <BackToSetup step="demo" label="Return to showroom setup" />}
       <p className="border-b border-hairline bg-surface-soft px-4 py-2 text-sm text-body">
         Sample selection · Changes stay in this preview
       </p>
-      <CollaborativeSessionView key={demoPath} bundle={bundle} demoPath={demoPath} />
+      <CollaborativeSessionView key={demoPath} bundle={bundle} demoPath={demoPath} setupDemo={onboarding === "1"} />
     </>
   );
 }

@@ -2,12 +2,14 @@
 
 /* eslint-disable @next/next/no-img-element -- Existing product images use private signed URLs. */
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { EmptyState } from "@/components/app/workspace-feedback";
+import { Table, TableCell } from "@/components/ui/table";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Boxes, ChevronRight, ClipboardCheck, FileText, Grid2X2, ImageIcon, List, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants, FilterPill } from "@/components/ui/button";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -34,44 +36,16 @@ const date = (value: string) => new Date(value).toLocaleDateString(undefined, { 
 const statusLabel = (status: string) => status.replaceAll("_", " ").replace(/^./, letter => letter.toUpperCase());
 
 // Exact values from the Vizora mockup's :root, plus status tokens used across the app.
-const vizoraTokens = {
-  "--bg-page": "#f7f6f8",
-  "--bg-surface": "#ffffff",
-  "--bg-chip": "#f7f7f7",
-  "--bg-action-chip": "#f8f8f8",
-  "--bg-row-selected": "#fafafa",
-  "--bg-avatar": "#f4f3f3",
-  "--ink-primary": "#111111",
-  "--ink-dashboard": "#151515",
-  "--ink-secondary": "#777777",
-  "--ink-muted": "#999999",
-  "--border-card": "#e6e6e6",
-  "--border-rule": "#eeeeee",
-  "--border-input": "#dddddd",
-  "--accent-tan": "#957053",
-  "--accent-tan-hover": "#816046",
-  "--status-won-bg": "#d5efe1",
-  "--status-won-ink": "#3d7a54",
-  "--status-neutral-bg": "#f2f1f3",
-  "--status-neutral-ink": "#555555",
-  "--status-sent-bg": "#f5eee2",
-  "--status-sent-ink": "#8a6d3b",
-  "--status-lost-bg": "#fde8e8",
-  "--status-lost-ink": "#b04a4a",
-  "--status-info-bg": "#eaeff8",
-  "--status-info-ink": "#4a5f8a",
-} as CSSProperties;
 
-const btnBase = "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-3.5 text-[12.5px] font-medium transition-[background-color,border-color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
-const btnAccent = `${btnBase} bg-[var(--accent-tan)] text-white hover:bg-[var(--accent-tan-hover)]`;
-const btnSecondary = `${btnBase} border border-[var(--border-input)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-chip)]`;
-const btnChip = "inline-flex h-7 items-center gap-1.5 rounded-lg border border-[var(--border-card)] bg-[var(--bg-action-chip)] px-2.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-input)] hover:bg-[var(--bg-chip)] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
+const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
+const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
+const btnChip = buttonVariants({ variant: "chip", size: "chip" });
 const iconBtn = "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4";
-const fieldPill = "h-[30px] rounded-[20px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
+const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
 const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-[11px] font-semibold whitespace-nowrap";
-const sectionLabel = "text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]";
-const card = "rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]";
-const gutter = "px-6 max-[820px]:px-3.5";
+const sectionLabel = "vizora-section-label";
+const card = "vizora-panel";
+const gutter = "vizora-page-gutter";
 
 const tone = {
   won: "bg-[var(--status-won-bg)] text-[var(--status-won-ink)]",
@@ -100,13 +74,6 @@ function formatPrice(price?: string | null, currency?: string | null, unit?: str
   return unit?.trim() ? `${text} / ${unit.trim()}` : text;
 }
 
-function FilterPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-pressed={active} onClick={onClick}
-    className={cn("rounded-[20px] border px-[11px] py-1 text-xs transition-colors duration-150 motion-reduce:transition-none",
-      active ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
-        : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-input)] hover:text-[var(--ink-primary)]")}>{children}</button>;
-}
-
 const hasSkuConflict = (candidate: ReviewCandidate) => candidate.duplicates.some(item => item.reason === "Matching SKU" || item.reason === "Matching candidate SKU");
 
 type Metrics = { total: number; active: number; draft: number; pending: number };
@@ -124,7 +91,7 @@ function useCatalogue<T>(view: string, params: Record<string, string> = {}, enab
   });
 }
 
-export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "documents" | "review" }) {
+export function CatalogueWorkspace({ initialTab, initialUpload = false }: { initialTab: "products" | "documents" | "review"; initialUpload?: boolean }) {
   const { isOwner } = useWorkspaceRole();
   const trackImport = useCatalogueImportNotifications();
   const queryClient = useQueryClient();
@@ -164,7 +131,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   const importsScroll = useRef<HTMLDivElement>(null);
   const [deletingImport, setDeletingImport] = useState<CatalogueJob | null>(null);
   const [deleteError, setDeleteError] = useState("");
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState(initialUpload);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [actionError, setActionError] = useState("");
@@ -209,6 +176,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
   function go(next: "documents" | "review", document?: CatalogueJob) {
     const url = new URL(window.location.href);
     url.searchParams.set("tab", next);
+    url.searchParams.delete("upload");
     if (document) url.searchParams.set("document", document.document_id);
     else url.searchParams.delete("document");
     if (url.href !== window.location.href) {
@@ -340,9 +308,9 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     active ? "border-[var(--accent-tan)] text-[var(--ink-primary)]" : "border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]");
 
   if (!isProducts) return (
-    <section data-catalogue-scroll aria-labelledby="pdf-import-heading" style={vizoraTokens}
-      className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
-      <header className={cn("grid shrink-0 gap-3 pt-5 pb-3 max-[820px]:pt-4", gutter)}>
+    <section data-catalogue-scroll aria-labelledby="pdf-import-heading"
+      className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+      <header className={cn("grid shrink-0 gap-3 pt-5 pb-3", gutter)}>
         <Link href="/catalogue" aria-label="Back to saved catalogues" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
           <ArrowLeft size={14} aria-hidden="true" /> Catalogue
         </Link>
@@ -371,14 +339,14 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
         {feedbackBody}
         {current.isPaused && !current.data ? <p className="text-[13px] text-[var(--ink-secondary)]">This view has no offline data yet.</p> : current.isPending && <div role="status" className="grid gap-3">
           <span className="sr-only">Loading {tab === "review" ? "review queue" : "documents"}</span>
-          {[0, 1, 2].map(index => <Skeleton key={index} className="h-24 rounded-[14px] bg-[var(--bg-chip)] motion-reduce:animate-none" />)}
+          {[0, 1, 2].map(index => <Skeleton key={index} className="h-24 rounded-panel bg-[var(--bg-chip)] motion-reduce:animate-none" />)}
         </div>}
         {tab === "documents" ? (
           <section aria-label="Uploaded documents" className="grid gap-3">
-            {jobs.data?.count === 0 && <Empty title="Upload your first catalogue">
+            {jobs.data?.count === 0 && <EmptyState compact title="Upload your first catalogue">
               <p>Choose a searchable or scanned PDF up to 20 MB.</p>
               <button type="button" className={cn(btnAccent, "mt-4")} onClick={openUpload}><Upload aria-hidden="true" /> Upload a PDF</button>
-            </Empty>}
+            </EmptyState>}
             {!!jobs.data?.count && <>
               <p role="status" className="text-xs tabular-nums text-[var(--ink-muted)]">{jobs.data.count} {jobs.data.count === 1 ? "document" : "documents"}</p>
               <div className="grid gap-3 @container">
@@ -419,7 +387,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
               </div>}
             </div>
             {review.data && <p role="status" className="text-xs tabular-nums text-[var(--ink-muted)]">{review.data.count} {review.data.count === 1 ? "candidate" : "candidates"}</p>}
-            {review.data && !review.data.candidates.length && <Empty title="No products in this queue"><p>{documentId ? "There are no products for this document and status." : "Extracted candidates appear here when a document is ready for review."}</p></Empty>}
+            {review.data && !review.data.candidates.length && <EmptyState compact title="No products in this queue"><p>{documentId ? "There are no products for this document and status." : "Extracted candidates appear here when a document is ready for review."}</p></EmptyState>}
             {review.data?.candidates.length ? <div className={cn(card, "divide-y divide-[var(--border-rule)] overflow-hidden")}>
               {review.data.candidates.map(candidate => {
                 const ready = candidate.ready && !hasSkuConflict(candidate);
@@ -492,9 +460,9 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     } : undefined}
     editUnavailable={editProductId === activeProduct.id && !editData.isFetching && !editableProduct} /> : null;
 
-  return <div style={vizoraTokens}
-    className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
-    <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 pt-5 pb-[18px] max-[820px]:pt-4", gutter)}>
+  return <div
+    className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+    <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 py-5", gutter)}>
       <div>
         <h2 className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Product Catalogue</h2>
         <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Showroom finishes, cabinetry, countertops, and manufacturer SKUs.</p>
@@ -506,8 +474,8 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     </header>
     {hasFeedback && <div className={cn("grid shrink-0 gap-2 pb-3", gutter)}>{feedbackBody}</div>}
     <div className="min-h-0 flex-1 overflow-y-auto">
-      {showEmpty ? <EmptyProducts onAdd={isOwner ? openAddProduct : undefined} /> : <div className="@container min-w-0 px-6 pb-9 max-[820px]:px-3.5 max-[820px]:pb-7">
-        <section aria-label="Product list" className="overflow-hidden rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]">
+      {showEmpty ? <EmptyProducts onAdd={isOwner ? openAddProduct : undefined} /> : <div className="@container vizora-page-gutter min-w-0 pb-9">
+        <section aria-label="Product list" className="overflow-hidden vizora-panel">
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <div role="group" aria-label="Product category" className="flex flex-wrap items-center gap-1.5">
@@ -524,11 +492,11 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
             <div className="flex items-center gap-2">
               <input ref={productSearch} type="text" aria-label="Search products" maxLength={120} value={search} placeholder="Search SKU or product..."
                 onChange={event => { setSearch(event.target.value); setOffset(0); }}
-                className={cn(fieldPill, "w-[190px]")} />
+                className={cn(fieldPill, "min-w-0 w-full sm:w-[190px]")} />
               <div role="group" aria-label="Product view" className="flex shrink-0 gap-0.5">
                 {([["table", "List view", List], ["grid", "Grid view", Grid2X2]] as const).map(([value, label, Icon]) =>
                   <button key={value} type="button" aria-label={label} aria-pressed={layout === value} onClick={() => setPreferredLayout(value)}
-                    className={cn("inline-flex size-[30px] items-center justify-center rounded-lg transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)]",
+                    className={cn("inline-flex size-(--vizora-compact-size) shrink-0 items-center justify-center rounded-control transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)]",
                       layout === value ? "bg-[var(--bg-chip)] text-[var(--ink-primary)]" : "text-[var(--ink-secondary)]")}>
                     <Icon size={16} aria-hidden="true" />
                   </button>)}
@@ -537,10 +505,10 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
           </div>
           <p className="sr-only" aria-live="polite">{count} {count === 1 ? "product" : "products"}</p>
           {products.data && products.data.products.length === 0 && <div className="p-4">
-            <Empty title={filtered ? "No matching products" : "No active products yet"}>
+            <EmptyState compact title={filtered ? "No matching products" : "No active products yet"}>
               <p>{filtered ? "Change your search or filters to see more results." : "Add a product or choose another status."}</p>
               {filtered && <button type="button" className={cn(btnSecondary, "mt-4")} onClick={clearFilters}>Clear filters</button>}
-            </Empty>
+            </EmptyState>
           </div>}
           {products.data?.products.length ? <ProductResults products={products.data.products} layout={layout}
             activeId={activeProduct?.id} select={id => {
@@ -558,8 +526,7 @@ export function CatalogueWorkspace({ initialTab }: { initialTab: "products" | "d
     <Sheet open={Boolean(detail)} onOpenChange={open => {
       if (!open) closeDetails();
     }}>
-      {/* The Sheet is portaled outside the root above, so it needs the tokens itself. */}
-      <SheetContent side="right" style={vizoraTokens}
+      <SheetContent side="right"
         className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-[var(--ink-dashboard)] sm:w-[min(36rem,90vw)] sm:max-w-none"
         overlayClassName="bg-[rgba(17,17,17,0.28)]"
         closeClassName="hidden"
@@ -658,12 +625,6 @@ function DocumentDetails({ job, busy, retry, openReview, openSource, requestDele
   </article>;
 }
 
-function Empty({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="rounded-[14px] border border-dashed border-[var(--border-input)] bg-[var(--bg-chip)] px-5 py-10 text-center">
-    <h3 className="mb-1 text-[13px] font-semibold text-[var(--ink-primary)]">{title}</h3><div className="text-xs text-[var(--ink-secondary)]">{children}</div>
-  </div>;
-}
-
 function EmptyProducts({ onAdd }: { onAdd?: React.MouseEventHandler<HTMLButtonElement> }) {
   return <section aria-labelledby="catalogue-empty-title" className="grid min-h-80 place-content-center px-4 py-10 text-center">
     <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-secondary)]"><Boxes aria-hidden="true" size={22} /></div>
@@ -694,7 +655,7 @@ function ProductResults({ products, layout, activeId, select }: {
         return <li key={product.id} className="min-w-0">
           <button type="button" aria-label={product.name} aria-expanded={active}
             aria-controls={active ? "catalogue-product-details" : undefined} onClick={() => select(product.id)}
-            className={cn("group flex h-full w-full flex-col overflow-hidden rounded-[14px] border bg-[var(--bg-surface)] text-left transition-colors hover:border-[var(--border-input)] focus-visible:outline-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
+            className={cn("group flex h-full w-full flex-col overflow-hidden rounded-panel border bg-[var(--bg-surface)] text-left transition-colors hover:border-[var(--border-input)] focus-visible:outline-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
               active ? "border-[var(--accent-tan)] ring-1 ring-[var(--accent-tan)]" : "border-[var(--border-card)]")}>
             <span className="relative block aspect-[4/3] w-full shrink-0 bg-[var(--bg-avatar)]">
               <span className="absolute inset-0"><ProductImage url={product.assets[0]?.url} cover /></span>
@@ -712,25 +673,24 @@ function ProductResults({ products, layout, activeId, select }: {
   }
 
   const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-[13px] text-[var(--ink-dashboard)]";
-  return <div className="w-full overflow-x-auto">
-    <table className="w-full border-collapse text-left">
-      <thead>
-        <tr>{["Product", "SKU", "Category", "Finish", "Unit Price", "Availability"].map(heading =>
-          <th key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-[11px] font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
+  return <Table stackOnTouch aria-label="Catalogue products" className="border-collapse text-left">
+      <thead role="rowgroup">
+        <tr role="row">{["Product", "SKU", "Category", "Finish", "Unit Price", "Availability"].map(heading =>
+          <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-[11px] font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
         </tr>
       </thead>
-      <tbody>{products.map(product => {
+      <tbody role="rowgroup">{products.map(product => {
         const active = activeId === product.id;
         const attributes = product.catalogue_attributes;
         const colour = readProductColour(attributes);
         const finish = product.finish_color || colour.name;
         const price = formatPrice(attributes.price, attributes.currency, attributes.pricingUnit);
         const state = availability[product.status] ?? { label: statusLabel(product.status), className: availability.archived.className };
-        return <tr key={product.id}
+        return <tr role="row" key={product.id}
           onClick={event => { if (!(event.target as HTMLElement).closest("button,a")) select(product.id); }}
           className={cn("cursor-pointer transition-colors duration-[120ms] motion-reduce:transition-none hover:bg-[var(--bg-row-selected)] [&:last-child>td]:border-b-0 [&:last-child>th]:border-b-0",
             active && "bg-[var(--bg-row-selected)]")}>
-          <th scope="row" className={cn(cell, "font-normal")}>
+          <th role="rowheader" scope="row" className={cn(cell, "font-normal")}>
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="size-[38px] shrink-0 overflow-hidden rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)]">
                 <ProductImage url={product.assets[0]?.url} cover />
@@ -742,20 +702,19 @@ function ProductResults({ products, layout, activeId, select }: {
               </div>
             </div>
           </th>
-          <td className={cn(cell, "text-[var(--ink-secondary)] tabular-nums")}>{product.sku ?? "—"}</td>
-          <td className={cell}>{product.category || "—"}</td>
-          <td className={cell}>{finish
+          <TableCell label="SKU" className={cn(cell, "text-[var(--ink-secondary)] tabular-nums")}>{product.sku ?? "—"}</TableCell>
+          <TableCell label="Category" className={cell}>{product.category || "—"}</TableCell>
+          <TableCell label="Finish" className={cell}>{finish
             ? <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-dashboard)]">
                 {colour.hex && <span aria-hidden="true" className="size-3 shrink-0 rounded-full border border-[rgba(17,17,17,0.14)]" style={{ backgroundColor: colour.hex }} />}
                 {finish}
               </span>
-            : <span className="text-[var(--ink-muted)]">—</span>}</td>
-          <td className={cn(cell, "font-semibold tabular-nums")}>{price || <span className="font-normal text-[var(--ink-muted)]">—</span>}</td>
-          <td className={cell}><span className={cn(chip, state.className)}>{state.label}</span></td>
+            : <span className="text-[var(--ink-muted)]">—</span>}</TableCell>
+          <TableCell label="Unit price" className={cn(cell, "font-semibold tabular-nums")}>{price || <span className="font-normal text-[var(--ink-muted)]">—</span>}</TableCell>
+          <TableCell label="Availability" className={cell}><span className={cn(chip, state.className)}>{state.label}</span></TableCell>
         </tr>;
       })}</tbody>
-    </table>
-  </div>;
+    </Table>;
 }
 
 const assetLabels = {

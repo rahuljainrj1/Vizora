@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   RefreshCw,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -39,9 +40,9 @@ export function WorkspaceLoading() {
     <div
       role="status"
       aria-label="Loading workspace"
-      className="grid min-h-[480px] overflow-hidden rounded-panel border border-hairline bg-surface-soft shadow-xs lg:grid-cols-[minmax(270px,0.78fr)_minmax(0,1.4fr)]"
+      className="grid min-h-[480px] overflow-hidden rounded-panel border border-hairline bg-surface-soft shadow-xs desktop:grid-cols-[minmax(270px,0.78fr)_minmax(0,1.4fr)]"
     >
-      <div className="space-y-3 border-hairline p-4 lg:border-r">
+      <div className="space-y-3 border-hairline p-4 desktop:border-r">
         <Skeleton className="h-11 w-full" />
         <Skeleton className="h-11 w-full" />
         <div className="space-y-2 pt-3">
@@ -50,7 +51,7 @@ export function WorkspaceLoading() {
           ))}
         </div>
       </div>
-      <div className="hidden space-y-5 bg-canvas p-6 lg:block xl:p-8">
+      <div className="hidden space-y-5 bg-canvas p-6 desktop:block xl:p-8">
         <Skeleton className="h-9 w-2/3" />
         <Skeleton className="h-64 w-full rounded-panel" />
         <Skeleton className="h-5 w-1/3" />
@@ -68,13 +69,23 @@ export function EmptyState({
   description,
   action,
   className,
+  children,
+  compact = false,
 }: {
   icon?: ReactNode;
   title: string;
-  description: string;
+  description?: string;
+  children?: ReactNode;
+  compact?: boolean;
   action?: ReactNode;
   className?: string;
 }) {
+  if (compact) return (
+    <div className={cn("rounded-panel border border-dashed border-hairline-strong bg-surface-elevated px-5 py-10 text-center", className)}>
+      <h3 className="mb-1 text-sm font-semibold text-ink">{title}</h3>
+      <div className="text-xs text-body">{description}{children}{action}</div>
+    </div>
+  );
   return (
     <div
       className={cn(
@@ -86,7 +97,8 @@ export function EmptyState({
         {icon ?? <Inbox className="size-5" aria-hidden="true" />}
       </span>
       <h2 className="text-base font-semibold text-ink">{title}</h2>
-      <p className="mt-2 max-w-sm text-sm leading-6 text-muted">{description}</p>
+      {description && <p className="mt-2 max-w-sm text-sm leading-6 text-muted">{description}</p>}
+      {children}
       {action ? <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>
   );
@@ -117,14 +129,12 @@ export function ErrorState({
       <h2 className="text-base font-semibold text-ink">{title}</h2>
       <p className="mt-2 max-w-md text-sm leading-6 text-body">{description}</p>
       {onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-control border border-hairline bg-surface-soft px-4 text-sm font-semibold text-ink shadow-xs transition-colors hover:bg-surface-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        <Button
+          type="button" variant="outline" onClick={onRetry} className="mt-5"
         >
           <RefreshCw className="size-4" aria-hidden="true" />
           Try again
-        </button>
+        </Button>
       ) : null}
     </div>
   );

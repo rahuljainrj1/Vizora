@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getShowroomInsights } from "@/lib/supabase/showroom-insights";
 import { requireVendorPage } from "@/lib/supabase/auth";
-import { CSSProperties } from "react";
 
 const number = new Intl.NumberFormat("en-IN");
 const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -13,33 +12,6 @@ const formatDay = (iso: string) => day.format(new Date(`${iso}T00:00:00Z`));
 const share = (part?: number, whole?: number) =>
   part === undefined || !whole ? null : `${Math.round((part / whole) * 100)}%`;
 
-const vizoraTokens = {
-  "--bg-page": "#f7f6f8",
-  "--bg-surface": "#ffffff",
-  "--bg-chip": "#f7f7f7",
-  "--bg-action-chip": "#f8f8f8",
-  "--bg-row-selected": "#fafafa",
-  "--bg-avatar": "#f4f3f3",
-  "--ink-primary": "#111111",
-  "--ink-dashboard": "#151515",
-  "--ink-secondary": "#777777",
-  "--ink-muted": "#999999",
-  "--border-card": "#e6e6e6",
-  "--border-rule": "#eeeeee",
-  "--border-input": "#dddddd",
-  "--accent-tan": "#957053",
-  "--accent-tan-hover": "#816046",
-  "--status-won-bg": "#d5efe1",
-  "--status-won-ink": "#3d7a54",
-  "--status-neutral-bg": "#f2f1f3",
-  "--status-neutral-ink": "#555555",
-  "--status-sent-bg": "#f5eee2",
-  "--status-sent-ink": "#8a6d3b",
-  "--status-lost-bg": "#fde8e8",
-  "--status-lost-ink": "#b04a4a",
-  "--status-info-bg": "#eaeff8",
-  "--status-info-ink": "#4a5f8a",
-} as CSSProperties;
 
 export default async function AnalyticsPage() {
   const context = await requireVendorPage();
@@ -61,7 +33,7 @@ export default async function AnalyticsPage() {
 
   return (
     <WorkspacePage title="Analytics">
-      <div style={vizoraTokens} className="mx-auto grid w-full max-w-[100rem] gap-4 px-4 py-6 md:px-7 lg:gap-5 lg:px-8">
+      <div className="vizora-page grid gap-(--vizora-section-gap) py-6">
         <header className="flex flex-wrap items-end justify-between gap-3">
 
           <div>

@@ -115,7 +115,7 @@ export const sampleDisplayProducts: DisplayProduct[] = [
 
 export function EditorialFullBleed({ product }: { product: DisplayProduct }) {
   return (
-    <article className="overflow-hidden rounded-[10px] bg-surface-soft shadow-[0_24px_70px_rgba(40,44,63,0.08)]">
+    <article className="overflow-hidden rounded-panel bg-surface-soft shadow-panel">
       <div className="relative min-h-[520px]">
         <img
           src={product.image}
@@ -152,7 +152,7 @@ export function EditorialFullBleed({ product }: { product: DisplayProduct }) {
 
 export function MaterialFocusSplit({ product }: { product: DisplayProduct }) {
   return (
-    <article className="grid overflow-hidden rounded-[10px] border border-hairline bg-surface-soft shadow-[0_24px_70px_rgba(40,44,63,0.07)] lg:grid-cols-[minmax(0,1.1fr)_420px]">
+    <article className="grid overflow-hidden rounded-panel border border-hairline bg-surface-soft shadow-panel lg:grid-cols-[minmax(0,1.1fr)_420px]">
       <div className="grid gap-px bg-hairline lg:grid-rows-[1fr_220px]">
         <img
           src={product.image}
@@ -195,7 +195,7 @@ export function VisualGridCards({ products }: { products: DisplayProduct[] }) {
         <Card
           key={product.id}
           className={cn(
-            "group overflow-hidden rounded-[10px] transition-transform duration-300 hover:-translate-y-1",
+            "group overflow-hidden rounded-panel transition-transform duration-300 hover:-translate-y-1",
             product.featured && "ring-1 ring-accent",
           )}
         >
@@ -224,8 +224,8 @@ export function VisualGridCards({ products }: { products: DisplayProduct[] }) {
 
 export function CinematicShowcase({ product }: { product: DisplayProduct }) {
   return (
-    <article className="overflow-hidden rounded-[10px] bg-[#070708] text-white">
-      <div className="grid min-h-[680px] lg:grid-cols-[0.9fr_1.1fr]">
+    <article className="overflow-hidden rounded-panel bg-[#070708] text-white">
+      <div className="grid desktop:min-h-[680px] desktop:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div className="flex flex-col justify-between p-6 sm:p-10 lg:p-14">
           <div>
             <p className="uppercase-label text-white/55">{product.category}</p>
@@ -264,7 +264,7 @@ export function CollaborativeDecisionLayout({
   products: DisplayProduct[];
 }) {
   return (
-    <article className="rounded-[10px] border border-hairline bg-surface-soft p-5 shadow-[0_24px_70px_rgba(40,44,63,0.07)] sm:p-6">
+    <article className="rounded-panel border border-hairline bg-surface-soft p-5 shadow-panel sm:p-6">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="uppercase-label text-muted">Decision shortlist</p>

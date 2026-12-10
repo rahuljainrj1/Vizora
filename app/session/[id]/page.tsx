@@ -18,10 +18,12 @@ export default async function SessionPage({ params }: PageProps<"/session/[id]">
   const collaborative = await getCollaborativeSessionBundle(id);
   if (collaborative) return <CollaborativeSessionView bundle={collaborative} />;
 
+  let bundle;
   try {
-    return <ReadonlyCatalog bundle={await getSessionBundle(id)} />;
+    bundle = await getSessionBundle(id);
   } catch (error) {
     if (error instanceof VendorAccessError && error.status === 404) notFound();
     throw error;
   }
+  return <ReadonlyCatalog bundle={bundle} />;
 }

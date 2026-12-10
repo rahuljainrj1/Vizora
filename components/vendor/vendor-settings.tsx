@@ -109,6 +109,10 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
       email: initialVendor.email ?? "",
       website: initialVendor.website ?? "",
       address: initialVendor.address ?? "",
+      city: initialVendor.city ?? "",
+      state: initialVendor.state ?? "",
+      country: initialVendor.country ?? "",
+      businessCategory: initialVendor.business_category ?? "",
       brandColor: initialVendor.brand_color,
     },
   });
@@ -189,7 +193,7 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
   const selectedSection = sections.find((section) => section.id === activeSection)!;
 
   return (
-    <div className="grid gap-4 px-4 py-5 sm:px-6 lg:px-8">
+    <div className="vizora-page grid gap-(--vizora-section-gap) py-5">
     <header className="grid gap-1">
       <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Administration</p>
       <h2 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Showroom settings</h2>
@@ -347,6 +351,12 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
                   rows={4}
                 />
               </Field>
+              <div className="vizora-form-grid">
+                <Field label="City"><Input autoComplete="address-level2" {...form.register("city")} /></Field>
+                <Field label="State"><Input autoComplete="address-level1" {...form.register("state")} /></Field>
+                <Field label="Country"><Input autoComplete="country-name" {...form.register("country")} /></Field>
+                <Field label="Business category"><Input {...form.register("businessCategory")} /></Field>
+              </div>
             </SettingsGroup>
           ) : null}
 

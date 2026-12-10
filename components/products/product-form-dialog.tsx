@@ -2,9 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element */
 
+import { buttonVariants } from "@/components/ui/button";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, ChevronDown, Plus, Search, Trash2, Upload, X } from "lucide-react";
-import { cloneElement, isValidElement, useEffect, useId, useMemo, useState, type CSSProperties } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useMemo, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { productHexPattern, readProductColour } from "@/lib/product-colour";
@@ -23,40 +24,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
-// Exact values from the Vizora mockup's :root.
-// Dialog and popover content render in a portal outside the page wrapper,
-// so these are applied directly on DialogContent and PopoverContent via `style`.
-const vizoraTokens = {
-  "--bg-surface": "#ffffff",
-  "--bg-page": "#f7f6f8",
-  "--bg-sidebar": "#fdfcfe",
-  "--bg-kpi": "#f8f6f8",
-  "--bg-chip": "#f7f7f7",
-  "--bg-action-chip": "#f8f8f8",
-  "--bg-row-selected": "#fafafa",
-  "--ink-primary": "#111111",
-  "--ink-dashboard": "#151515",
-  "--ink-secondary": "#777777",
-  "--ink-muted": "#999999",
-  "--border-card": "#e6e6e6",
-  "--border-rule": "#eeeeee",
-  "--border-input": "#dddddd",
-  "--accent-tan": "#957053",
-  "--btn-dark": "#141414",
-  "--btn-dark-hover": "#2a2a2a",
-  "--status-lost-bg": "#fde8e8",
-  "--status-lost-ink": "#b04a4a",
-} as CSSProperties;
-
-const controlBase = "w-full rounded-[9px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-[11px] text-[13px] text-[var(--ink-primary)] shadow-none outline-none transition-colors duration-150 placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] focus-visible:ring-0 motion-reduce:transition-none";
-const inputClass = `${controlBase} h-[35px] min-h-0 py-2`;
-const nameInputClass = `${controlBase} h-10 min-h-0 py-2 text-[15px] font-semibold`;
+const controlBase = "vizora-control w-full rounded-control border border-[var(--border-input)] bg-[var(--bg-surface)] px-[11px] desktop:text-[13px] text-[var(--ink-primary)] shadow-none outline-none transition-colors duration-150 placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] focus-visible:ring-0 motion-reduce:transition-none";
+const inputClass = `${controlBase} min-h-(--vizora-compact-size) desktop:h-[35px] py-2`;
+const nameInputClass = `${controlBase} min-h-(--vizora-compact-size) desktop:h-10 py-2 desktop:text-[15px] font-semibold`;
 const textareaClass = `${controlBase} min-h-[84px] py-2 resize-y`;
 
-const btnBase = "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-3.5 text-[12.5px] font-medium transition-[background-color,border-color] duration-150 focus-visible:outline-2 focus-visible:outline-[var(--accent-tan)] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none";
-const btnPrimary = `${btnBase} bg-[var(--btn-dark)] text-white hover:bg-[var(--btn-dark-hover)]`;
-const btnSecondary = `${btnBase} border border-[var(--border-input)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-chip)]`;
-const btnChip = "inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--border-card)] bg-[var(--bg-action-chip)] px-2.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-input)] hover:bg-[var(--bg-chip)] focus-visible:outline-2 focus-visible:outline-[var(--accent-tan)] disabled:pointer-events-none disabled:opacity-50";
+const btnPrimary = buttonVariants({ variant: "ink", size: "compact" });
+const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
+const btnChip = buttonVariants({ variant: "chip", size: "chip" });
 const iconBtn = "inline-flex size-[30px] shrink-0 items-center justify-center rounded-lg text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-[var(--accent-tan)] motion-reduce:transition-none";
 
 const formSchema = z.object({
@@ -250,7 +225,6 @@ export function ProductFormDialog({
       }}
     >
       <DialogContent
-        style={vizoraTokens}
         className="flex max-w-4xl flex-col gap-0 overflow-hidden rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-0 text-[13px] leading-[1.45] text-[var(--ink-dashboard)] shadow-[0_20px_50px_rgba(17,17,17,0.14)] max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0"
         onCloseAutoFocus={onCloseAutoFocus}
       >
@@ -321,11 +295,11 @@ export function ProductFormDialog({
                 </Group>
 
                 <div className="grid gap-3">
-                  <Disclosure title="Description & tags">
+                  <Disclosure title="Description, specifications & tags">
                     <Field label="Description">
                       <Textarea
                         {...form.register("description")}
-                        placeholder="Describe the material, finish, or intended use"
+                        placeholder="Describe the product. Include useful specifications such as dimensions, thickness or intended use."
                         rows={4}
                         className={textareaClass}
                       />
@@ -518,7 +492,7 @@ export function ProductFormDialog({
           </div>
 
           {error && <p role="alert" className="mx-6 my-2 shrink-0 rounded-[9px] bg-[var(--status-lost-bg)] p-3 text-xs font-medium text-[var(--status-lost-ink)]">{error}</p>}
-          <footer className="grid shrink-0 grid-cols-[auto_1fr] gap-2 border-t border-[var(--border-rule)] bg-[var(--bg-sidebar)] px-6 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:flex sm:justify-end">
+          <footer className="grid shrink-0 grid-cols-[auto_1fr] gap-2 border-t border-[var(--border-rule)] bg-[var(--bg-sidebar)] px-6 pt-3 vizora-form-footer sm:flex sm:justify-end">
             <button
               type="button"
               className={btnSecondary}
@@ -650,8 +624,7 @@ function CategoryPicker({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          style={vizoraTokens}
-          className="w-[var(--radix-popover-trigger-width)] rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-2 text-[13px] shadow-[0_12px_32px_rgba(17,17,17,0.08)]"
+          className="w-[var(--radix-popover-trigger-width)] vizora-panel p-2 text-[13px] shadow-[0_12px_32px_rgba(17,17,17,0.08)]"
         >
           <label className="relative block">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
@@ -660,7 +633,7 @@ function CategoryPicker({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search or add category"
-              className={cn(inputClass, "h-[34px] rounded-[20px] pl-8 text-[12.5px]")}
+              className={cn(inputClass, "h-[34px] rounded-(--vizora-radius-chip) pl-8 text-[12.5px]")}
             />
           </label>
 

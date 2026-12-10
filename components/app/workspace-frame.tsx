@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,6 +11,7 @@ import {
   BookOpen,
   ChartNoAxesCombined,
   ChevronDown,
+  ChevronsLeft,
   FileText,
   FolderOpen,
   LayoutDashboard,
@@ -42,7 +43,8 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { isOwnerOnlyWorkspacePath } from "@/lib/workspace-role";
+import { isOwnerOnlyWorkspacePath, isSalesWorkspacePath } from "@/lib/workspace-role";
+import { WORKSPACE_DRAWER_QUERY } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import styles from "./workspace-frame.module.css";
 import { useNavigationQuery } from "@/lib/queries";
@@ -91,16 +93,7 @@ type NavigationCounts = {
   sessions?: number;
 };
 
-const WIDE_QUERY = "(width >= 1280px)";
-const DESKTOP_QUERY = "(width >= 768px)";
 const focusClass = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
-type SidebarOverride = "medium-expanded" | "wide-collapsed";
-
-function subscribeWide(listener: () => void) {
-  const query = window.matchMedia(WIDE_QUERY);
-  query.addEventListener("change", listener);
-  return () => query.removeEventListener("change", listener);
-}
 
 function getInitials(name: string) {
   return (name.match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, 2).map(word => word[0]).join("").toUpperCase();
@@ -115,20 +108,7 @@ export function WorkspaceFrame({ businessName, userName, userImage, initialDark 
   children: ReactNode;
 }) {
   const [dark, setDark] = useState(initialDark);
-  const [override, setOverride] = useState<SidebarOverride>();
-  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE_QUERY).matches, () => true);
-  const expanded = wide ? override !== "wide-collapsed" : override === "medium-expanded";
-
-  useEffect(() => {
-    const desktop = window.matchMedia(DESKTOP_QUERY);
-    const reset = () => setOverride(undefined);
-    const unsubscribeWide = subscribeWide(reset);
-    desktop.addEventListener("change", reset);
-    return () => {
-      unsubscribeWide();
-      desktop.removeEventListener("change", reset);
-    };
-  }, []);
+  const [expanded, setExpanded] = useState(true);
 
   function toggleTheme() {
     const next = !dark;
@@ -139,11 +119,12 @@ export function WorkspaceFrame({ businessName, userName, userImage, initialDark 
   return (
     <SidebarProvider
       open={expanded}
-      onOpenChange={open => setOverride(open === wide ? undefined : wide ? "wide-collapsed" : "medium-expanded")}
+      onOpenChange={setExpanded}
+      mobileQuery={WORKSPACE_DRAWER_QUERY}
       persistOpen={false}
       data-workspace-theme={dark ? "dark" : "light"}
-      data-override={override}
-      className={styles.frame}
+      data-sidebar-expanded={expanded}
+      className="vizora-workspace-frame"
       style={{ "--sidebar-width": "var(--workspace-current-width)" } as CSSProperties}
     >
       <WorkspaceShell
@@ -167,13 +148,14 @@ function WorkspaceShell({ businessName, userName, userImage, dark, toggleTheme, 
   toggleTheme: () => void;
   children: ReactNode;
 }) {
-  const { isMobile, open, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, open, setOpen, openMobile, setOpenMobile } = useSidebar();
   const pathname = usePathname();
   const { data: navigation } = useNavigationQuery();
   const online = useWorkspaceOnline();
   const showroomName = navigation?.vendor.business_name?.trim() || businessName;
   const counts: NavigationCounts = navigation ?? {};
   const trigger = useRef<HTMLButtonElement>(null);
+  const collapse = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!isMobile) setOpenMobile(false);
@@ -182,20 +164,27 @@ function WorkspaceShell({ businessName, userName, userImage, dark, toggleTheme, 
   return (
     <>
       <Sidebar variant="sidebar" collapsible="offcanvas" responsiveIcon className="border-hairline motion-reduce:transition-none">
-        <div id="workspace-sidebar" className={cn(styles.desktopSidebar, "flex h-full min-h-0 flex-col bg-surface-card")}>
-          <WorkspaceNavigation counts={counts} rail={!open} account={{ businessName: showroomName, userName, userImage, dark, toggleTheme }} />
+        <div id="workspace-sidebar" className="flex h-full min-h-0 flex-col bg-surface-card">
+          <WorkspaceNavigation counts={counts} rail={!open}
+            collapseControl={open && <Button ref={collapse} type="button" variant="ghost" size="icon"
+              className={cn(styles.sidebarTrigger, "shrink-0 border-transparent bg-transparent", focusClass)}
+              aria-label="Collapse workspace sidebar" aria-controls="workspace-sidebar" aria-expanded={true}
+              onClick={() => {
+                setOpen(false);
+                requestAnimationFrame(() => trigger.current?.focus());
+              }}>
+              <ChevronsLeft size={18} aria-hidden="true" />
+            </Button>}
+            account={{ businessName: showroomName, userName, userImage, dark, toggleTheme }} />
         </div>
       </Sidebar>
       <Sheet open={isMobile && openMobile} onOpenChange={setOpenMobile}>
         <SheetContent
           id="workspace-mobile-sidebar"
           side="left"
-          className="flex w-72 max-w-[86vw] flex-col gap-0 rounded-none border-hairline bg-surface-card p-0 text-ink shadow-none transition-none data-[state=open]:animate-none data-[state=closed]:animate-none"
+          className="vizora-workspace-drawer flex w-(--vizora-drawer-size) flex-col gap-0 rounded-none border-hairline bg-surface-card p-0 text-ink shadow-none transition-none data-[state=open]:animate-none data-[state=closed]:animate-none"
           overlayClassName="bg-ink/40 data-[state=open]:animate-none data-[state=closed]:animate-none"
-          closeClassName={cn(
-            "right-3 top-3 grid size-11 place-items-center rounded-md opacity-100 ring-offset-0 transition-none hover:bg-accent-soft focus:ring-0 data-[state=open]:bg-transparent",
-            focusClass,
-          )}
+          closeClassName="hidden"
           onCloseAutoFocus={event => {
             event.preventDefault();
             trigger.current?.focus();
@@ -203,22 +192,27 @@ function WorkspaceShell({ businessName, userName, userImage, dark, toggleTheme, 
         >
           <SheetTitle className="sr-only">Workspace sidebar</SheetTitle>
           <SheetDescription className="sr-only">Navigate between workspace pages.</SheetDescription>
-          <WorkspaceNavigation counts={counts} onNavigate={() => setOpenMobile(false)} account={{ businessName: showroomName, userName, userImage, dark, toggleTheme }} />
+          <WorkspaceNavigation counts={counts} onNavigate={() => setOpenMobile(false)}
+            account={{ businessName: showroomName, userName, userImage, dark, toggleTheme }} />
         </SheetContent>
       </Sheet>
       <div className={cn(styles.contentFrame, "min-w-0 flex-1 bg-surface-soft")}>
-        <header className={cn(styles.topbar, "fixed inset-x-0 top-0 z-40 flex h-[3.75rem] shrink-0 items-center gap-3 border-b border-hairline px-3 sm:gap-4 sm:px-5 xl:px-6")}>
-          {(isMobile || !open) && <SidebarTrigger
-            ref={trigger}
-            className={cn(
-              cn("size-[30px] shrink-0 rounded-control border border-transparent bg-transparent text-body transition-colors hover:border-hairline hover:bg-surface-card hover:text-ink focus-visible:ring-0 motion-reduce:transition-none", styles.sidebarTrigger),
-              focusClass,
-            )}
-            aria-label="Toggle workspace sidebar"
-            aria-controls={isMobile ? (openMobile ? "workspace-mobile-sidebar" : undefined) : "workspace-sidebar"}
-            aria-expanded={isMobile ? openMobile : open}
-          ><Menu size={18} aria-hidden="true" /></SidebarTrigger>}
-          <PageBreadcrumb businessName={showroomName} pathname={pathname} />
+        <header className={styles.topbar}>
+          <div className={styles.topbarStart}>
+            <SidebarTrigger
+              ref={trigger}
+              className={cn(
+                cn("size-[30px] shrink-0 rounded-control border border-transparent bg-transparent text-body transition-colors hover:border-hairline hover:bg-surface-card hover:text-ink focus-visible:ring-0 motion-reduce:transition-none", styles.sidebarTrigger),
+                open && "desktop:hidden",
+                focusClass,
+              )}
+              onClick={() => { if (!isMobile) requestAnimationFrame(() => collapse.current?.focus()); }}
+              aria-label="Toggle workspace sidebar"
+              aria-controls={isMobile ? (openMobile ? "workspace-mobile-sidebar" : undefined) : "workspace-sidebar"}
+              aria-expanded={isMobile ? openMobile : open}
+            ><Menu size={18} aria-hidden="true" /></SidebarTrigger>
+            <PageBreadcrumb businessName={showroomName} pathname={pathname} />
+          </div>
           {pathname?.startsWith("/dashboard") && <DashboardTopbarActions />}
           {!pathname?.startsWith("/dashboard") && <WorkspaceTopbarActions />}
         </header>
@@ -226,7 +220,7 @@ function WorkspaceShell({ businessName, userName, userImage, dark, toggleTheme, 
           Offline. Previously loaded data may be available.
         </p>}
         <SessionSyncStatus />
-        <main id="workspace-main" tabIndex={-1} className={cn(styles.contentMain, styles.mainWithFixedTopbar, "min-w-0 w-full focus:outline-none")}>
+        <main id="workspace-main" tabIndex={-1} className={cn(styles.contentMain, "min-w-0 w-full focus:outline-none")}>
           {children}
         </main>
       </div>
@@ -235,10 +229,10 @@ function WorkspaceShell({ businessName, userName, userImage, dark, toggleTheme, 
 }
 
 function WorkspaceTopbarActions() {
-  return <div className="flex shrink-0 items-center gap-2">
+  return <div className={styles.topbarActions}>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className="size-[34px] min-h-[34px] rounded-full bg-white p-0" aria-label="Notifications">
+        <Button variant="outline" size="icon" className={cn(styles.headerAction, styles.headerIcon)} aria-label="Notifications">
           <Bell size={16} aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
@@ -247,14 +241,15 @@ function WorkspaceTopbarActions() {
         <p className="px-1 pb-1 pt-2 text-xs text-muted">You’re all caught up.</p>
       </DropdownMenuContent>
     </DropdownMenu>
-    <Button asChild variant="ink" className="min-h-[34px] h-[34px] rounded-full px-3.5 text-xs font-medium">
-      <Link href="/sessions/create"><Plus size={14} aria-hidden="true" /><span className="max-[420px]:hidden">Create session</span><span className="hidden max-[420px]:inline">Session</span></Link>
+    <Button asChild variant="ink" className={styles.headerAction}>
+      <Link href="/sessions/create"><Plus size={14} aria-hidden="true" /><span className="vizora-compact-action-label">Create session</span></Link>
     </Button>
   </div>;
 }
 
 function PageBreadcrumb({ businessName, pathname }: { businessName: string; pathname: string | null }) {
   const current = pathname?.startsWith("/dashboard") ? "Dashboard"
+    : pathname?.startsWith("/onboarding") ? "Showroom setup"
     : pathname?.startsWith("/sessions") ? "Customer Sessions"
     : pathname?.startsWith("/estimates") ? "Estimates"
     : pathname?.startsWith("/analytics") ? "Analytics"
@@ -268,8 +263,8 @@ function PageBreadcrumb({ businessName, pathname }: { businessName: string; path
 
   return (
     <div className={styles.breadcrumb}>
-      <span>{current}</span><span className={styles.breadcrumbSeparator} aria-hidden="true">/</span>
-      <span className={styles.breadcrumbSub} title={businessName}>{businessName}</span>
+      <span>{current}</span><span className={cn(styles.breadcrumbSeparator, "vizora-priority-secondary")} aria-hidden="true">/</span>
+      <span className={cn(styles.breadcrumbSub, "vizora-priority-secondary")} title={businessName}>{businessName}</span>
     </div>
   );
 }
@@ -282,7 +277,7 @@ function AccountMenu({ businessName, userName, userImage, dark, toggleTheme, sid
   toggleTheme: () => void;
   sidebar?: boolean;
 }) {
-  const { role, setRole, isRolePending } = useWorkspaceRole();
+  const { role, setRole, isRolePending, salesMember } = useWorkspaceRole();
   const pathname = usePathname();
   const logoutForm = useRef<HTMLFormElement>(null);
   const displayName = userName?.trim() || businessName;
@@ -332,9 +327,9 @@ function AccountMenu({ businessName, userName, userImage, dark, toggleTheme, sid
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator className="-mx-2 my-2 h-px bg-hairline" />
-          <DropdownMenuItem disabled={isRolePending} onSelect={() => setRole(role === "owner" ? "sales" : "owner")} className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-sm text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
+          {!salesMember && <DropdownMenuItem disabled={isRolePending} onSelect={() => setRole(role === "owner" ? "sales" : "owner")} className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-sm text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
             <ArrowLeftRight size={16} aria-hidden="true" /> Switch to {role === "owner" ? "Sales" : "Owner"}
-          </DropdownMenuItem>
+          </DropdownMenuItem>}
           {role === "owner" ? (
             <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-sm text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
               <Link href="/settings" aria-current={pathname === "/settings" ? "page" : undefined}>
@@ -361,31 +356,32 @@ function AccountMenu({ businessName, userName, userImage, dark, toggleTheme, sid
   );
 }
 
-function WorkspaceNavigation({ counts, rail = false, onNavigate, account }: {
+function WorkspaceNavigation({ counts, rail = false, onNavigate, account, collapseControl }: {
   counts: NavigationCounts;
   rail?: boolean;
+  collapseControl?: ReactNode;
   onNavigate?: () => void;
   account: { businessName: string; userName?: string | null; userImage?: string | null; dark: boolean; toggleTheme: () => void };
 }) {
   const pathname = usePathname();
-  const { isMobile, open } = useSidebar();
-  const { role } = useWorkspaceRole();
+  const { role, salesMember } = useWorkspaceRole();
   return (
-    <nav aria-label="Workspace navigation" className={cn(styles.navigationRoot, "flex min-h-0 flex-1 flex-col text-ink")}>
+    <nav data-rail={rail || undefined} aria-label="Workspace navigation" className={cn(styles.navigationRoot, "flex min-h-0 flex-1 flex-col text-ink")}>
       <div className={cn(styles.brandContainer, "shrink-0 border-b border-hairline px-3")}>
-        <Link href="/products" aria-label="Vizora workspace home" onClick={onNavigate}
+        <Link href={salesMember ? "/sessions" : "/products"} aria-label="Vizora workspace home" onClick={onNavigate}
           className={cn(styles.brand, "flex h-[calc(3.5rem-1px)] items-center gap-2.5 rounded-control px-2", focusClass)}>
           <Image src="/brand/vizora-app-icon.svg" alt="" width={26} height={26} className="shrink-0" />
           <span className={cn(styles.label, "min-w-0 leading-tight")}>
             <span className={styles.brandWordmark}>Vizora</span>
           </span>
         </Link>
+        {collapseControl}
       </div>
       <div className={cn(styles.navigationList, "min-h-0 flex-1 overflow-y-auto px-3 py-4")}>
-        {navSections.map(section => <section key={section.label} className="mb-5 last:mb-0">
+        {navSections.filter(section => !salesMember || section.label === "Workspace").map(section => <section key={section.label} className="mb-5 last:mb-0">
           {!rail && <h2 className="mb-2 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{section.label}</h2>}
           <ul className={cn("flex flex-col gap-1", styles.navigationItems)}>
-        {section.items.filter(item => role === "owner" || !isOwnerOnlyWorkspacePath(item.href)).map(item => {
+        {section.items.filter(item => salesMember ? isSalesWorkspacePath(item.href) : role === "owner" || !isOwnerOnlyWorkspacePath(item.href)).map(item => {
           const active = pathname === item.href || pathname?.startsWith(`${item.href}/`)
             || (item.href === "/catalogue" && pathname?.startsWith("/catalog/"));
           const count = "countKey" in item ? counts[item.countKey] : undefined;
@@ -409,7 +405,7 @@ function WorkspaceNavigation({ counts, rail = false, onNavigate, account }: {
                   >
                     <item.icon size={17} className="shrink-0" aria-hidden="true" />
                     <span className={cn(styles.label, "min-w-0 flex-1 truncate")}>{item.label}</span>
-                    {count !== undefined && (
+                    {count !== undefined && count > 0 && (
                       <span
                         aria-hidden="true"
                         className={cn(

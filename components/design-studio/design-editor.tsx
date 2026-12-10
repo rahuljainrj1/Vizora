@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { buttonVariants, FilterPill } from "@/components/ui/button";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import { Columns2, RotateCcw } from "lucide-react";
 import { Label } from "@/components/ui/label";
@@ -17,50 +18,15 @@ import {
 
 // Same Vizora tokens, buttons and chips as the Product Catalogue page.
 // TODO: these are duplicated from the catalogue workspace. Move them into one shared module.
-const vizoraTokens = {
-  "--bg-page": "#f7f6f8",
-  "--bg-surface": "#ffffff",
-  "--bg-chip": "#f7f7f7",
-  "--bg-action-chip": "#f8f8f8",
-  "--bg-row-selected": "#fafafa",
-  "--bg-avatar": "#f4f3f3",
-  "--ink-primary": "#111111",
-  "--ink-dashboard": "#151515",
-  "--ink-secondary": "#777777",
-  "--ink-muted": "#999999",
-  "--border-card": "#e6e6e6",
-  "--border-rule": "#eeeeee",
-  "--border-input": "#dddddd",
-  "--accent-tan": "#957053",
-  "--accent-tan-hover": "#816046",
-  "--status-lost-bg": "#fde8e8",
-  "--status-lost-ink": "#b04a4a",
-} as CSSProperties;
 
 // CatalogueFinishes still reads the app-level tokens, so map them to the same palette.
-const appTokens = {
-  "--canvas": "#f7f6f8", "--surface-soft": "#ffffff", "--surface-card": "#fdfcfe",
-  "--surface-elevated": "#f8f6f8", "--hairline": "#e6e6e6", "--hairline-strong": "#dddddd",
-  "--ink": "#151515", "--body": "#55514f", "--body-strong": "#292522", "--muted": "#777777",
-  "--on-primary": "#ffffff", "--accent": "#957053", "--accent-hover": "#816046",
-  "--accent-soft": "#f5eee7", "--accent-border": "#dfcbb8", "--danger": "#b04a4a",
-} as CSSProperties;
-const pageTokens = { ...vizoraTokens, ...appTokens } as CSSProperties;
 
-const btnBase = "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-3.5 text-[12.5px] font-medium transition-[background-color,border-color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
-const btnAccent = `${btnBase} bg-[var(--accent-tan)] text-white hover:bg-[var(--accent-tan-hover)]`;
-const btnSecondary = `${btnBase} border border-[var(--border-input)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-chip)]`;
-const btnChip = "inline-flex h-7 items-center gap-1.5 rounded-lg border border-[var(--border-card)] bg-[var(--bg-action-chip)] px-2.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-input)] hover:bg-[var(--bg-chip)] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
-const fieldPill = "h-[30px] rounded-[20px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] disabled:opacity-50";
-const sectionLabel = "text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]";
+const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
+const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
+const btnChip = buttonVariants({ variant: "chip", size: "chip" });
+const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 desktop:text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] disabled:opacity-50";
+const sectionLabel = "vizora-section-label";
 const fieldLabel = "text-xs font-medium text-[var(--ink-secondary)]";
-
-function FilterPill({ active, onClick, disabled, children }: { active: boolean; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
-  return <button type="button" aria-pressed={active} disabled={disabled} onClick={onClick}
-    className={cn("rounded-[20px] border px-[11px] py-1 text-xs transition-colors duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50",
-      active ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
-        : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-input)] hover:text-[var(--ink-primary)]")}>{children}</button>;
-}
 
 const KitchenViewport = dynamic(() => import("./kitchen-viewport"), {
   ssr: false,
@@ -74,7 +40,7 @@ export function DesignEditor({ workspaceId, id }: { workspaceId: string; id: str
   if (!loading && design) return <KitchenEditor initialDesign={design} workspaceId={workspaceId} />;
 
   return (
-    <section style={vizoraTokens} className="grid min-h-[calc(100dvh-3.5rem)] place-content-center gap-1.5 bg-[var(--bg-page)] p-6 text-center text-[var(--ink-dashboard)]">
+    <section className="grid min-h-[calc(100dvh-var(--vizora-header-inset))] place-content-center gap-1.5 bg-[var(--bg-page)] p-6 text-center text-[var(--ink-dashboard)]">
       <h1 className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
         {loading ? "Loading design…" : "Design unavailable"}
       </h1>
@@ -145,11 +111,11 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
   }
 
   return (
-    <section style={pageTokens} className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)] sm:h-[calc(100dvh-3.5rem)]">
+    <section className="vizora-reference-controls flex min-h-[calc(100dvh-var(--vizora-header-inset))] flex-col bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)] desktop:h-[calc(100dvh-var(--vizora-header-inset))]">
       <h1 className="sr-only">Kitchen editor</h1>
-      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col desktop:flex-row">
         <section aria-label="Kitchen preview" className="relative flex min-w-0 flex-1 flex-col bg-[#e3ddd2]">
-          <div className="relative min-h-[max(19rem,48dvh)] flex-1 sm:min-h-0">
+          <div className="relative min-h-[max(19rem,48dvh)] flex-1 desktop:min-h-0">
             <KitchenViewport workspaceId={workspaceId} reset={reset} design={showOriginal && comparison
               ? { ...comparison, layout: design.layout, room: design.room, camera: design.camera, lighting: design.lighting } : design} />
             {comparison && <span className="absolute left-3 top-3 inline-flex items-center rounded-3xl border border-[var(--border-card)] bg-[var(--bg-surface)] px-[9px] py-0.5 text-[11px] font-semibold text-[var(--ink-secondary)]">
@@ -189,16 +155,16 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
           </div>
         </section>
 
-        <form id="kitchen-design" onSubmit={save} className="flex shrink-0 flex-col gap-5 border-t border-[var(--border-card)] bg-[var(--bg-surface)] p-5 sm:w-[min(40%,20rem)] sm:overflow-y-auto sm:border-l sm:border-t-0">
+        <form id="kitchen-design" onSubmit={save} className="flex shrink-0 flex-col gap-5 border-t border-[var(--border-card)] bg-[var(--bg-surface)] p-5 desktop:w-[min(40%,20rem)] desktop:overflow-y-auto desktop:border-l desktop:border-t-0">
           <button type="submit" className={cn(btnAccent, "self-start")} disabled={applying || showOriginal}>Save design</button>
           <div className="grid gap-1.5">
             <Label htmlFor="kitchen-name" className={fieldLabel}>Design name</Label>
             <input id="kitchen-name" required maxLength={80} value={design.name} onChange={(event) => updateDesign({ name: event.target.value })}
-              className={cn(fieldPill, "h-[34px] w-full text-[13px]")} />
+              className={cn(fieldPill, "w-full desktop:h-[34px] desktop:text-[13px]")} />
           </div>
           {design.room ? <p className="text-xs text-[var(--ink-secondary)]">{photoLayoutLabel} · Approximate dimensions</p> : <div className="grid gap-1.5">
             <Label htmlFor="kitchen-layout" className={fieldLabel}>Layout</Label>
-            <Select id="kitchen-layout" className={cn(fieldPill, "h-[34px] w-full text-[13px]")} value={design.layout} onChange={(event) => updateDesign({ layout: designSchema.shape.layout.parse(event.target.value) })}>
+            <Select id="kitchen-layout" className={cn(fieldPill, "w-full desktop:h-[34px] desktop:text-[13px]")} value={design.layout} onChange={(event) => updateDesign({ layout: designSchema.shape.layout.parse(event.target.value) })}>
               {Object.entries(layouts).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </Select>
           </div>}

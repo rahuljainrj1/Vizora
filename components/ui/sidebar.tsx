@@ -28,7 +28,7 @@ import {
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 const SIDEBAR_WIDTH = "16rem"
-const SIDEBAR_WIDTH_MOBILE = "18rem"
+const SIDEBAR_WIDTH_MOBILE = "var(--vizora-drawer-size)"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
@@ -60,6 +60,7 @@ const SidebarProvider = React.forwardRef<
     open?: boolean
     onOpenChange?: (open: boolean) => void
     persistOpen?: boolean
+    mobileQuery?: string
   }
 >(
   (
@@ -68,6 +69,7 @@ const SidebarProvider = React.forwardRef<
       open: openProp,
       onOpenChange: setOpenProp,
       persistOpen = true,
+      mobileQuery,
       className,
       style,
       children,
@@ -75,7 +77,7 @@ const SidebarProvider = React.forwardRef<
     },
     ref
   ) => {
-    const isMobile = useIsMobile()
+    const isMobile = useIsMobile(mobileQuery)
     const [openMobile, setOpenMobile] = React.useState(false)
 
     // This is the internal state of the sidebar.
@@ -233,8 +235,8 @@ const Sidebar = React.forwardRef<
       <div
         ref={ref}
         className={cn(
-          "group peer hidden text-sidebar-foreground",
-          responsiveIcon ? "min-[768px]:block" : "md:block"
+          "group peer text-sidebar-foreground",
+          responsiveIcon ? "vizora-workspace-sidebar" : "hidden md:block"
         )}
         data-state={state}
         data-collapsible={!responsiveIcon && state === "collapsed" ? collapsible : ""}
@@ -254,8 +256,8 @@ const Sidebar = React.forwardRef<
         />
         <div
           className={cn(
-            "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear",
-            responsiveIcon ? "min-[768px]:flex" : "md:flex",
+            "fixed inset-y-0 z-(--vizora-layer-sidebar) h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear",
+            responsiveIcon ? "vizora-workspace-sidebar-panel" : "hidden md:flex",
             side === "left"
               ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
               : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",

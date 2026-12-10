@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
+import { buttonVariants } from "@/components/ui/button";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -18,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useToast, useCopyToClipboard } from "@/components/app/toast";
 import {
   ErrorState,
@@ -30,49 +31,25 @@ import {
   SessionMigrationNotice,
 } from "@/components/sessions/session-migration-notice";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { useWorkspaceRole } from "@/components/app/workspace-role-context";
 import { apiFetch } from "@/lib/client-api";
 import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
 import { sessionCreateSchema } from "@/lib/schemas/session";
 import type { BootstrapData, Catalog, CustomerSession, ProductWithImages } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const vizoraTokens = {
-  "--bg-page": "#f7f6f8",
-  "--bg-surface": "#ffffff",
-  "--bg-chip": "#f7f7f7",
-  "--bg-action-chip": "#f8f8f8",
-  "--bg-row-selected": "#fafafa",
-  "--bg-avatar": "#f4f3f3",
-  "--ink-primary": "#111111",
-  "--ink-dashboard": "#151515",
-  "--ink-secondary": "#777777",
-  "--ink-muted": "#999999",
-  "--border-card": "#e6e6e6",
-  "--border-rule": "#eeeeee",
-  "--border-input": "#dddddd",
-  "--accent-tan": "#957053",
-  "--accent-tan-hover": "#816046",
-  "--status-won-bg": "#d5efe1",
-  "--status-won-ink": "#3d7a54",
-  "--status-neutral-bg": "#f2f1f3",
-  "--status-neutral-ink": "#555555",
-  "--status-lost-bg": "#fde8e8",
-  "--status-lost-ink": "#b04a4a",
-} as CSSProperties;
 
-const btnBase =
-  "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-3.5 text-[12.5px] font-medium transition-[background-color,border-color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
-const btnAccent = `${btnBase} bg-[var(--accent-tan)] text-white hover:bg-[var(--accent-tan-hover)]`;
-const btnSecondary = `${btnBase} border border-[var(--border-input)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-chip)]`;
-const btnChip =
-  "inline-flex h-7 items-center rounded-lg border border-[var(--border-card)] bg-[var(--bg-action-chip)] px-2.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-input)] hover:bg-[var(--bg-chip)] disabled:pointer-events-none disabled:opacity-50";
+const compactButton = buttonVariants({ variant: "ghost", size: "compact" });
+const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
+const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
+const btnChip = buttonVariants({ variant: "chip", size: "chip" });
 const fieldControl =
-  "w-full rounded-lg border border-[var(--border-input)] bg-[var(--bg-surface)] px-3 text-[13px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] aria-[invalid=true]:border-[var(--status-lost-ink)]";
-const input = `${fieldControl} h-9`;
-const card = "rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]";
+  "vizora-control w-full rounded-control border border-[var(--border-input)] bg-[var(--bg-surface)] px-3 desktop:text-[13px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] aria-[invalid=true]:border-[var(--status-lost-ink)]";
+const input = `${fieldControl} min-h-(--vizora-compact-size) desktop:h-9`;
+const card = "vizora-panel";
 const cardShadow = "shadow-[0_4px_16px_rgba(17,17,17,0.03)]";
-const sectionLabel = "text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]";
-const gutter = "px-6 max-[820px]:px-3.5";
+const sectionLabel = "vizora-section-label";
+const gutter = "vizora-page-gutter";
 
 type CreatedSession = {
   session: CustomerSession;
@@ -92,8 +69,8 @@ function catalogProductIds(catalog: Catalog) {
 // One scroll container per screen: the root never scrolls, the body does.
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <div style={vizoraTokens}
-      className="flex h-[calc(100dvh-3.75rem)] min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+    <div
+      className="flex vizora-workspace-height min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
       {children}
     </div>
   );
@@ -129,6 +106,7 @@ export function SessionCreateWorkspace({ initialCatalogId }: { initialCatalogId?
 }
 
 function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; initialCatalog?: Catalog }) {
+  const { isOwner } = useWorkspaceRole();
   const invalidateWorkspaceQueries = useInvalidateWorkspaceQueries();
   const { pushToast } = useToast();
   const { copy, copiedKey } = useCopyToClipboard();
@@ -319,7 +297,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
 
   return (
     <Shell>
-      <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 pt-5 pb-[18px] max-[820px]:pt-4", gutter)}>
+      <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 py-5", gutter)}>
         <div>
           <h2 className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Create session</h2>
           <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Pick products for a customer and share a session link.</p>
@@ -328,7 +306,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className={cn("@container grid items-start gap-3 pb-9 max-[820px]:pb-7 md:grid-cols-[minmax(0,1fr)_19rem]", gutter)}>
+        <div className={cn("@container grid items-start gap-3 pb-9 desktop:grid-cols-[minmax(0,1fr)_19rem]", gutter)}>
           {actionError ? (
             <div className="md:col-span-2">
               {isSessionSchemaMissing(actionError) ? (
@@ -344,7 +322,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
           <form id="session-create-form" className="grid min-w-0 gap-3" noValidate onSubmit={createSession}>
             <section aria-labelledby="session-details-heading" className={cn(card, "p-4")}>
               <h3 id="session-details-heading" className={cn(sectionLabel, "mb-3")}>Session details</h3>
-              <div className="grid grid-cols-1 gap-3 min-[560px]:grid-cols-2">
+              <div className="vizora-form-grid">
                 <Field id="session-title" label="Project name" error={errors.title}>
                   <input
                     id="session-title"
@@ -434,12 +412,16 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
                     {data.products.length ? "Add products to include in this customer session." : "Add products before creating a customer session."}
                   </p>
                   {data.products.length > 0 && <button type="button" className={cn(btnAccent, "mt-4")} onClick={openPicker}><Plus aria-hidden="true" /> Add products</button>}
+                  {!data.products.length && isOwner && <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    <Link href="/products/manage?add=1" className={btnAccent}><Plus aria-hidden="true" /> Add a product</Link>
+                    <Link href="/catalogue?tab=documents&upload=1" className={btnSecondary}>Import a PDF</Link>
+                  </div>}
                 </div>
               )}
             </section>
           </form>
 
-          <aside aria-label="Session summary" className="min-w-0 md:sticky md:top-0">
+          <aside aria-label="Session summary" className="min-w-0 desktop:sticky desktop:top-0">
             <section className={cn(card, cardShadow, "grid min-w-0 gap-3 p-4")}>
               <h3 className={sectionLabel}>Summary</h3>
               <dl className="grid gap-2.5 border-t border-[var(--border-rule)] pt-3">
@@ -464,7 +446,6 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
 
       <Sheet open={picking} onOpenChange={setPicking}>
         <SheetContent side="right"
-          style={vizoraTokens}
           className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-[13px] leading-[1.45] text-[var(--ink-dashboard)] sm:w-[min(32rem,90vw)] sm:max-w-none"
           overlayClassName="bg-[rgba(17,17,17,0.28)]"
           closeClassName="hidden"
@@ -488,7 +469,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
                 <label htmlFor="session-product-search" className="sr-only">Search products</label>
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
                 <input id="session-product-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search products or SKU" className={cn(fieldControl, "h-[30px] rounded-[20px] pl-9 text-xs")} />
+                  placeholder="Search products or SKU" className={cn(fieldControl, "h-[30px] rounded-(--vizora-radius-chip) pl-9 text-xs")} />
               </div>
               {visibleProducts.length > 0 && <button type="button" className={btnChip} onClick={selectVisibleProducts}>Select results</button>}
               <button type="button" className={btnChip} disabled={!selectedIds.length} onClick={clearSelection}>Clear</button>
@@ -603,7 +584,7 @@ function SessionReadyCard({
             <ExternalLink aria-hidden="true" />
             Open session
           </a>
-          <Link href="/sessions" className={cn(btnBase, "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]")}>View sessions</Link>
+          <Link href="/sessions" className={cn(compactButton, "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]")}>View sessions</Link>
         </div>
       </div>
     </section>

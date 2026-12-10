@@ -1,46 +1,10 @@
 @import "tailwindcss";
+@import "./tokens.css";
+@import "./desktop.css" layer(components);
+@import "./mobile.css" layer(components);
 
-:root {
-  --canvas: #f7f6f8;
-  --surface-soft: #ffffff;
-  --surface-card: #fdfcfe;
-  --surface-elevated: #f8f6f8;
-  --hairline: #e6e6e6;
-  --hairline-strong: #d7d4d2;
-  --ink: #151515;
-  --body: #55514f;
-  --body-strong: #292522;
-  --muted: #77716e;
-  --on-primary: #ffffff;
-  --accent-orange: #b89473;
-  --accent-pink: #a58161;
-  --accent-red: #b04a4a;
-  --accent: #806044;
-  --accent-hover: #6d5038;
-  --accent-soft: #f5eee7;
-  --accent-border: #dfcbb8;
-  --m-blue-light: var(--accent-orange);
-  --m-blue-dark: var(--accent);
-  --m-red: var(--accent-red);
-  --danger: #b04a4a;
-  --danger-hover: #963b3b;
-  --danger-soft: #fdeeee;
-  --success: #3d7a54;
-  --success-soft: #eaf5ee;
-  --warning: #8a6d3b;
-  --warning-soft: #f5eee2;
-  --focus-ring: color-mix(in srgb, var(--accent) 32%, transparent);
-  --radius-control: 8px;
-  --radius-panel: 14px;
-  --radius-badge: 6px;
-  --shadow-xs: 0 1px 2px rgba(17, 17, 17, 0.025);
-  --shadow-sm: 0 2px 8px rgba(17, 17, 17, 0.035);
-  --shadow-panel: 0 12px 32px rgba(17, 17, 17, 0.06);
-  --shadow-overlay: 0 28px 90px rgba(17, 17, 17, 0.16);
-  --motion-fast: 150ms;
-  --motion-normal: 180ms;
-  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
+@custom-variant desktop (@media (width >= 1025px));
+@custom-variant touch-layout (@media (width < 1025px));
 
 @theme inline {
   --color-background: var(--surface-soft);
@@ -68,6 +32,7 @@
   --color-muted: var(--muted);
   --color-on-primary: var(--on-primary);
   --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
   --color-accent-border: var(--accent-border);
@@ -85,13 +50,14 @@
   --color-m-blue-light: var(--m-blue-light);
   --color-m-blue-dark: var(--m-blue-dark);
   --color-m-red: var(--m-red);
-  --radius-control: var(--radius-control);
-  --radius-panel: var(--radius-panel);
-  --radius-badge: var(--radius-badge);
-  --shadow-xs: var(--shadow-xs);
-  --shadow-sm: var(--shadow-sm);
-  --shadow-panel: var(--shadow-panel);
-  --shadow-overlay: var(--shadow-overlay);
+
+  --radius-control: var(--vizora-radius-control);
+  --radius-panel: var(--vizora-radius-panel);
+  --radius-badge: var(--vizora-radius-badge);
+  --shadow-xs: var(--vizora-shadow-xs);
+  --shadow-sm: var(--vizora-shadow-sm);
+  --shadow-panel: var(--vizora-shadow-panel);
+  --shadow-overlay: var(--vizora-shadow-overlay);
   --font-sans: var(--font-inter);
   --font-display: var(--font-vizora-display);
 }
@@ -109,9 +75,8 @@ html {
 body {
   background: var(--canvas);
   color: var(--ink);
-  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
-  font-weight: 400;
+  font-family: var(--vizora-font-body);
+  font-weight: var(--vizora-weight-regular);
   min-height: 100vh;
   overflow-x: hidden;
 }
@@ -119,11 +84,11 @@ body {
 .workspace-shell,
 body:has(.workspace-shell) {
   --font-sans: var(--font-marketing-sans);
-  font-family: var(--font-marketing-sans), -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  font-family: var(--vizora-font-workspace);
 }
 
 body:has(.workspace-shell) {
+  overflow-x: clip;
   background: var(--canvas);
   color: var(--ink);
 }
@@ -132,13 +97,9 @@ body:has(.workspace-shell) {
   border-radius: 0;
 }
 
-.workspace-screen > .mx-auto {
-  max-width: 100rem;
-}
 
 body:has(.workspace-shell) .editorial-title {
-  font-family: var(--font-marketing-sans), -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  font-family: var(--vizora-font-workspace);
   font-weight: 600;
   letter-spacing: -0.025em;
 }
@@ -148,10 +109,8 @@ body:has(.workspace-shell) .uppercase-label {
   letter-spacing: 0.12em;
 }
 
-button,
-input,
-textarea,
-select {
+/* Preserve legacy controls while shared controls use the Tailwind reset and responsive type. */
+:is(button, input, textarea, select):not(.vizora-control) {
   font: inherit;
 }
 
@@ -262,24 +221,107 @@ html:has(.customer-selection) {
   scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
 }
 
-:root:has([data-workspace-theme]) {
-  --canvas: var(--surface-soft);
-}
+/* Patterns stay below utilities so a caller can still size a shadcn primitive. */
+@layer components {
+  .vizora-page {
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: var(--vizora-page-limit, var(--vizora-page-max));
+    margin-inline: auto;
+    padding-inline: var(--vizora-page-gutter, var(--vizora-space-6));
+  }
 
-:root:has([data-workspace-theme="dark"]) {
-  color-scheme: dark;
-  --surface-soft: #18171c;
-  --surface-card: #232128;
-  --surface-elevated: #2e2b34;
-  --hairline: #37333e;
-  --hairline-strong: #524b5b;
-  --ink: #f6f0f5;
-  --body: #d0c5cf;
-  --body-strong: #e1d7df;
-  --muted: #b2a5b2;
-  --accent-soft: #422330;
-  --accent: #e85c7b;
-  --accent-hover: #c63758;
-  --danger: #ff969a;
-  --danger-soft: #432329;
+  .vizora-dashboard-page {
+    --vizora-page-limit: var(--vizora-dashboard-max);
+    display: grid;
+    gap: var(--vizora-section-gap);
+    padding-block: var(--vizora-space-5) var(--vizora-space-9);
+  }
+
+  .vizora-workspace-screen {
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: var(--vizora-page-max);
+    margin-inline: auto;
+  }
+
+  .vizora-workspace-height {
+    block-size: max(0px, calc(100dvh - var(--vizora-header-inset)));
+  }
+
+  .vizora-panel {
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-panel);
+    background: var(--surface-soft);
+  }
+
+  .vizora-section-label {
+    color: var(--ink-muted);
+    font-size: var(--vizora-text-label);
+    font-weight: var(--vizora-weight-semibold);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .vizora-table-label {
+    display: none;
+  }
+
+  .vizora-page-gutter {
+    padding-inline: var(--vizora-page-gutter, var(--vizora-space-6));
+  }
+
+  .vizora-form-grid,
+  .vizora-product-grid {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--vizora-section-gap, var(--vizora-space-4));
+  }
+
+  .vizora-form-grid {
+    grid-template-columns: repeat(var(--vizora-form-columns, 1), minmax(0, 1fr));
+  }
+
+  .vizora-product-grid {
+    grid-template-columns: repeat(var(--vizora-product-columns, 1), minmax(0, 1fr));
+  }
+
+  .vizora-form-wide {
+    grid-column: 1 / -1;
+  }
+
+  .vizora-table-scroll {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  .vizora-form-footer {
+    padding-block-end: max(var(--vizora-space-3), var(--vizora-safe-bottom));
+  }
+
+  .vizora-dialog {
+    inline-size: calc(100% - max(var(--vizora-dialog-margin, var(--vizora-space-3)), var(--vizora-safe-left)) - max(var(--vizora-dialog-margin, var(--vizora-space-3)), var(--vizora-safe-right)));
+    max-inline-size: var(--vizora-dialog-max);
+    max-block-size: min(92dvh, calc(100dvh - var(--vizora-safe-top) - var(--vizora-safe-bottom)));
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vizora-control {
+    font-size: var(--vizora-control-font, var(--vizora-text-sm));
+  }
+
+  .vizora-touch {
+    min-inline-size: var(--vizora-touch-size);
+    min-block-size: var(--vizora-touch-size);
+  }
+
+  .vizora-action-bar {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: var(--vizora-layer-sticky);
+    padding: var(--vizora-space-2) max(var(--vizora-space-3), var(--vizora-safe-right))
+      max(var(--vizora-space-2), var(--vizora-safe-bottom)) max(var(--vizora-space-3), var(--vizora-safe-left));
+  }
 }

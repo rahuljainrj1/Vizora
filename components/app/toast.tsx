@@ -72,7 +72,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-live="polite"
         aria-relevant="additions"
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-[100] flex flex-col items-end gap-2 pb-[env(safe-area-inset-bottom)] sm:left-auto sm:right-5 sm:bottom-5 sm:w-[min(380px,calc(100vw-2.5rem))]"
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-(--vizora-layer-toast) flex flex-col items-end gap-2 pb-(--vizora-safe-bottom) sm:left-auto sm:right-5 sm:bottom-5 sm:w-[min(380px,calc(100vw-2.5rem))]"
       >
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onDismiss={dismissToast} />

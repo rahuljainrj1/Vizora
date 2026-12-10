@@ -20,6 +20,7 @@ type WorkspaceRoleContextValue = {
   isOwner: boolean;
   isSales: boolean;
   isRolePending: boolean;
+  salesMember: boolean;
   setRole: (role: WorkspaceRole) => void;
 };
 
@@ -27,9 +28,11 @@ const WorkspaceRoleContext = createContext<WorkspaceRoleContextValue | null>(nul
 
 export function WorkspaceRoleProvider({
   initialRole,
+  salesMember = false,
   children,
 }: {
   initialRole: WorkspaceRole;
+  salesMember?: boolean;
   children: ReactNode;
 }) {
   const [role, setRoleState] = useState(initialRole);
@@ -42,8 +45,9 @@ export function WorkspaceRoleProvider({
     isOwner: role === "owner",
     isSales: role === "sales",
     isRolePending,
+    salesMember,
     setRole(nextRole) {
-      if (nextRole === role || isRolePending) return;
+      if (salesMember || nextRole === role || isRolePending) return;
 
       const previousRole = role;
       setRoleState(nextRole);
@@ -64,7 +68,7 @@ export function WorkspaceRoleProvider({
         }
       });
     },
-  }), [isRolePending, pathname, role, router]);
+  }), [isRolePending, pathname, role, router, salesMember]);
 
   return (
     <WorkspaceRoleContext.Provider value={value}>

@@ -1,0 +1,44 @@
+@media (width >= 1025px) {
+  .vizora-responsive {
+    --vizora-compact-size: var(--vizora-compact-size-desktop);
+    --vizora-compact-text: var(--vizora-compact-text-desktop);
+    --vizora-page-gutter: var(--vizora-space-6);
+    --vizora-section-gap: var(--vizora-space-4);
+    --vizora-form-columns: 2;
+    --vizora-product-columns: 4;
+    --vizora-metric-columns: 4;
+    --vizora-dashboard-side-track: minmax(17.5rem, 1fr);
+    --vizora-dashboard-overview: minmax(0, 2fr) var(--vizora-dashboard-side-track);
+    --vizora-dashboard-sidebar-first: var(--vizora-dashboard-side-track) minmax(0, 2fr);
+    --vizora-dashboard-details: minmax(0, 1.55fr) minmax(320px, 1fr);
+  }
+
+  .vizora-workspace-frame {
+    --workspace-current-width: var(--vizora-sidebar-size);
+  }
+
+  .vizora-workspace-frame[data-sidebar-expanded="false"] {
+    --workspace-current-width: var(--vizora-rail-size);
+  }
+
+  .vizora-workspace-sidebar {
+    display: block;
+  }
+
+  .vizora-workspace-sidebar-panel {
+    display: flex;
+  }
+}
+
+@media (width >= 1025px) {
+  .vizora-split-view {
+    block-size: max(0px, calc(100dvh - var(--vizora-header-inset)));
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+    overflow: hidden;
+  }
+
+  .vizora-split-view[data-single] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

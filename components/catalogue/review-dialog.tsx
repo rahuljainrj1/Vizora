@@ -140,7 +140,7 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
           </Badge>)}
         {candidate.ready && !readOnly && <Badge variant="success">Review confirmed</Badge>}
       </div>
-      <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+      <div className="grid gap-6 desktop:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <section aria-label="Source evidence" className="space-y-4">
           <div className="border border-hairline bg-surface-card p-3">
             <h3 className="mb-2 text-sm font-semibold">Product image</h3>

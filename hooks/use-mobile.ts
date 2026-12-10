@@ -1,15 +1,16 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
-const mobileQuery = "(width < 768px)";
+// Keep the workspace query aligned with app/desktop.css and app/mobile.css.
+export const WORKSPACE_DRAWER_QUERY = "(width < 1025px)";
+const legacyMobileQuery = "(width < 768px)";
 
-function subscribe(listener: () => void) {
-  const query = window.matchMedia(mobileQuery);
-  query.addEventListener("change", listener);
-  return () => query.removeEventListener("change", listener);
-}
-
-export function useIsMobile() {
-  return useSyncExternalStore(subscribe, () => window.matchMedia(mobileQuery).matches, () => false);
+export function useIsMobile(query = legacyMobileQuery) {
+  const subscribe = useCallback((listener: () => void) => {
+    const media = window.matchMedia(query);
+    media.addEventListener("change", listener);
+    return () => media.removeEventListener("change", listener);
+  }, [query]);
+  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false);
 }

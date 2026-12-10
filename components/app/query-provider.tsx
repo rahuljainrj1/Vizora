@@ -35,7 +35,7 @@ export function useWorkspaceOnline() {
   );
 }
 
-export function QueryProvider({ scope, children }: { scope: string; children: ReactNode }) {
+export function QueryProvider({ scope, access = "owner", children }: { scope: string; access?: "owner" | "sales"; children: ReactNode }) {
   const [client] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
@@ -46,7 +46,7 @@ export function QueryProvider({ scope, children }: { scope: string; children: Re
     },
   }));
   const [persistOptions] = useState(() => {
-    const key = `queries:${scope}`;
+    const key = access === "sales" ? `queries:${scope}:sales` : `queries:${scope}`;
     return {
       maxAge,
       buster: "workspace-v2",

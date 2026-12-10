@@ -28,7 +28,7 @@ import type {
   SessionEventInput,
   SessionStatusInput,
 } from "@/lib/schemas/session";
-import type { VendorInput } from "@/lib/schemas/vendor";
+import { vendorProfileColumns, type VendorInput } from "@/lib/schemas/vendor";
 import { VendorAccessError, vendorFields, type VendorContext } from "./auth";
 import { getAppUrl, getSupabaseAdmin, signStorageObjects } from "./server";
 
@@ -196,15 +196,7 @@ async function getVendorBootstrap(client: SupabaseAdmin, vendor: Vendor, include
 export async function saveVendor({ client, vendor }: VendorContext, input: VendorInput) {
   const { data, error } = await client
     .from("vendors")
-    .update({
-      business_name: input.businessName,
-      contact_name: input.contactName || null,
-      phone: input.phone || null,
-      email: input.email || null,
-      website: input.website || null,
-      address: input.address || null,
-      brand_color: input.brandColor,
-    })
+    .update(vendorProfileColumns(input))
     .eq("id", vendor.id)
     .select(vendorFields)
     .single();

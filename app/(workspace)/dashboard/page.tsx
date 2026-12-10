@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getOnboarding } from "@/lib/onboarding/server";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { WorkspacePage } from "@/components/app/workspace-page";
 import { Badge } from "@/components/ui/badge";
@@ -19,19 +21,38 @@ const focusClass = "focus-visible:outline-2 focus-visible:-outline-offset-2 focu
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const [context, params, cookieStore] = await Promise.all([requireVendorPage(), searchParams, cookies()]);
+  const onboarding = await getOnboarding(context);
+  if (onboarding && onboarding.status !== "completed") redirect("/onboarding");
   const requestedDays = Number(params.days);
   const days: InsightDays = requestedDays === 7 || requestedDays === 90 ? requestedDays : 30;
   const owner = normalizeWorkspaceRole(cookieStore.get(workspaceRoleCookie)?.value) === "owner";
   const now = new Date();
+  const { data: recentSessionsData, error: sessionsError } = await context.client.from("sessions")
+    .select("id,title,customer_name,status,created_at,updated_at,last_opened_at,open_count")
+    .eq("vendor_id", context.vendor.id).order("updated_at", { ascending: false }).limit(5);
+  const recentSessions = recentSessionsData ?? [];
+  if (onboarding && !sessionsError && !recentSessions.length) {
+    return <WorkspacePage title="Dashboard">
+      <div className="mx-auto grid w-full max-w-4xl gap-5 px-4 py-8 sm:px-8 sm:py-12">
+        <div>
+          <h2 className="text-3xl font-semibold tracking-tight">Welcome to {context.vendor.business_name}</h2>
+          <p className="mt-2 text-sm text-body">Start a customer session to create and share your first product selection.</p>
+        </div>
+        <Card className="grid gap-4 p-5 sm:p-6">
+          <div><CardTitle>Your first customer visit</CardTitle><CardDescription className="mt-1">Add the customer’s details and choose products for their selection.</CardDescription></div>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild><Link href="/sessions/create">Add my first customer <ArrowRight size={16} aria-hidden /></Link></Button>
+            <Button variant="outline" asChild><Link href="/catalogue?tab=documents">Manage catalogue</Link></Button>
+          </div>
+        </Card>
+      </div>
+    </WorkspacePage>;
+  }
   const [insights, review] = await Promise.all([
     getShowroomInsights(context, days, now).catch(() => null),
     owner ? context.client.from("catalogue_candidates").select("id", { count: "exact", head: true })
       .eq("vendor_id", context.vendor.id).eq("status", "pending_review") : null,
   ]);
-  const { data: recentSessionsData } = await context.client.from("sessions")
-    .select("id,title,customer_name,status,created_at,updated_at,last_opened_at,open_count")
-    .eq("vendor_id", context.vendor.id).order("updated_at", { ascending: false }).limit(5);
-  const recentSessions = recentSessionsData ?? [];
   const reviewCount = review && !review.error ? review.count ?? 0 : 0;
   const metrics = [
     { label: "Sessions started", value: insights?.started, context: "Created in this period" },
@@ -50,7 +71,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <WorkspacePage title="Dashboard">
-      <div className={styles.dashboard}>
+      <div className={`vizora-page vizora-dashboard-page ${styles.dashboard}`}>
         {!insights && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-danger/20 bg-danger-soft p-3 text-sm text-danger">
           <p>Couldn’t load showroom activity.</p>
           <Button asChild size="sm" variant="outline"><a href={days === 30 ? "/dashboard" : `/dashboard?days=${days}`}>Retry</a></Button>
@@ -88,7 +109,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
           <Card className={styles.lowerCard}>
             <CardHeader className={styles.lowerHeader}>
-              <div className="flex min-w-0 items-center gap-2"><CardTitle>Attention Required</CardTitle><span className={styles.count}>{count.format(urgentFollowUps.length)}</span></div>
+              <div className="flex min-w-0 items-center gap-2"><CardTitle>Attention Required</CardTitle>{urgentFollowUps.length > 0 && <span className={styles.count}>{count.format(urgentFollowUps.length)}</span>}</div>
               <Button asChild size="sm" variant="ghost" className="shrink-0 px-2"><Link href={sessionsHref}>All sessions <ArrowUpRight size={14} aria-hidden="true" /></Link></Button>
             </CardHeader>
             {urgentFollowUps.length ? <ul className={styles.compactList}>{urgentFollowUps.map(({ session, status, priority }) => <li key={session.id}><Link className={`${styles.compactRow} ${focusClass}`} href={`${sessionsHref}&session=${session.id}`}><span><strong>{session.customer_name || session.title}</strong><small>{status}</small></span><Badge variant={priority === 0 ? "accent" : "outline"}>{priority === 0 ? "Note" : "Shortlisted"}</Badge><ArrowRight size={14} aria-hidden="true" /></Link></li>)}</ul> : <CardContent className={styles.lowerEmpty}>{insights ? "No customer signals need attention." : "Follow-up activity is unavailable."}</CardContent>}
@@ -98,7 +119,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <div className={styles.lowerSections}>
           <Card className={styles.lowerCard}>
             <CardHeader className={styles.lowerHeader}>
-              <div className="flex items-center gap-2"><CardTitle>Recent Sessions</CardTitle><span className={styles.count}>{count.format(recentSessions.length)}</span></div>
+              <div className="flex items-center gap-2"><CardTitle>Recent Sessions</CardTitle>{recentSessions.length > 0 && <span className={styles.count}>{count.format(recentSessions.length)}</span>}</div>
               <Button asChild size="sm" variant="ghost" className="px-2"><Link href={sessionsHref}>View all <ArrowUpRight size={14} aria-hidden="true" /></Link></Button>
             </CardHeader>
             {recentSessions.length ? <ul className={styles.sessionList}>

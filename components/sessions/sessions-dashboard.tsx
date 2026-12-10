@@ -1,5 +1,6 @@
 "use client";
 
+import { Table, TableCell } from "@/components/ui/table";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -13,9 +14,10 @@ import {
   RotateCcw,
   Users,
 } from "lucide-react";
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useCopyToClipboard, useToast } from "@/components/app/toast";
 import {
+  EmptyState,
   ErrorState,
   WorkspaceLoading,
 } from "@/components/app/workspace-feedback";
@@ -25,7 +27,7 @@ import {
 } from "@/components/sessions/session-migration-notice";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SessionActivity } from "@/components/sessions/session-activity";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants, FilterPill } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -51,57 +53,13 @@ import type {
   CustomerSessionSummary,
 } from "@/lib/types";
 
-// Same Vizora tokens, buttons, chips and cards as the Product Catalogue page.
-// TODO: these are duplicated from the catalogue workspace. Move them into one shared module.
-const vizoraTokens = {
-  "--bg-page": "#f7f6f8",
-  "--bg-surface": "#ffffff",
-  "--bg-chip": "#f7f7f7",
-  "--bg-action-chip": "#f8f8f8",
-  "--bg-row-selected": "#fafafa",
-  "--bg-avatar": "#f4f3f3",
-  "--ink-primary": "#111111",
-  "--ink-dashboard": "#151515",
-  "--ink-secondary": "#777777",
-  "--ink-muted": "#999999",
-  "--border-card": "#e6e6e6",
-  "--border-rule": "#eeeeee",
-  "--border-input": "#dddddd",
-  "--accent-tan": "#957053",
-  "--accent-tan-hover": "#816046",
-  "--status-won-bg": "#d5efe1",
-  "--status-won-ink": "#3d7a54",
-  "--status-neutral-bg": "#f2f1f3",
-  "--status-neutral-ink": "#555555",
-  "--status-sent-bg": "#f5eee2",
-  "--status-sent-ink": "#8a6d3b",
-  "--status-lost-bg": "#fde8e8",
-  "--status-lost-ink": "#b04a4a",
-  "--status-info-bg": "#eaeff8",
-  "--status-info-ink": "#4a5f8a",
-} as CSSProperties;
-
-// The shared session components (selections, activity, estimates) still read the app-level tokens.
-// --accent now follows the catalogue standard (#957053) instead of the old #806044.
-const appTokens = {
-  "--canvas": "#f7f6f8", "--surface-soft": "#ffffff", "--surface-card": "#fdfcfe",
-  "--surface-elevated": "#f8f6f8", "--hairline": "#e6e6e6", "--hairline-strong": "#dddddd",
-  "--ink": "#151515", "--body": "#55514f", "--body-strong": "#292522", "--muted": "#777777",
-  "--on-primary": "#ffffff", "--accent": "#957053", "--accent-hover": "#816046",
-  "--accent-soft": "#f5eee7", "--accent-border": "#dfcbb8", "--warning": "#8a6d3b",
-  "--warning-soft": "#f5eee2", "--danger": "#b04a4a", "--danger-soft": "#fdeeee",
-  "--success": "#3d7a54", "--success-soft": "#eaf5ee",
-} as CSSProperties;
-const sheetTokens = { ...vizoraTokens, ...appTokens } as CSSProperties;
-
-const btnBase = "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-3.5 text-[12.5px] font-medium transition-[background-color,border-color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
-const btnAccent = `${btnBase} bg-[var(--accent-tan)] text-white hover:bg-[var(--accent-tan-hover)]`;
-const btnSecondary = `${btnBase} border border-[var(--border-input)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-chip)]`;
-const fieldPill = "h-[30px] rounded-[20px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
+const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
+const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
+const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
 const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-[11px] font-semibold whitespace-nowrap";
-const sectionLabel = "text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]";
-const card = "rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]";
-const gutter = "px-6 max-[820px]:px-3.5";
+const sectionLabel = "vizora-section-label";
+const card = "vizora-panel";
+const gutter = "vizora-page-gutter";
 const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-[13px] text-[var(--ink-dashboard)]";
 
 const tone = {
@@ -119,19 +77,6 @@ const statusOptions = [
   { value: "active", label: "Active" },
   { value: "archived", label: "Archived" },
 ];
-
-function FilterPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-pressed={active} onClick={onClick}
-    className={cn("rounded-[20px] border px-[11px] py-1 text-xs transition-colors duration-150 motion-reduce:transition-none",
-      active ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
-        : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-input)] hover:text-[var(--ink-primary)]")}>{children}</button>;
-}
-
-function Empty({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="rounded-[14px] border border-dashed border-[var(--border-input)] bg-[var(--bg-chip)] px-5 py-10 text-center">
-    <h3 className="mb-1 text-[13px] font-semibold text-[var(--ink-primary)]">{title}</h3><div className="text-xs text-[var(--ink-secondary)]">{children}</div>
-  </div>;
-}
 
 function EmptySessions() {
   return <section aria-labelledby="sessions-empty-title" className="grid min-h-80 place-content-center px-4 py-10 text-center">
@@ -303,9 +248,9 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   const sessions = data?.sessions ?? [];
 
   return (
-    <section aria-labelledby="customer-sessions-heading" style={vizoraTokens}
-      className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
-      <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 pt-5 pb-[18px] max-[820px]:pt-4", gutter)}>
+    <section aria-labelledby="customer-sessions-heading"
+      className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+      <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 py-5", gutter)}>
         <div>
           <h2 id="customer-sessions-heading" className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
             Sessions
@@ -329,8 +274,8 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {!sessions.length ? <EmptySessions /> : <div className="@container min-w-0 px-6 pb-9 max-[820px]:px-3.5 max-[820px]:pb-7">
-            <section aria-label="Customer session list" className="overflow-hidden rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]">
+          {!sessions.length ? <EmptySessions /> : <div className="@container min-w-0 vizora-page-gutter pb-9">
+            <section aria-label="Customer session list" className="overflow-hidden vizora-panel">
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
                 <div role="group" aria-label="Session status" className="flex flex-wrap items-center gap-1.5">
                   {statusOptions.map((option) => (
@@ -338,46 +283,44 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                   ))}
                 </div>
                 <input ref={searchRef} type="text" aria-label="Filter sessions" maxLength={120} value={query} placeholder="Filter sessions..."
-                  onChange={(event) => setQuery(event.target.value)} className={cn(fieldPill, "w-[190px]")} />
+                  onChange={(event) => setQuery(event.target.value)} className={cn(fieldPill, "min-w-0 w-full sm:w-[190px]")} />
               </div>
               <p className="sr-only" aria-live="polite">{filteredSessions.length} {filteredSessions.length === 1 ? "session" : "sessions"}</p>
 
               {filteredSessions.length === 0 ? <div className="p-4">
-                <Empty title="No matching sessions">
+                <EmptyState compact title="No matching sessions">
                   <p>Change your search or filters to see more results.</p>
                   <button type="button" className={cn(btnSecondary, "mt-4")} onClick={clearFilters}>Clear filters</button>
-                </Empty>
-              </div> : <div className="w-full overflow-x-auto">
-                <table className="w-full min-w-[820px] border-collapse text-left">
-                  <thead>
-                    <tr>{["Session / Project", "Customer", "Salesperson", "Selections", "Estimate", "Status", "Updated"].map((heading) =>
-                      <th key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-[11px] font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
+                </EmptyState>
+              </div> : <Table stackOnTouch aria-label="Customer sessions" className="w-full desktop:min-w-[820px] border-collapse text-left">
+                  <thead role="rowgroup">
+                    <tr role="row">{["Session / Project", "Customer", "Salesperson", "Selections", "Estimate", "Status", "Updated"].map((heading) =>
+                      <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-[11px] font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {filteredSessions.map((session) => {
                       const active = selectedId === session.id;
                       const state = availability[session.status] ?? availability.archived;
-                      return <tr key={session.id}
+                      return <tr role="row" key={session.id}
                         onClick={(event) => { if (!(event.target as HTMLElement).closest("button,a")) openSession(session.id); }}
                         className={cn("cursor-pointer transition-colors duration-[120ms] motion-reduce:transition-none hover:bg-[var(--bg-row-selected)] [&:last-child>td]:border-b-0 [&:last-child>th]:border-b-0",
                           active && "bg-[var(--bg-row-selected)]")}>
-                        <th scope="row" className={cn(cell, "font-normal")}>
+                        <th role="rowheader" scope="row" className={cn(cell, "font-normal")}>
                           <button type="button" aria-expanded={active} onClick={() => openSession(session.id)}
                             className="block text-left font-semibold break-words text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring">{session.title}</button>
                           <span className="block text-[11.5px] text-[var(--ink-muted)]">{session.id.slice(0, 8)}</span>
                         </th>
-                        <td className={cell}>{session.customer_name || "—"}</td>
-                        <td className={cell}>{session.assigned_salesperson || "—"}</td>
-                        <td className={cn(cell, "tabular-nums")}>{session.products.length} {session.products.length === 1 ? "item" : "items"}</td>
-                        <td className={cn(cell, "text-[var(--ink-muted)]")}>—</td>
-                        <td className={cell}><span className={cn(chip, state.className)}>{state.label}</span></td>
-                        <td className={cn(cell, "whitespace-nowrap text-[var(--ink-secondary)]")}>{formatDate(session.updated_at)}</td>
+                        <TableCell label="Customer" className={cell}>{session.customer_name || "—"}</TableCell>
+                        <TableCell label="Salesperson" className={cell}>{session.assigned_salesperson || "—"}</TableCell>
+                        <TableCell label="Selections" className={cn(cell, "tabular-nums")}>{session.products.length} {session.products.length === 1 ? "item" : "items"}</TableCell>
+                        <TableCell label="Estimate" className={cn(cell, "text-[var(--ink-muted)]")}>—</TableCell>
+                        <TableCell label="Status" className={cell}><span className={cn(chip, state.className)}>{state.label}</span></TableCell>
+                        <TableCell label="Updated" className={cn(cell, "whitespace-nowrap text-[var(--ink-secondary)]")}>{formatDate(session.updated_at)}</TableCell>
                       </tr>;
                     })}
                   </tbody>
-                </table>
-              </div>}
+                </Table>}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-rule)] px-4 py-2.5 text-xs text-[var(--ink-muted)]">
                 <span>Showing {filteredSessions.length} of {sessions.length} sessions</span>
                 <span>Sorted by last activity</span>
@@ -389,8 +332,8 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
 
       <Sheet open={Boolean(selectedSession)} onOpenChange={(open) => { if (!open) closeDetails(); }}>
         {/* The Sheet is portaled outside the root above, so it needs the tokens itself. */}
-        <SheetContent side="right" style={sheetTokens}
-          className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-[var(--ink-dashboard)] sm:w-[min(35rem,90vw)] sm:max-w-none"
+        <SheetContent side="right"
+          className="vizora-reference-controls flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-[var(--ink-dashboard)] sm:w-[min(35rem,90vw)] sm:max-w-none"
           overlayClassName="bg-[rgba(17,17,17,0.28)]"
           closeClassName="hidden"
           onCloseAutoFocus={(event) => {

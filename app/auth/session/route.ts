@@ -2,9 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import {
   accessCookie, getRequestAppOrigin, hasTrustedOrigin, provisionVendor,
-  refreshCookie, requireVendor, VendorAccessError, vendorDestination, writeSession,
+  refreshCookie, requireWorkspaceMember, selectWorkspace, VendorAccessError, vendorDestination, writeSession,
 } from "@/lib/supabase/auth";
-import { getSupabaseAdmin, getSupabaseAuth } from "@/lib/supabase/server";
+import { getSupabaseAdmin, getSupabaseAuth, getSupabaseInvitationAuth } from "@/lib/supabase/server";
 
 const credentialsSchema = z.object({
   email: z.email().max(254),
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const origin = getRequestAppOrigin(request);
 
   try {
-    await requireVendor();
+    await requireWorkspaceMember();
   } catch (error) {
     if (!(error instanceof VendorAccessError)) throw error;
 
@@ -62,6 +62,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.redirect(login, 303);
   };
 
+  if (intent === "sales-link") {
+    const email = z.email().max(254).safeParse(String(form.get("email") ?? "").trim().toLowerCase());
+    if (!email.success) return notice("invalid-sales-email");
+    const membership = await getSupabaseAdmin().from("workspace_invitations").select("id")
+      .eq("email", email.data).in("status", ["sent", "accepted"])
+      .order("accepted_at", { ascending: false, nullsFirst: false })
+      .order("sent_at", { ascending: false }).limit(1).maybeSingle();
+    if (!membership.error && membership.data) {
+      const url = new URL("/auth/team-invite", appUrl);
+      url.searchParams.set("invitation", membership.data.id);
+      await getSupabaseInvitationAuth().auth.signInWithOtp({
+        email: email.data, options: { emailRedirectTo: url.href, shouldCreateUser: false },
+      });
+    }
+    return notice("sales-link");
+  }
+
   const credentials = credentialsSchema.safeParse({
     email: String(form.get("email") ?? "").trim(),
     password: form.get("password"),
@@ -87,9 +104,10 @@ export async function POST(request: NextRequest) {
     return notice(intent === "signup" ? "signup-failed" : "login-failed");
   }
 
-  const response = redirectTo(destination);
+  const needsSetup = await provisionVendor(data.session.user);
+  const response = redirectTo(needsSetup ? "/onboarding" : destination);
   response.headers.set("Cache-Control", "private, no-store");
-  await provisionVendor(data.session.user);
+  selectWorkspace(response, "");
   writeSession(response, data.session);
   return response;
 }

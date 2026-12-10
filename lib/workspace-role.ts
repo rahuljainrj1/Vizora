@@ -18,3 +18,7 @@ export function isOwnerOnlyWorkspacePath(pathname: string) {
     pathname.startsWith("/catalog/create-catalog/")
   );
 }
+
+export function isSalesWorkspacePath(pathname: string) {
+  return pathname === "/sessions" || pathname.startsWith("/sessions/");
+}

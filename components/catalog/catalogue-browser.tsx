@@ -207,19 +207,19 @@ export function CatalogueBrowser({ item, actions, headerAction, engagement }: {
     </dl>
     {item.description && <p className="text-sm leading-6 text-muted [overflow-wrap:anywhere]">{item.description}</p>}
     <div className="grid grid-cols-2 gap-2">{engagement}</div>
-    <div className="flex min-w-0 flex-wrap gap-2 lg:grid lg:[&>*]:w-full lg:[&>*]:min-w-0 lg:[&>*]:whitespace-normal lg:[&>*]:px-2 lg:[&>*]:text-center lg:[&_svg]:shrink-0">{actions}</div>
+    <div className="flex min-w-0 flex-wrap gap-2 desktop:grid desktop:[&>*]:w-full desktop:[&>*]:min-w-0 desktop:[&>*]:whitespace-normal desktop:[&>*]:px-2 desktop:[&>*]:text-center desktop:[&_svg]:shrink-0">{actions}</div>
   </>;
   const draftCount = draft ? matchingSearch.filter(product => matchFilters(product, draft)).length : 0;
-  return <section aria-labelledby="catalogue-title" className="mx-auto flex h-[calc(100dvh-3.75rem)] max-w-[100rem] min-w-0 flex-col overflow-hidden bg-[#f7f6f8] text-[13px] leading-[1.45] text-[#151515]">
-    <header className="@container shrink-0 border-b border-[#e6e6e6] bg-[#f7f6f8] px-4 py-3 sm:px-6">
+  return <section aria-labelledby="catalogue-title" className="vizora-workspace-screen flex vizora-workspace-height min-w-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-ink">
+    <header className="@container shrink-0 border-b border-hairline bg-[var(--bg-page)] vizora-page-gutter py-3">
       <div className="grid min-w-0 gap-1.5 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)_auto] @3xl:items-center @3xl:gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <Button asChild size="icon" variant="ghost" className="size-[30px] min-h-[30px] shrink-0 rounded-full border border-[#e6e6e6] bg-white"><Link href="/catalogue" aria-label="Back to saved catalogues"><ArrowLeft size={15} aria-hidden="true" /></Link></Button>
+          <Button asChild size="icon" variant="ghost" className="size-[30px] min-h-[30px] shrink-0 rounded-full border border-hairline bg-surface-soft"><Link href="/catalogue" aria-label="Back to saved catalogues"><ArrowLeft size={15} aria-hidden="true" /></Link></Button>
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#999]">Catalogue</p>
-            <h2 id="catalogue-title" className="truncate text-xl font-semibold leading-[1.2] tracking-[-0.02em] text-[#111]" title={catalogueName}>{catalogueName}</h2>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]">Catalogue</p>
+            <h2 id="catalogue-title" className="truncate text-xl font-semibold leading-[1.2] tracking-[-0.02em] text-[var(--ink-primary)]" title={catalogueName}>{catalogueName}</h2>
           </div>
-          <Button size="icon" variant="ghost" className="shrink-0 bg-transparent lg:hidden" aria-label="Catalogue information" title="Catalogue information"
+          <Button size="icon" variant="ghost" className="shrink-0 bg-transparent desktop:hidden" aria-label="Catalogue information" title="Catalogue information"
             aria-expanded={informationOpen} aria-controls="catalogue-information" onClick={() => setInformationOpen(open => !open)}>
             <Info size={16} aria-hidden="true" />
           </Button>
@@ -227,13 +227,13 @@ export function CatalogueBrowser({ item, actions, headerAction, engagement }: {
         </div>
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <div className="relative min-w-0 flex-1">
-            <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#999]" />
-            <Input ref={inputRef} value={searchValue} onChange={event => searchFor(event.target.value)} aria-label="Search products in this catalogue" placeholder="Search products…" className={cn("h-[30px] min-h-0 rounded-full border-[#ddd] bg-white py-0 pl-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-[#957053]", searchValue && "pr-11")} />
+            <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />
+            <Input ref={inputRef} value={searchValue} onChange={event => searchFor(event.target.value)} aria-label="Search products in this catalogue" placeholder="Search products…" className={cn("h-[30px] min-h-0 rounded-full border-[var(--border-input)] bg-surface-soft py-0 pl-9 text-xs shadow-none focus-visible:ring-1 focus-visible:ring-[var(--accent-tan)]", searchValue && "pr-11")} />
             {searchValue && <Button variant="ghost" size="icon" className="absolute right-0 top-0 border-transparent bg-transparent" aria-label="Clear search" onClick={() => { searchFor(""); inputRef.current?.focus(); }}><X size={16} /></Button>}
           </div>
           {hasFilters && <Popover open={draft !== null} onOpenChange={open => setDraft(open ? filters : null)}>
             <PopoverTrigger asChild>
-              <Button size="sm" variant={activeCount ? "secondary" : "outline"} className="w-11 shrink-0 px-0 sm:w-auto sm:px-3 lg:hidden" aria-label={activeCount ? `Filters (${activeCount})` : "Filters"} title="Filters">
+              <Button size="sm" variant={activeCount ? "secondary" : "outline"} className="w-11 shrink-0 px-0 sm:w-auto sm:px-3 desktop:hidden" aria-label={activeCount ? `Filters (${activeCount})` : "Filters"} title="Filters">
                 <SlidersHorizontal size={16} aria-hidden="true" />
                 {activeCount > 0 && <span aria-hidden="true" className="size-1.5 rounded-full bg-accent sm:hidden" />}
                 <span className="hidden text-xs font-semibold sm:inline">Filters{activeCount ? ` (${activeCount})` : ""}</span>
@@ -278,28 +278,28 @@ export function CatalogueBrowser({ item, actions, headerAction, engagement }: {
         <div className="hidden shrink-0 @3xl:block">{headerAction}</div>
       </div>
     </header>
-    <div ref={contentScroll} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain lg:grid lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden",
-      hasFilters ? "lg:grid-cols-[13rem_minmax(0,1fr)_12rem] xl:grid-cols-[15rem_minmax(0,1fr)_14rem]" : "lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]",
+    <div ref={contentScroll} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain desktop:grid desktop:grid-rows-[minmax(0,1fr)] desktop:overflow-hidden",
+      hasFilters ? "desktop:grid-cols-[13rem_minmax(0,1fr)_12rem] xl:grid-cols-[15rem_minmax(0,1fr)_14rem]" : "desktop:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]",
     )}>
       <aside id="catalogue-information" aria-label="Catalogue information" className={cn(
-        "min-w-0 border-b border-[#e6e6e6] bg-white px-4 py-3 sm:px-6 lg:block lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-b-0 lg:bg-[#f7f6f8] lg:px-3 lg:py-4",
+        "min-w-0 border-b border-hairline bg-surface-soft vizora-page-gutter py-3 desktop:block desktop:min-h-0 desktop:overflow-y-auto desktop:overscroll-contain desktop:border-r desktop:border-b-0 desktop:bg-[var(--bg-page)] desktop:px-3 desktop:py-4",
         !informationOpen && "hidden",
       )}>
-        <div className="grid min-w-0 gap-3 rounded-[14px] border border-[#e6e6e6] bg-white p-3">{catalogueInformation}</div>
+        <div className="grid min-w-0 gap-3 rounded-panel border border-hairline bg-surface-soft p-3">{catalogueInformation}</div>
       </aside>
-      <section ref={productScroll} aria-label="Catalogue products" className="grid min-w-0 content-start gap-3 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+      <section ref={productScroll} aria-label="Catalogue products" className="grid min-w-0 content-start vizora-page-gutter gap-3 py-4 pb-[max(1rem,var(--vizora-safe-bottom))] desktop:min-h-0 desktop:overflow-y-auto desktop:overscroll-contain">
         <div className={cn("grid min-w-0 content-start gap-4", productOpen && "hidden")}>
-          <p role="status" className="text-xs font-medium text-[#777]">{results.length} {results.length === 1 ? "product" : "products"}</p>
-          {visible.length ? <ul className={cn("grid gap-4", layout === "grid" && (hasFilters ? "grid-cols-2 md:max-lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4" : "grid-cols-2 md:grid-cols-3 xl:grid-cols-4"))}>
+          <p role="status" className="text-xs font-medium text-[var(--ink-secondary)]">{results.length} {results.length === 1 ? "product" : "products"}</p>
+          {visible.length ? <ul className={cn("grid gap-4", layout === "grid" && (hasFilters ? "grid-cols-2 md:touch-layout:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4" : "grid-cols-2 md:grid-cols-3 xl:grid-cols-4"))}>
             {visible.map(product => <li key={product.id} className="min-w-0">
-                <Card className="h-full overflow-hidden rounded-[12px] border-[#e6e6e6] bg-white shadow-none transition-colors hover:border-[#d8d0ca]">
+                <Card className="h-full overflow-hidden rounded-[12px] border-hairline bg-surface-soft shadow-none transition-colors hover:border-[#d8d0ca]">
                   <button type="button" onClick={event => { previewOpener.current = event.currentTarget; setPreview({ id: product.id }); }} className={cn("group h-full w-full text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring", layout === "list" && "flex items-center")}>
-                    <CatalogueImage image={primaryImage(product)} className={layout === "list" ? "aspect-square w-20 shrink-0 bg-[#f4f3f3] sm:w-[88px]" : "aspect-[4/3]"} />
+                    <CatalogueImage image={primaryImage(product)} className={layout === "list" ? "aspect-square w-20 shrink-0 bg-[var(--bg-avatar)] sm:w-[88px]" : "aspect-[4/3]"} />
                     <span className={cn("block min-w-0 p-3", layout === "list" && "flex-1")}>
-                      <span className="block truncate text-[13px] font-semibold text-[#111] group-hover:underline" title={product.name}>{product.name}</span>
-                      <span className="mt-1 block truncate text-xs text-[#777]">{[product.sku, product.brand || product.manufacturer, product.category?.name].filter(Boolean).join(" · ")}</span>
+                      <span className="block truncate text-[13px] font-semibold text-[var(--ink-primary)] group-hover:underline" title={product.name}>{product.name}</span>
+                      <span className="mt-1 block truncate text-xs text-[var(--ink-secondary)]">{[product.sku, product.brand || product.manufacturer, product.category?.name].filter(Boolean).join(" · ")}</span>
                       <span className="mt-2 flex flex-wrap gap-1.5">
-                        {[...new Set([product.material_type, product.finish_color].filter(Boolean))].map(value => <Badge key={value} className="max-w-full rounded-full border-[#e6e6e6] bg-[#f7f6f8] px-2 py-0.5 text-[10px] leading-4 text-[#777]" variant="outline"><span className="truncate">{value}</span></Badge>)}
+                        {[...new Set([product.material_type, product.finish_color].filter(Boolean))].map(value => <Badge key={value} className="max-w-full rounded-full border-hairline bg-[var(--bg-page)] px-2 py-0.5 text-[10px] leading-4 text-[var(--ink-secondary)]" variant="outline"><span className="truncate">{value}</span></Badge>)}
                       </span>
                     </span>
                   </button>
@@ -345,8 +345,8 @@ export function CatalogueBrowser({ item, actions, headerAction, engagement }: {
           </div>
         </Card>}
       </section>
-      {hasFilters && <aside aria-label="Product filters" className="hidden min-h-0 min-w-0 overflow-y-auto overscroll-contain border-l border-[#e6e6e6] bg-[#f7f6f8] p-3 lg:block">
-        <Card className="grid gap-3 rounded-[14px] border-[#e6e6e6] bg-white p-3 shadow-none">
+      {hasFilters && <aside aria-label="Product filters" className="hidden min-h-0 min-w-0 overflow-y-auto overscroll-contain border-l border-hairline bg-[var(--bg-page)] p-3 desktop:block">
+        <Card className="grid gap-3 rounded-panel border-hairline bg-surface-soft p-3 shadow-none">
           <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">Filters{activeCount > 0 && <span className="ml-1.5 tabular-nums text-muted">({activeCount})</span>}</h3>
               {activeCount > 0 && <button type="button" className="min-h-8 rounded-control px-1 focus-visible:outline-2 focus-visible:outline-focus-ring" onClick={() => updateUrl({ ...emptyFilters, page: "" })}>

@@ -25,9 +25,8 @@ export function ShowroomRail() {
     const element = track.current;
     if (!element) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
-      setVisible(true);
-      setArmed(true);
-      return;
+      const frame = requestAnimationFrame(() => { setVisible(true); setArmed(true); });
+      return () => cancelAnimationFrame(frame);
     }
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {

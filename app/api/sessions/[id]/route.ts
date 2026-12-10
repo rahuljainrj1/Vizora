@@ -1,4 +1,4 @@
-import { requireVendor } from "@/lib/supabase/auth";
+import { requireWorkspaceMember } from "@/lib/supabase/auth";
 import { fail, ok, parseRouteError, setupRequired } from "@/lib/api";
 import { sessionStatusSchema } from "@/lib/schemas/session";
 import {
@@ -14,7 +14,7 @@ export async function PATCH(
   if (!isSupabaseConfigured()) return setupRequired();
 
   try {
-    const context = await requireVendor();
+    const context = await requireWorkspaceMember();
     const { id } = await params;
     const input = sessionStatusSchema.parse(await request.json());
     return ok(await updateCustomerSessionStatus(context, id, input));
@@ -30,7 +30,7 @@ export async function POST(
   if (!isSupabaseConfigured()) return setupRequired();
 
   try {
-    const context = await requireVendor();
+    const context = await requireWorkspaceMember();
     const { id } = await params;
     const body = (await request.json().catch(() => ({}))) as { action?: string };
     if (body.action !== "duplicate") return fail("Unsupported session action", 422);

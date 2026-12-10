@@ -17,17 +17,18 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
   const phoneDigits = vendor.phone?.replace(/\D/g, "");
 
   return (
-    <main className="min-h-screen bg-canvas pb-24 text-ink">
+    <main className="customer-selection min-h-svh bg-canvas pb-[calc(6rem+var(--vizora-safe-bottom))] text-ink">
       <SessionTracker sessionId={session.id} />
       <section className="border-b border-hairline bg-surface-soft">
         {heroImage ? (
           <img
+            decoding="async"
             src={heroImage.public_url}
             alt={heroImage.alt_text ?? catalog.title}
             className="aspect-[4/5] w-full object-cover sm:aspect-[16/10]"
           />
         ) : null}
-        <div className="px-4 py-6">
+        <div className="vizora-page py-6">
           <div className="flex items-start justify-between gap-4">
             {vendor.logo_url ? (
               <img
@@ -44,7 +45,7 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
           </div>
           <div className="mt-8">
             <p className="uppercase-label mb-3 text-body">{vendor.business_name}</p>
-            <h1 className="text-4xl font-bold uppercase leading-tight">
+            <h1 className="break-words text-3xl font-bold uppercase leading-tight desktop:text-4xl">
               {catalog.cover_title ?? catalog.title}
             </h1>
             <p className="mt-5 max-w-md text-base leading-7 text-body">
@@ -56,7 +57,7 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
 
       <SessionActivityDisclosure showroom={vendor.business_name} />
 
-      <section className="grid gap-10 px-4 py-10">
+      <section className="vizora-page grid gap-8 py-10">
         {grouped.map((group) => (
           <div key={group.name} className="grid gap-5">
             <div>
@@ -74,7 +75,7 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
         ))}
       </section>
 
-      <section className="border-y border-hairline bg-surface-soft px-4 py-8">
+      <section className="vizora-page border-y border-hairline bg-surface-soft py-8">
         <p className="uppercase-label text-muted">Contact</p>
         <h2 className="mt-2 text-3xl font-bold uppercase">{vendor.business_name}</h2>
         <div className="mt-5 grid gap-3 text-body">
@@ -99,8 +100,8 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
         </div>
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-canvas/95 p-3 backdrop-blur">
-        <div className="grid grid-cols-2 gap-3">
+      <div className="vizora-action-bar fixed inset-x-0 border-t border-hairline bg-canvas/95 backdrop-blur">
+        <div className="vizora-page grid grid-cols-2 gap-3">
           {phoneDigits ? (
             <a
               href={`https://wa.me/${phoneDigits}`}
@@ -149,7 +150,7 @@ function ProductArticle({
     return (
       <article className="grid grid-cols-[96px_1fr] gap-4 border-b border-hairline pb-6 last:border-b-0">
         {image ? (
-          <img
+          <img loading="lazy" decoding="async"
             src={image.public_url}
             alt={image.alt_text ?? product.name}
             className="h-28 w-24 object-cover"
@@ -171,7 +172,7 @@ function ProductArticle({
           <Spec label="Finish" value={product.finish_color} />
         </div>
         {image ? (
-          <img
+          <img loading="lazy" decoding="async"
             src={image.public_url}
             alt={image.alt_text ?? product.name}
             className="mt-5 aspect-[16/10] w-full object-cover"
@@ -184,7 +185,7 @@ function ProductArticle({
   return (
     <article className="border-b border-hairline pb-8 last:border-b-0">
       {image ? (
-        <img
+        <img loading="lazy" decoding="async"
           src={image.public_url}
           alt={image.alt_text ?? product.name}
           className={layout === "hero" ? "aspect-[16/10] w-full object-cover" : "photo-ratio w-full object-cover"}

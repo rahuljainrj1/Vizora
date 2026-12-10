@@ -40,7 +40,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${libreBaskerville.variable} ${marketingSans.variable} h-full antialiased`}
+      className={`${inter.variable} ${libreBaskerville.variable} ${marketingSans.variable} vizora-responsive h-full antialiased`}
     >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />

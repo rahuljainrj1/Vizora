@@ -2,7 +2,7 @@ import { z } from "zod";
 import { fail, ok, parseRouteError } from "@/lib/api";
 import { getSelectionSource, saveSalesNote } from "@/lib/estimates/selection-source";
 import { getEstimate, idSchema, listEstimates } from "@/lib/estimates/service";
-import { hasTrustedOrigin, requireVendor } from "@/lib/supabase/auth";
+import { hasTrustedOrigin, requireWorkspaceMember } from "@/lib/supabase/auth";
 
 type Route = { params: Promise<{ id: string }> };
 const note = z.string().max(4000);
@@ -12,7 +12,7 @@ const notesSchema = z.object({
 
 export async function GET(_request: Request, { params }: Route) {
   try {
-    const context = await requireVendor();
+    const context = await requireWorkspaceMember();
     const id = idSchema.parse((await params).id);
     const [source, estimates] = await Promise.all([getSelectionSource(context, id), listEstimates(context, id)]);
     if (!source) return fail("Session not found.", 404);
@@ -27,7 +27,7 @@ export async function GET(_request: Request, { params }: Route) {
 export async function PUT(request: Request, { params }: Route) {
   if (!hasTrustedOrigin(request)) return fail("Untrusted request origin.", 403);
   try {
-    const context = await requireVendor();
+    const context = await requireWorkspaceMember();
     const id = idSchema.parse((await params).id);
     const { productId, salesNote, question, noteVersion } = notesSchema.parse(await request.json().catch(() => null));
     await saveSalesNote(context, id, productId, salesNote, question, noteVersion);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Check, CircleAlert, MailCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { accessCookie, requireVendor, VendorAccessError, vendorDestination } from "@/lib/supabase/auth";
+import { accessCookie, requireWorkspaceMember, VendorAccessError, vendorDestination } from "@/lib/supabase/auth";
 import { marketingSans } from "../marketing-font";
 import { WorkspaceAuthForm } from "./workspace-auth-form";
 import styles from "./login.module.css";
@@ -29,6 +29,14 @@ const notices = {
   "login-failed": {
     title: "We couldn’t sign you in",
     body: "Check your email and password. If you just created an account, use the same details to sign in.",
+  },
+  "sales-link": {
+    title: "Check your work email",
+    body: "If your email is linked to a showroom team, you’ll receive a sign-in link.",
+  },
+  "invalid-sales-email": {
+    title: "Check your email address",
+    body: "Enter the work email that received the showroom invitation.",
   },
   callback: {
     title: "We couldn’t verify this link",
@@ -95,7 +103,7 @@ export default async function LoginPage({ searchParams }: AuthPageProps) {
   const signup = mode === "signup";
   const destination = vendorDestination(next);
   if (!noticeCode && (await cookies()).get(accessCookie)?.value) {
-    const signedIn = await requireVendor().then(() => true, error => {
+    const signedIn = await requireWorkspaceMember().then(() => true, error => {
       if (error instanceof VendorAccessError) return false;
       throw error;
     });
@@ -169,6 +177,16 @@ export default async function LoginPage({ searchParams }: AuthPageProps) {
               )}
 
               <WorkspaceAuthForm key={signup ? "signup" : "login"} signup={signup} destination={destination} />
+
+              {!signup && <details className="mt-4 text-sm">
+                <summary className="cursor-pointer font-medium">Sign in with a team email</summary>
+                <form action="/auth/session" method="post" className="mt-3 grid gap-2">
+                  <input type="hidden" name="intent" value="sales-link" />
+                  <label htmlFor="sales-email" className={styles.label}>Invited work email</label>
+                  <input id="sales-email" className={styles.input} type="email" name="email" autoComplete="email" required maxLength={254} />
+                  <button className={styles.submit} type="submit">Email me a sign-in link</button>
+                </form>
+              </details>}
 
               <p className={styles.switchRow}>
                 {signup ? (

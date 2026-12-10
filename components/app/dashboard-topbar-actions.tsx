@@ -14,11 +14,11 @@ export function DashboardTopbarActions() {
   const requested = Number(searchParams.get("days"));
   const days = periods.find(period => period === requested) ?? 30;
 
-  return <div className={styles.dashboardActions}>
+  return <div className={styles.topbarActions}>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className={styles.dashboardActionButton} aria-label={`Reporting period: Last ${days} days`}>
-          <CalendarDays size={15} aria-hidden="true" /> Last {days} days <ChevronDown size={14} aria-hidden="true" />
+        <Button variant="outline" className={styles.headerAction} aria-label={`Reporting period: Last ${days} days`}>
+          <CalendarDays size={15} aria-hidden="true" /> <span className="vizora-compact-action-label">Last {days} days</span> <ChevronDown size={14} aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-40">
@@ -29,6 +29,6 @@ export function DashboardTopbarActions() {
         </DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>
-    <Button asChild variant="ink" className={styles.dashboardActionButton}><Link href="/sessions/create"><Plus size={15} aria-hidden="true" /><span>New session</span></Link></Button>
+    <Button asChild variant="ink" className={styles.headerAction}><Link href="/sessions/create"><Plus size={15} aria-hidden="true" /><span className="vizora-compact-action-label">New session</span></Link></Button>
   </div>;
 }

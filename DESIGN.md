@@ -6,6 +6,8 @@ description: Adapted from the supplied reference into a fabrication and interior
 
 # Vizora UI Guidelines
 
+Use [DESIGN_STANDARDS.md](DESIGN_STANDARDS.md) for the current reference, shared tokens and responsive implementation rules.
+
 Implementation note: Adapted for Vizora; no BMW trademarked assets.
 
 ## Design Intent

@@ -1,8 +1,9 @@
 "use client";
 
+import { buttonVariants } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, Ellipsis, Plus, Trash2 } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { EstimateDocuments } from "./estimate-documents";
 import type { EstimateDocumentEntry } from "@/lib/estimates/document-service";
 import { EstimateReconciliation } from "./estimate-reconciliation";
@@ -25,50 +26,23 @@ type Props = {
   notes: { id: string; text: string; product?: string }[];
 };
 
-const vizoraTokens = {
-  "--bg-page": "#f7f6f8",
-  "--bg-surface": "#ffffff",
-  "--bg-chip": "#f7f7f7",
-  "--bg-action-chip": "#f8f8f8",
-  "--bg-row-selected": "#fafafa",
-  "--bg-avatar": "#f4f3f3",
-  "--ink-primary": "#111111",
-  "--ink-dashboard": "#151515",
-  "--ink-secondary": "#777777",
-  "--ink-muted": "#999999",
-  "--border-card": "#e6e6e6",
-  "--border-rule": "#eeeeee",
-  "--border-input": "#dddddd",
-  "--accent-tan": "#957053",
-  "--accent-tan-hover": "#816046",
-  "--status-won-bg": "#d5efe1",
-  "--status-won-ink": "#3d7a54",
-  "--status-neutral-bg": "#f2f1f3",
-  "--status-neutral-ink": "#555555",
-  "--status-sent-bg": "#f5eee2",
-  "--status-sent-ink": "#8a6d3b",
-  "--status-lost-bg": "#fde8e8",
-  "--status-lost-ink": "#b04a4a",
-} as CSSProperties;
 
-const btnBase =
-  "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-3.5 text-[12.5px] font-medium transition-[background-color,border-color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
-const btnAccent = `${btnBase} bg-[var(--accent-tan)] text-white hover:bg-[var(--accent-tan-hover)]`;
-const btnSecondary = `${btnBase} border border-[var(--border-input)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-chip)]`;
+const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
+const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
 const iconBtn =
   "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4";
 const fieldControl =
-  "w-full rounded-lg border border-[var(--border-input)] bg-[var(--bg-surface)] px-3 text-[13px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] disabled:bg-[var(--bg-chip)] disabled:opacity-70";
-const input = `${fieldControl} h-8`;
+  "vizora-control w-full rounded-control border border-[var(--border-input)] bg-[var(--bg-surface)] px-3 desktop:text-[13px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] disabled:bg-[var(--bg-chip)] disabled:opacity-70";
+const input = `${fieldControl} touch-layout:min-h-(--vizora-touch-size) desktop:h-8`;
 const numericInput = `${input} px-2 text-right tabular-nums`;
-const card = "rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]";
-const sectionLabel = "text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-muted)]";
+const card = "vizora-panel";
+const sectionLabel = "vizora-section-label";
 const fieldClass = "grid min-w-0 gap-1.5 text-[11px] font-semibold text-[var(--ink-secondary)]";
 const selectClass = "min-h-8 px-2";
 const cell = "min-w-0 p-0 sm:px-3.5 sm:py-[9px] sm:align-middle";
 const mobileLabel = "block text-[11px] text-[var(--ink-muted)] sm:hidden";
 const th = "border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-[11px] font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none";
-const gutter = "px-6 max-[820px]:px-3.5";
+const gutter = "vizora-page-gutter";
 
 const statusChips: Record<string, { label: string; className: string }> = {
   draft: { label: "Draft", className: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]" },
@@ -132,12 +106,12 @@ type Step = { id: string; label: string; hint: string; state: StepState };
 
 function Stepper({ steps }: { steps: Step[] }) {
   return (
-    <nav aria-label="Estimate progress">
-      <ol className="flex gap-2 overflow-x-auto pb-0.5">
+    <nav aria-label="Estimate progress" className="min-w-0">
+      <ol className="grid grid-cols-2 gap-2 desktop:grid-cols-4">
         {steps.map((step, index) => (
-          <li key={step.id} className="min-w-[9.5rem] flex-1">
+          <li key={step.id} className="min-w-0">
             <button type="button" onClick={() => jump(step.id)} aria-current={step.state === "current" ? "step" : undefined}
-              className={cn("flex w-full items-center gap-2.5 rounded-[12px] border bg-[var(--bg-surface)] p-2.5 text-left transition-colors duration-150 motion-reduce:transition-none hover:border-[var(--border-input)] focus-visible:outline-2 focus-visible:outline-focus-ring",
+              className={cn("flex h-full min-h-(--vizora-touch-size) w-full items-start gap-2.5 rounded-control border bg-[var(--bg-surface)] p-2.5 text-left transition-colors duration-150 motion-reduce:transition-none hover:border-[var(--border-input)] focus-visible:outline-2 focus-visible:outline-focus-ring",
                 step.state === "current" ? "border-[var(--accent-tan)] ring-1 ring-[var(--accent-tan)]" : "border-[var(--border-card)]")}>
               <span aria-hidden="true" className={cn("grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold tabular-nums",
                 step.state === "done" ? "bg-[var(--status-won-bg)] text-[var(--status-won-ink)]"
@@ -146,8 +120,8 @@ function Stepper({ steps }: { steps: Step[] }) {
                 {step.state === "done" ? <Check className="size-3.5" /> : index + 1}
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-xs font-semibold text-[var(--ink-primary)]">{step.label}</span>
-                <span className="block truncate text-[11.5px] text-[var(--ink-muted)]">
+                <span className="block break-words text-xs font-semibold text-[var(--ink-primary)]">{step.label}</span>
+                <span className="block break-words text-xs text-[var(--ink-muted)]">
                   <span className="sr-only">{step.state === "done" ? "Complete. " : step.state === "current" ? "Current step. " : ""}</span>{step.hint}
                 </span>
               </span>
@@ -162,7 +136,7 @@ function Stepper({ steps }: { steps: Step[] }) {
 export function EstimateWorksheet(props: Props) {
   const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
   return hydrated ? <WorksheetEditor {...props} /> : (
-    <div style={vizoraTokens} className="min-h-[calc(100dvh-3.75rem)] bg-[var(--bg-page)] p-6 text-[13px] text-[var(--ink-secondary)]">
+    <div className="min-h-[calc(100dvh-var(--vizora-header-inset))] bg-[var(--bg-page)] p-6 text-[13px] text-[var(--ink-secondary)]">
       <p role="status">Loading estimate…</p>
     </div>
   );
@@ -308,10 +282,10 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
   const formatMoney = (value: string | null) => value === null ? "—" : `${pricing.currency} ${value}`;
 
   return (
-    <div style={vizoraTokens}
-      className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+    <div
+      className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className={cn("mx-auto grid w-full max-w-[1440px] gap-4 pt-5 pb-6 max-[820px]:pt-4", gutter)}>
+        <div className="vizora-page grid max-w-(--vizora-worksheet-max) grid-cols-1 gap-4 pt-5 pb-6">
           <header className="grid gap-3">
             <Link href={`/sessions?session=${estimate.session_id}${session.status === "archived" ? "&status=all" : ""}`}
               className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
@@ -349,7 +323,7 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
           {review && <div ref={reviewPanel} className="scroll-mt-2"><EstimateReconciliation api={reviewApi} vendorId={vendorId} review={review}
             onReview={updateReview} onSaved={setConfirmed} onClose={() => setReview(null)} /></div>}
 
-          <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="grid min-w-0 gap-4">
               <fieldset disabled={frozen} className="m-0 grid min-w-0 gap-4 border-0 p-0">
                 {/* Step 1. No overflow-hidden: the product search dropdown must escape this card. */}
@@ -361,7 +335,7 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
                   <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-rule)] px-4 py-3">
                     <div className="relative min-w-44 flex-1">
                       <input aria-label="Find a product in your library" type="search" value={search}
-                        className={cn(fieldControl, "h-[30px] rounded-[20px] text-xs")}
+                        className={cn(fieldControl, "h-[30px] rounded-(--vizora-radius-chip) text-xs")}
                         onChange={(event) => setSearch(event.target.value)} placeholder="Add product by name or SKU" />
                       {search.trim() && (
                         <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-auto rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-1 shadow-[0_12px_32px_rgba(17,17,17,0.08)]">

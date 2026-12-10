@@ -1,10 +1,10 @@
 import { ok, parseRouteError } from "@/lib/api";
-import { requireVendor } from "@/lib/supabase/auth";
+import { requireWorkspaceMember } from "@/lib/supabase/auth";
 import { getVendorLogo } from "@/lib/supabase/data";
 
 export async function GET() {
   try {
-    const { client, vendor } = await requireVendor();
+    const { client, vendor } = await requireWorkspaceMember();
     const [products, catalogs, sessions, logoUrl] = await Promise.all([
       client.from("products").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id),
       client.from("catalogs").select("id", { count: "exact", head: true }).eq("vendor_id", vendor.id),

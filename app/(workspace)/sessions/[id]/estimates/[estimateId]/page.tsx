@@ -3,12 +3,12 @@ import { getSelectionSource } from "@/lib/estimates/selection-source";
 import { notFound } from "next/navigation";
 import { EstimateWorksheet } from "@/components/sessions/estimate-worksheet";
 import { getEstimate, getEstimateLibrary, idSchema } from "@/lib/estimates/service";
-import { requireVendorPage } from "@/lib/supabase/auth";
+import { requireWorkspaceMemberPage } from "@/lib/supabase/auth";
 
 export default async function EstimatePage({ params }: { params: Promise<{ id: string; estimateId: string }> }) {
   const { id, estimateId } = await params;
   if (!idSchema.safeParse(id).success || !idSchema.safeParse(estimateId).success) notFound();
-  const context = await requireVendorPage();
+  const context = await requireWorkspaceMemberPage();
   const estimate = await getEstimate(context, id, estimateId);
   if (!estimate) notFound();
 

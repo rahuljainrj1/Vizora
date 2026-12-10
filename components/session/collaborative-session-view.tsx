@@ -60,11 +60,13 @@ export function CollaborativeSessionView({
   bundle,
   demoPath,
   embedded = false,
+  setupDemo = false,
   onShortlistChange,
 }: {
   bundle: CollaborativeSessionBundle;
   demoPath?: string;
   embedded?: boolean;
+  setupDemo?: boolean;
   onShortlistChange?: (ids: string[]) => void;
 }) {
   const { session, vendor, categories, products } = bundle;
@@ -102,6 +104,12 @@ export function CollaborativeSessionView({
   const viewedProducts = useRef(new Set<string>());
   const dialogTrigger = useRef<HTMLButtonElement | null>(null);
   const shortlistedProducts = products.filter((product) => favoriteIds.has(product.id));
+  const sampleSharePath = setupDemo && demoPath
+    ? `${demoPath.split("?")[0]}?${new URLSearchParams({
+      finishes: products.map(product => product.id).join(","),
+      shortlist: shortlistedProducts.map(product => product.id).join(","),
+    })}`
+    : demoPath;
   const visibleProducts = shortlistOnly ? shortlistedProducts : products;
   const canCompareShortlist = shortlistedProducts.length >= 2 && shortlistedProducts.length <= MAX_COMPARE_PRODUCTS;
   const grouped = groupProducts(categories, visibleProducts);
@@ -363,7 +371,7 @@ export function CollaborativeSessionView({
                 <p className="mt-2 text-sm text-body">{session.customer_name}</p>
               ) : null}
             </div>
-            <ShareSelectionButton path={demoPath} />
+            <ShareSelectionButton path={sampleSharePath} preview={setupDemo} />
           </div>
 
           {!demoPath && (
@@ -425,7 +433,7 @@ export function CollaborativeSessionView({
                 "grid min-w-0",
                 embedded
                   ? "auto-cols-[minmax(14rem,86%)] grid-flow-col snap-x snap-mandatory gap-2.5 overflow-x-auto pb-2 @min-[33rem]:auto-cols-[44%] @min-[40rem]:auto-cols-auto @min-[40rem]:grid-flow-row @min-[40rem]:grid-cols-3 @min-[40rem]:gap-3 @min-[40rem]:overflow-visible @min-[40rem]:pb-0"
-                  : "gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+                  : "vizora-product-grid",
               )}
             >
               {group.products.map((product) => (
@@ -469,7 +477,7 @@ export function CollaborativeSessionView({
 
       <div className={cn(
         "border-t border-hairline-strong bg-surface-soft",
-        embedded ? "px-3.5 py-2 sm:px-7" : "fixed inset-x-0 bottom-0 z-40 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]",
+        embedded ? "px-3.5 py-2 sm:px-7" : "vizora-action-bar fixed inset-x-0",
       )}>
         <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", !embedded && "mx-auto max-w-5xl")}>
           <p role="status" className="basis-full text-sm text-body sm:basis-auto sm:flex-1">{compareHint}</p>
@@ -518,7 +526,7 @@ export function CollaborativeSessionView({
             role="region"
             aria-label="Side-by-side products"
             tabIndex={0}
-            className="overflow-x-auto p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:p-5"
+            className="vizora-table-scroll p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:p-5"
           >
             <table className="w-full table-fixed border-collapse text-left text-sm">
               <thead>

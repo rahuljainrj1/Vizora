@@ -16,6 +16,10 @@ export type Vendor = {
   email: string | null;
   website: string | null;
   address: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  business_category?: string | null;
   brand_color: string;
   created_at: string;
   updated_at: string;

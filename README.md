@@ -23,6 +23,12 @@ npm run lint
 npm run build
 ```
 
+## Showroom onboarding and team access
+
+Apply [the showroom onboarding migration](supabase/migrations/20261210120000_showroom_onboarding.sql) before releasing the app. New registrations get an onboarding checklist. Existing showrooms retain their dashboard.
+
+For team invitations and sales sign-in, enable Supabase email magic links, configure SMTP for the intended recipients, and allow the app’s `/auth/team-invite` redirect in Supabase Auth URL Configuration. Include the invitation query string in the allowlist pattern, for example `https://app.example.com/auth/team-invite*`. Use the default confirmation URL in the relevant email templates. [Supabase passwordless sign-in](https://supabase.com/docs/guides/auth/auth-email-passwordless) covers the provider settings.
+
 ## Product catalogue digitisation
 
 Open **Catalogue → PDF imports** and choose **Upload Catalogue** to select searchable or scanned PDFs. **Uploaded documents** tracks progress. Use the **Review queue** to compare extracted products with their source pages, correct details, and approve additions to **Products**.

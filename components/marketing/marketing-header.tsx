@@ -12,7 +12,7 @@ const ctaLink =
   "inline-flex h-11 items-center whitespace-nowrap rounded-full bg-[#050505] px-5 " +
   "text-sm font-normal text-white transition-colors duration-150 " +
   "hover:bg-[#1d1d1a] active:scale-[0.98] " +
-  "motion-reduce:transition-none sm:min-h-10";
+  "motion-reduce:transition-none desktop:min-h-10";
 
 const sections = [
   { id: "showcase", label: "Platform" },
@@ -34,7 +34,7 @@ export function MarketingHeader({
   const toggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 40rem)");
+    const desktop = window.matchMedia("(width >= 1025px)");
     const onResize = () => {
       if (desktop.matches) setOpen(false);
     };
@@ -81,13 +81,13 @@ export function MarketingHeader({
           className={`${styles.wordmark} inline-flex min-h-11 shrink-0 items-center leading-none`}>
           Vizora
         </a>
-        <nav aria-label="Main navigation" className="hidden items-center gap-2 sm:flex">{links}</nav>
+        <nav aria-label="Main navigation" className="hidden items-center gap-2 desktop:flex">{links}</nav>
         <div className="flex items-center gap-1 sm:gap-2">
-          <div className="hidden sm:block">{signIn}</div>
+          <div className="hidden desktop:block">{signIn}</div>
           <a href={action.href} className={ctaLink} onClick={close}>{action.label}</a>
           <button ref={toggle} type="button" aria-expanded={open} aria-controls={menuId}
             aria-label={open ? "Close navigation" : "Open navigation"}
-            className={`${styles.menuToggle} ${navLink} w-11 shrink-0 justify-center px-0 sm:hidden`}
+            className={`${styles.menuToggle} ${navLink} w-11 shrink-0 justify-center px-0 desktop:hidden`}
             onClick={() => setOpen(value => !value)}>
             {open ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
           </button>

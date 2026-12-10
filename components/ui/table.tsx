@@ -1,10 +1,10 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-function Table({ className, ...props }: ComponentProps<"table">) {
+function Table({ className, stackOnTouch = false, ...props }: ComponentProps<"table"> & { stackOnTouch?: boolean }) {
   return (
-    <div className="relative w-full overflow-x-auto">
-      <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
+    <div className="vizora-table-scroll relative w-full">
+      <table role={stackOnTouch ? "table" : undefined} className={cn("w-full caption-bottom text-sm", stackOnTouch && "vizora-stack-table", className)} {...props} />
     </div>
   );
 }
@@ -25,8 +25,15 @@ function TableHead({ className, ...props }: ComponentProps<"th">) {
   return <th className={cn("h-9 px-3 text-left align-middle font-medium", className)} {...props} />;
 }
 
-function TableCell({ className, ...props }: ComponentProps<"td">) {
-  return <td className={cn("px-3 py-2 align-middle", className)} {...props} />;
+function TableCell({ className, label, children, ...props }: ComponentProps<"td"> & { label?: string }) {
+  return (
+    <td role={label ? "cell" : undefined} className={cn("px-3 py-2 align-middle", className, label && "touch-layout:whitespace-normal touch-layout:px-0")} {...props}>
+      {label ? <>
+        <span aria-hidden="true" className="vizora-table-label">{label}</span>
+        <div className="min-w-0">{children}</div>
+      </> : children}
+    </td>
+  );
 }
 
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow };

@@ -17,13 +17,13 @@ import {
   Plus,
   RotateCcw,
 } from "lucide-react";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import { useCopyToClipboard, useToast } from "@/components/app/toast";
-import { ErrorState } from "@/components/app/workspace-feedback";
+import { EmptyState, ErrorState } from "@/components/app/workspace-feedback";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CatalogueBrowser, CatalogueImage } from "./catalogue-browser";
 import { useWorkspaceRole } from "@/components/app/workspace-role-context";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants, FilterPill } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -48,36 +48,14 @@ const PdfDownloadButton = dynamic(
 
 // Same Vizora tokens, buttons, chips and cards as the Product Catalogue page.
 // TODO: these are duplicated from the catalogue workspace. Move them into one shared module.
-const vizoraTokens = {
-  "--bg-page": "#f7f6f8",
-  "--bg-surface": "#ffffff",
-  "--bg-chip": "#f7f7f7",
-  "--bg-action-chip": "#f8f8f8",
-  "--bg-row-selected": "#fafafa",
-  "--bg-avatar": "#f4f3f3",
-  "--ink-primary": "#111111",
-  "--ink-dashboard": "#151515",
-  "--ink-secondary": "#777777",
-  "--ink-muted": "#999999",
-  "--border-card": "#e6e6e6",
-  "--border-rule": "#eeeeee",
-  "--border-input": "#dddddd",
-  "--accent-tan": "#957053",
-  "--accent-tan-hover": "#816046",
-  "--status-won-bg": "#d5efe1",
-  "--status-won-ink": "#3d7a54",
-  "--status-neutral-bg": "#f2f1f3",
-  "--status-neutral-ink": "#555555",
-} as CSSProperties;
 
-const btnBase = "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-3.5 text-[12.5px] font-medium transition-[background-color,border-color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
-const btnAccent = `${btnBase} bg-[var(--accent-tan)] text-white hover:bg-[var(--accent-tan-hover)]`;
-const btnSecondary = `${btnBase} border border-[var(--border-input)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-chip)]`;
-const btnChip = "inline-flex h-7 items-center gap-1.5 rounded-lg border border-[var(--border-card)] bg-[var(--bg-action-chip)] px-2.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-input)] hover:bg-[var(--bg-chip)] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
-const fieldPill = "h-[30px] rounded-[20px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
+const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
+const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
+const btnChip = buttonVariants({ variant: "chip", size: "chip" });
+const fieldPill = "h-[30px] rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
 const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-[11px] font-semibold whitespace-nowrap";
-const card = "rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]";
-const gutter = "px-6 max-[820px]:px-3.5";
+const card = "vizora-panel";
+const gutter = "vizora-page-gutter";
 const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-[13px] text-[var(--ink-dashboard)]";
 const tone = {
   won: "bg-[var(--status-won-bg)] text-[var(--status-won-ink)]",
@@ -109,19 +87,6 @@ export type CatalogLibraryItem = {
   layoutByProduct: Record<string, "hero" | "image" | "compact" | "detail">;
   thumbnails: ProductWithImages["images"];
 };
-
-function FilterPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-pressed={active} onClick={onClick}
-    className={cn("rounded-[20px] border px-[11px] py-1 text-xs transition-colors duration-150 motion-reduce:transition-none",
-      active ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-white"
-        : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:border-[var(--border-input)] hover:text-[var(--ink-primary)]")}>{children}</button>;
-}
-
-function Empty({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="rounded-[14px] border border-dashed border-[var(--border-input)] bg-[var(--bg-chip)] px-5 py-10 text-center">
-    <h3 className="mb-1 text-[13px] font-semibold text-[var(--ink-primary)]">{title}</h3><div className="text-xs text-[var(--ink-secondary)]">{children}</div>
-  </div>;
-}
 
 function EmptyCatalogues({ isOwner }: { isOwner: boolean }) {
   return <section aria-labelledby="catalogues-empty-title" className="grid min-h-80 place-content-center px-4 py-10 text-center">
@@ -298,9 +263,9 @@ export function CatalogLibrary() {
           </>}
         />
       ) : (
-        <section aria-labelledby="saved-catalogues-heading" style={vizoraTokens}
-          className="flex h-[calc(100dvh-3.75rem)] min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
-          <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 pt-5 pb-[18px] max-[820px]:pt-4", gutter)}>
+        <section aria-labelledby="saved-catalogues-heading"
+          className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+          <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 py-5", gutter)}>
             <div>
               <h2 id="saved-catalogues-heading" className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Saved catalogues</h2>
               <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Curated product selections ready to share with customers.</p>
@@ -325,8 +290,8 @@ export function CatalogLibrary() {
                 <ErrorState title="Couldn’t load catalogues" description={loadError.message} onRetry={() => void refetch()} />
               </div>
             ) : showEmpty ? <EmptyCatalogues isOwner={isOwner} /> : (
-              <div className="@container min-w-0 px-6 pb-9 max-[820px]:px-3.5 max-[820px]:pb-7">
-                <section aria-label="Saved catalogue results" className="overflow-hidden rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]">
+              <div className="@container min-w-0 vizora-page-gutter pb-9">
+                <section aria-label="Saved catalogue results" className="overflow-hidden vizora-panel">
                   <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
                     <div role="group" aria-label="Catalogue filter" className="flex flex-wrap items-center gap-1.5">
                       {statusOptions.map(option => <FilterPill key={option.value} active={statusFilter === option.value}
@@ -356,10 +321,10 @@ export function CatalogLibrary() {
                       ? <CatalogueGrid items={filteredItems} />
                       : <CatalogueTable items={filteredItems} open={href => router.push(href)} />
                   ) : <div className="p-4">
-                    <Empty title="No matching catalogues">
+                    <EmptyState compact title="No matching catalogues">
                       <p>{query.trim() ? `No results for “${query.trim()}”.` : "Try a different filter."}</p>
                       {hasActiveFilters && <button type="button" className={cn(btnSecondary, "mt-4")} onClick={clearFilters}>Clear filters</button>}
-                    </Empty>
+                    </EmptyState>
                   </div>}
 
                   {!isLoading && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-rule)] px-4 py-2.5 text-xs text-[var(--ink-muted)]">
@@ -458,7 +423,7 @@ function CatalogueGrid({ items }: { items: CatalogLibraryItem[] }) {
   return <ul className="grid grid-cols-2 gap-3 p-4 @lg:gap-4 @3xl:grid-cols-3">
     {items.map(item => <li key={item.catalog.id} className="min-w-0">
       <Link href={`/catalogue?catalog=${item.catalog.id}`}
-        className="group flex h-full w-full flex-col overflow-hidden rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)] text-left transition-colors hover:border-[var(--border-input)] focus-visible:outline-2 focus-visible:outline-focus-ring motion-reduce:transition-none">
+        className="group flex h-full w-full flex-col overflow-hidden vizora-panel text-left transition-colors hover:border-[var(--border-input)] focus-visible:outline-2 focus-visible:outline-focus-ring motion-reduce:transition-none">
         <CatalogueImage image={item.thumbnails[0]} className="aspect-[4/3]" />
         <span className="grid flex-1 content-start gap-1 p-3 @lg:p-4">
           <span className="line-clamp-2 break-words text-[13px] font-semibold leading-snug text-[var(--ink-primary)] group-hover:underline @lg:text-sm" title={item.coverTitle}>{item.coverTitle}</span>

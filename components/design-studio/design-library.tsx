@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Grid2X2, List, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,27 +20,9 @@ import { maxRoomPhotoBytes, maxRoomPhotos, roomPhotoTypes, type PhotoLayout } fr
 import { KitchenThumbnail } from "./kitchen-thumbnail";
 
 // Same tokens as the Vizora catalogue.
-const vizoraTokens = {
-  "--bg-page": "#f7f6f8",
-  "--bg-surface": "#ffffff",
-  "--bg-chip": "#f7f7f7",
-  "--bg-action-chip": "#f8f8f8",
-  "--bg-row-selected": "#fafafa",
-  "--bg-avatar": "#f4f3f3",
-  "--ink-primary": "#111111",
-  "--ink-dashboard": "#151515",
-  "--ink-secondary": "#777777",
-  "--ink-muted": "#999999",
-  "--border-card": "#e6e6e6",
-  "--border-rule": "#eeeeee",
-  "--border-input": "#dddddd",
-  "--accent-tan": "#957053",
-  "--accent-tan-hover": "#816046",
-} as CSSProperties;
 
-const btnBase = "inline-flex h-[34px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-3.5 text-[12.5px] font-medium transition-[background-color,border-color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5";
-const btnAccent = `${btnBase} bg-[var(--accent-tan)] text-white hover:bg-[var(--accent-tan-hover)]`;
-const btnSecondary = `${btnBase} border border-[var(--border-input)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-chip)]`;
+const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
+const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
 
 export function CreateDesign({ workspaceId }: { workspaceId: string }) {
   const router = useRouter();
@@ -193,9 +175,9 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
   }
 
   return (
-    <div style={vizoraTokens}
-      className="min-h-[calc(100dvh-3.75rem)] bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
-      <header className="flex flex-wrap items-end justify-between gap-4 px-6 pt-5 pb-[18px] max-[820px]:px-3.5 max-[820px]:pt-4">
+    <div
+      className="min-h-[calc(100dvh-var(--vizora-header-inset))] bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+      <header className="flex flex-wrap items-end justify-between gap-4 vizora-page-gutter py-5">
         <div>
           <h2 className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{heading}</h2>
           <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Explore and refine saved kitchen concepts.</p>
@@ -203,12 +185,12 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
         <CreateDesign workspaceId={workspaceId} />
       </header>
 
-      {error ? <p role="alert" className="mx-6 mb-3 rounded-lg border border-[#f0c8c8] bg-[#fde8e8] px-3 py-2 text-xs text-[#b04a4a] max-[820px]:mx-3.5">
+      {error ? <p role="alert" className="mx-(--vizora-page-gutter) mb-3 rounded-control border border-danger/25 bg-danger-soft px-3 py-2 text-xs text-danger">
         Browser storage couldn’t be read. Sample designs are still available.
       </p> : null}
 
-      <div className="@container min-w-0 px-6 pb-9 max-[820px]:px-3.5 max-[820px]:pb-7">
-        <section aria-label="Saved kitchen designs" className="overflow-hidden rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)]">
+      <div className="@container min-w-0 vizora-page-gutter pb-9">
+        <section aria-label="Saved kitchen designs" className="overflow-hidden vizora-panel">
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
             <span className="text-xs tabular-nums text-[var(--ink-muted)]" aria-live="polite">
               {matches.length} {matches.length === 1 ? "design" : "designs"}
@@ -216,7 +198,7 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
             <div className="flex items-center gap-2">
               <input ref={search} type="search" aria-label="Search designs" maxLength={120} value={query} placeholder="Search designs..."
                 onChange={event => setQuery(event.target.value)}
-                className="h-[30px] w-[190px] rounded-[20px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]" />
+                className="h-[30px] w-[190px] rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]" />
               <div role="group" aria-label="Design view" className="flex shrink-0 gap-0.5">
                 {([["table", "List view", List], ["grid", "Grid view", Grid2X2]] as const).map(([value, label, Icon]) =>
                   <button key={value} type="button" aria-label={label} aria-pressed={layout === value} onClick={() => setLayout(value)}
@@ -241,7 +223,7 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
                 return <li key={design.id} className="min-w-0">
                   <button type="button" aria-label={design.name} aria-expanded={active}
                     aria-controls={active ? "design-preview" : undefined} onClick={() => select(design.id)}
-                    className={cn("group flex h-full w-full flex-col overflow-hidden rounded-[14px] border bg-[var(--bg-surface)] text-left transition-colors hover:border-[var(--border-input)] focus-visible:outline-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
+                    className={cn("group flex h-full w-full flex-col overflow-hidden rounded-panel border bg-[var(--bg-surface)] text-left transition-colors hover:border-[var(--border-input)] focus-visible:outline-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
                       active ? "border-[var(--accent-tan)] ring-1 ring-[var(--accent-tan)]" : "border-[var(--border-card)]")}>
                     <span className="block aspect-[4/3] w-full shrink-0 overflow-hidden bg-[var(--bg-avatar)]"><KitchenThumbnail design={design} /></span>
                     <span className="grid content-start gap-1 p-3 @lg:p-4">
@@ -287,7 +269,6 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
           className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 sm:w-[min(36rem,90vw)] sm:max-w-none"
           overlayClassName="bg-[rgba(17,17,17,0.28)]"
           closeClassName="hidden"
-          style={vizoraTokens}
           onCloseAutoFocus={event => {
             event.preventDefault();
             if (opener.current?.isConnected && opener.current !== document.body) opener.current.focus();
@@ -311,7 +292,7 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
                 <KitchenThumbnail design={selected} />
               </div>
 
-              <section className="grid gap-3 rounded-[14px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-4 shadow-[0_4px_16px_rgba(17,17,17,0.03)]">
+              <section className="grid gap-3 vizora-panel p-4 shadow-[0_4px_16px_rgba(17,17,17,0.03)]">
                 <h2 className="break-words text-xl font-semibold leading-tight tracking-[-0.025em] text-[var(--ink-primary)] @lg:text-2xl">{selected.name}</h2>
                 <dl className="grid grid-cols-2 gap-3 border-t border-[var(--border-rule)] pt-3">
                   <div className="min-w-0"><dt className="text-[11px] text-[var(--ink-muted)]">Layout</dt><dd className="mt-0.5 break-words text-xs font-medium text-[var(--ink-primary)]">{layoutLabel(selected.layout)}</dd></div>

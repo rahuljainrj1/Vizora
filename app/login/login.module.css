@@ -1,20 +1,20 @@
 /* ------------------------------------------------------------------
-   Tokens. Change --accent to your brand colour; everything else follows.
+   Sign-in aliases use the shared public palette.
 ------------------------------------------------------------------- */
 .page {
-  --paper: #ffffff;
-  --ink: #16201c;
-  --muted: #5b6761;
-  --line: #d9ddda;
-  --line-strong: #aeb6b1;
-  --accent: #1f4a3d;
-  --accent-hover: #173a30;
-  --accent-ink: #ffffff;
-  --danger: #b42318;
-  --danger-bg: #fef3f2;
-  --danger-line: #f4c7c2;
-  --radius-field: 10px;
-  --radius-panel: 20px;
+  --paper: var(--surface-soft);
+  --ink: var(--vizora-auth-ink);
+  --muted: var(--vizora-auth-muted);
+  --line: var(--vizora-auth-line);
+  --line-strong: var(--vizora-auth-line-strong);
+  --accent: var(--vizora-auth-accent);
+  --accent-hover: var(--vizora-auth-hover);
+  --accent-ink: var(--on-primary);
+  --danger: var(--vizora-auth-danger);
+  --danger-bg: var(--vizora-auth-danger-soft);
+  --danger-line: var(--vizora-auth-danger-line);
+  --radius-field: var(--vizora-auth-radius);
+  --radius-panel: var(--vizora-radius-chip);
 
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -27,7 +27,7 @@
 
 /* Desktop: lock the page to the viewport. The page itself never scrolls;
    if the window is unusually short, only the form column scrolls. */
-@media (min-width: 1024px) {
+@media (width >= 1025px) {
   .page {
     grid-template-columns: minmax(440px, 1fr) minmax(0, 1.2fr);
     height: 100vh;
@@ -44,7 +44,7 @@
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding: 0 clamp(20px, 5vw, 64px);
+  padding-inline: clamp(var(--vizora-page-gutter), 5vw, 4rem);
 }
 
 .header {
@@ -378,7 +378,7 @@
   display: none;
 }
 
-@media (min-width: 1024px) {
+@media (width >= 1025px) {
   .showcaseColumn {
     display: block;
     min-height: 0;
@@ -528,13 +528,13 @@
 
 /* Short windows: drop the preview card first, then the description,
    so the headline and image always fit without scrolling. */
-@media (min-width: 1024px) and (max-height: 720px) {
+@media (width >= 1025px) and (max-height: 720px) {
   .previewCard {
     display: none;
   }
 }
 
-@media (min-width: 1024px) and (max-height: 520px) {
+@media (width >= 1025px) and (max-height: 520px) {
   .showcaseDescription {
     display: none;
   }

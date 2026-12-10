@@ -1,0 +1,110 @@
+"use client";
+
+import Image from "next/image";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { workspaceFetch } from "@/lib/client-api";
+import type { Vendor } from "@/lib/types";
+
+const fields = [
+  { name: "businessName", label: "Showroom / business name", autoComplete: "organization", placeholder: "Oak & Stone Interiors", wide: true, required: true },
+  { name: "email", label: "Business email", type: "email", autoComplete: "email", placeholder: "hello@showroom.com" },
+  { name: "phone", label: "Contact number", type: "tel", autoComplete: "tel", placeholder: "+91 98765 43210" },
+  { name: "website", label: "Website", type: "url", autoComplete: "url", placeholder: "https://yourshowroom.com" },
+  { name: "businessCategory", label: "Business category", placeholder: "Kitchen and bath showroom" },
+  { name: "address", label: "Business address", autoComplete: "street-address", placeholder: "Street address", wide: true },
+  { name: "city", label: "City", autoComplete: "address-level2" },
+  { name: "state", label: "State", autoComplete: "address-level1" },
+  { name: "country", label: "Country", autoComplete: "country-name" },
+] as const;
+
+export function ShowroomProfileStep({ vendor, busy, onSave }: {
+  vendor: Vendor;
+  busy: boolean;
+  onSave: (profile: Record<string, FormDataEntryValue>, exit: boolean) => Promise<void>;
+}) {
+  const router = useRouter();
+  const [logo, setLogo] = useState(vendor.logo_url);
+  const [uploading, setUploading] = useState(false);
+  const [logoError, setLogoError] = useState("");
+  const [logoMessage, setLogoMessage] = useState("");
+  const values = {
+    businessName: vendor.business_name,
+    email: vendor.email,
+    phone: vendor.phone,
+    website: vendor.website,
+    address: vendor.address,
+    city: vendor.city,
+    state: vendor.state,
+    country: vendor.country,
+    businessCategory: vendor.business_category,
+  };
+
+  async function upload(file: File) {
+    setLogoError("");
+    setLogoMessage("");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setLogoError("Choose a JPG, PNG or WebP image under 5 MB.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const data = new FormData();
+      data.append("kind", "logo");
+      data.append("file", file);
+      const result = await workspaceFetch<{ publicUrl: string }>(vendor.id, "/api/uploads/catalog-asset", {
+        method: "POST", body: data,
+      });
+      setLogo(result.publicUrl);
+      setLogoMessage("Logo saved.");
+      router.refresh();
+    } catch (problem) {
+      setLogoError(problem instanceof Error ? problem.message : "Couldn’t upload the logo.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    void onSave(Object.fromEntries(new FormData(event.currentTarget)), submitter?.value === "exit");
+  }
+
+  return <form onSubmit={submit} className="grid gap-(--vizora-section-gap)" aria-busy={busy || uploading}>
+    <div className="flex flex-wrap items-center gap-4 rounded-control border border-hairline bg-surface-card px-4 py-3">
+      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-control border border-hairline bg-surface-soft text-lg font-semibold text-[var(--brand-wordmark)]">
+        {logo ? <Image unoptimized src={logo} alt="Showroom logo" width={56} height={56} className="size-full object-contain" /> : vendor.business_name.trim().slice(0, 1).toUpperCase()}
+      </div>
+      <div className="min-w-0 flex-1">
+        <Label htmlFor="setup-logo" className="mb-1.5 block">Business logo <span className="font-normal text-muted">· Optional</span></Label>
+        <Input id="setup-logo" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading || busy}
+          onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); event.currentTarget.value = ""; }}
+          className="max-w-xs border-0 bg-transparent px-0 file:me-2 file:text-accent" />
+        <p className="text-xs text-muted">JPG, PNG or WebP, up to 5 MB</p>
+        {logoError && <p role="alert" className="mt-1 text-sm text-danger">{logoError}</p>}
+        {(uploading || logoMessage) && <p role="status" className="mt-1 text-sm text-muted">{uploading ? "Uploading logo…" : logoMessage}</p>}
+      </div>
+    </div>
+
+    <div className="vizora-form-grid">
+      {fields.map(field => <div key={field.name} className={`grid gap-1.5 ${"wide" in field ? "vizora-form-wide" : ""}`}>
+        <Label htmlFor={`setup-${field.name}`}>{field.label}
+          {field.name === "businessName" && <span className="text-accent"> *</span>}
+          {field.name === "website" && <span className="font-normal text-muted"> · Optional</span>}
+        </Label>
+        <Input id={`setup-${field.name}`} name={field.name} defaultValue={values[field.name] ?? ""}
+          type={"type" in field ? field.type : "text"} autoComplete={"autoComplete" in field ? field.autoComplete : undefined}
+          placeholder={"placeholder" in field ? field.placeholder : undefined} required={"required" in field}
+          maxLength={field.name === "address" || field.name === "website" ? 300 : field.name === "email" ? 254 : 120} />
+      </div>)}
+    </div>
+    <div className="flex flex-wrap items-center gap-3 border-t border-hairline pt-5">
+      <Button variant="ink" type="submit" value="continue" loading={busy} disabled={uploading}>Save and continue</Button>
+      <Button type="submit" value="exit" variant="outline" disabled={busy || uploading}>Save and exit</Button>
+    </div>
+  </form>;
+}

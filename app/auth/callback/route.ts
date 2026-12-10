@@ -9,14 +9,14 @@ export async function GET(request: NextRequest) {
   const session = code
     ? (await client.auth.exchangeCodeForSession(code)).data.session
     : null;
-  const path = session
+  const setup = session ? await provisionVendor(session.user) : false;
+  const path = setup ? "/onboarding" : session
     ? vendorDestination(request.nextUrl.searchParams.get("next"))
     : "/login?notice=callback";
   const response = NextResponse.redirect(new URL(path, appUrl));
   response.headers.set("Cache-Control", "private, no-store");
   response.headers.set("Referrer-Policy", "no-referrer");
   if (session) {
-    await provisionVendor(session.user);
     writeSession(response, session);
   }
   writeVerifier(response);
