@@ -44,6 +44,13 @@ export async function captureSelection(
   const option = await loadCatalogueOption(surface, reference, signal);
   if (!option) throw new Error("This finish is no longer available for this surface.");
   const { product, material, variant } = option;
+  console.table({
+  product: product.name,
+  maps: Object.keys(material.maps).join(", "),
+  metres: material.metres.join(" × "),
+  roughness: material.roughness,
+  relief: material.relief,
+});
   const maps = await Promise.all(Object.entries(material.maps).map(async ([role, url]) =>
     [role, await freezeMap(url, signal)] as const));
   signal.throwIfAborted();
