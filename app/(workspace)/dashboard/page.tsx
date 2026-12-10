@@ -85,6 +85,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               </> : <p className={styles.empty}>{insights ? "No sessions started or viewed in this period." : "Session activity is unavailable."}</p>}
             </CardContent>
           </Card>
+
+          <Card className={styles.lowerCard}>
+            <CardHeader className={styles.lowerHeader}>
+              <div className="flex min-w-0 items-center gap-2"><CardTitle>Attention Required</CardTitle><span className={styles.count}>{count.format(urgentFollowUps.length)}</span></div>
+              <Button asChild size="sm" variant="ghost" className="shrink-0 px-2"><Link href={sessionsHref}>All sessions <ArrowUpRight size={14} aria-hidden="true" /></Link></Button>
+            </CardHeader>
+            {urgentFollowUps.length ? <ul className={styles.compactList}>{urgentFollowUps.map(({ session, status, priority }) => <li key={session.id}><Link className={`${styles.compactRow} ${focusClass}`} href={`${sessionsHref}&session=${session.id}`}><span><strong>{session.customer_name || session.title}</strong><small>{status}</small></span><Badge variant={priority === 0 ? "accent" : "outline"}>{priority === 0 ? "Note" : "Shortlisted"}</Badge><ArrowRight size={14} aria-hidden="true" /></Link></li>)}</ul> : <CardContent className={styles.lowerEmpty}>{insights ? "No customer signals need attention." : "Follow-up activity is unavailable."}</CardContent>}
+          </Card>
         </div>
 
         <div className={styles.lowerSections}>
@@ -106,16 +114,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             </ul> : <CardContent className={styles.lowerEmpty}>No sessions have been created yet.</CardContent>}
           </Card>
 
-          <div className={styles.lowerStack}>
-            <Card className={styles.lowerCard}>
-              <CardHeader className={styles.lowerHeader}><div className="flex items-center gap-2"><CardTitle>Attention Required</CardTitle><span className={styles.count}>{count.format(urgentFollowUps.length)}</span></div><Button asChild size="sm" variant="ghost" className="px-2"><Link href={sessionsHref}>All sessions <ArrowUpRight size={14} aria-hidden="true" /></Link></Button></CardHeader>
-              {urgentFollowUps.length ? <ul className={styles.compactList}>{urgentFollowUps.map(({ session, status, priority }) => <li key={session.id}><Link className={`${styles.compactRow} ${focusClass}`} href={`${sessionsHref}&session=${session.id}`}><span><strong>{session.customer_name || session.title}</strong><small>{status}</small></span><Badge variant={priority === 0 ? "accent" : "outline"}>{priority === 0 ? "Note" : "Shortlisted"}</Badge><ArrowRight size={14} aria-hidden="true" /></Link></li>)}</ul> : <CardContent className={styles.lowerEmpty}>{insights ? "No customer signals need attention." : "Follow-up activity is unavailable."}</CardContent>}
-            </Card>
-            <Card className={styles.lowerCard}>
-              <CardHeader className={styles.lowerHeader}><CardTitle>Team Activity</CardTitle></CardHeader>
-              {recentActivity.length ? <ul className={styles.compactList}>{recentActivity.map(session => <li key={session.id}><Link className={`${styles.compactRow} ${focusClass}`} href={`${sessionsHref}&session=${session.id}`}><span><strong>{session.customer_name || session.title}</strong><small>{session.status === "active" ? "Session updated" : "Session archived"} · {dayLabel(session.updated_at.slice(0, 10))}</small></span><ArrowRight size={14} aria-hidden="true" /></Link></li>)}</ul> : <CardContent className={styles.lowerEmpty}>Recent team activity will appear here.</CardContent>}
-            </Card>
-          </div>
+          <Card className={styles.lowerCard}>
+            <CardHeader className={styles.lowerHeader}><CardTitle>Team Activity</CardTitle></CardHeader>
+            {recentActivity.length ? <ul className={styles.compactList}>{recentActivity.map(session => <li key={session.id}><Link className={`${styles.compactRow} ${focusClass}`} href={`${sessionsHref}&session=${session.id}`}><span><strong>{session.customer_name || session.title}</strong><small>{session.status === "active" ? "Session updated" : "Session archived"} · {dayLabel(session.updated_at.slice(0, 10))}</small></span><ArrowRight size={14} aria-hidden="true" /></Link></li>)}</ul> : <CardContent className={styles.lowerEmpty}>Recent team activity will appear here.</CardContent>}
+          </Card>
         </div>
 
         {reviewCount > 0 && <Card className="flex flex-wrap items-center justify-between gap-2 p-3">
