@@ -68,7 +68,15 @@ export async function loadCataloguePage(
 ) {
   const params = new URLSearchParams({ surface: catalogueSurface(surface), offset: String(offset) });
   for (const [name, value] of Object.entries(filters)) if (value?.trim()) params.set(name, value.trim());
-  return apiFetch<ProductPage>(`/api/catalogue/active?${params}`, { signal, cache: "no-store" });
+  const page = await apiFetch<ProductPage>(`/api/catalogue/active?${params}`, { signal, cache: "no-store" });
+console.log(`[studio] ${surface}: API returned ${page.products.length} products`);
+console.table(page.products.map(product => ({
+  name: product.name,
+  compatible: product.compatibleSurfaces?.join(","),
+  assets: product.assets.map(a => `${a.asset_type}:${a.asset_metadata?.textureStatus ?? "-"}:${a.url ? "url" : "NO-URL"}`).join(" | "),
+  usable: catalogueOptions(product, surface).length,
+})));
+return page;
 }
 
 export async function loadCatalogueOption(surface: Surface, reference: CatalogueReference, signal: AbortSignal) {

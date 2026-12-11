@@ -1,0 +1,1874 @@
+{
+  "threshold": "8-bit sRGB pixel with at least one channel at or above 250.",
+  "coverage": {
+    "starting": "Main, worktop and backsplash across both finishes and all presets.",
+    "revised": "All five views across both finishes and all presets."
+  },
+  "patchSource": {
+    "oak": "Linear-light average of a 96 × 96 crop centered at (512, 512) in oak_veneer_01/albedo.jpg.",
+    "sage": "Soft sage paint tint #91A489.",
+    "grey": "50% encoded sRGB grey #808080.",
+    "tile": "Linear-light average of a 24 × 24 crop at (525, 525) in Tiles107/albedo.jpg."
+  },
+  "patchMeasurement": "Sampled at the centre of each flat patch with the same surface normal and room position. Hue is HSV in degrees; achromatic samples have no hue.",
+  "starting": {
+    "frames": [
+      {
+        "file": "catalogue-daylight-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 340635,
+            "neutral": 14395
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 2075,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 327189,
+            "neutral": 13487
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 7399,
+            "neutral": 908
+          }
+        }
+      },
+      {
+        "file": "catalogue-daylight-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 26989,
+            "neutral": 4039
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 547,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 24609,
+            "neutral": 3954
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 1192,
+            "neutral": 80
+          }
+        }
+      },
+      {
+        "file": "catalogue-daylight-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 259568,
+            "neutral": 15804
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 2325,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 1935,
+            "neutral": 914
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 243948,
+            "neutral": 14036
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 8103,
+            "neutral": 854
+          }
+        }
+      },
+      {
+        "file": "catalogue-showroom-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 627167,
+            "neutral": 9490
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 1975,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 499303,
+            "neutral": 6619
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 120403,
+            "neutral": 2862
+          }
+        }
+      },
+      {
+        "file": "catalogue-showroom-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 76393,
+            "neutral": 1739
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 531,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 140,
+            "neutral": 136
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 69914,
+            "neutral": 1443
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 4983,
+            "neutral": 151
+          }
+        }
+      },
+      {
+        "file": "catalogue-showroom-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 537727,
+            "neutral": 11060
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 2171,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 8929,
+            "neutral": 2614
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 350039,
+            "neutral": 5834
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 173026,
+            "neutral": 2610
+          }
+        }
+      },
+      {
+        "file": "catalogue-warm-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 755160,
+            "neutral": 192
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 512407,
+            "neutral": 64
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 236012,
+            "neutral": 128
+          }
+        }
+      },
+      {
+        "file": "catalogue-warm-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 101496,
+            "neutral": 42
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 5,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 17,
+            "neutral": 15
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 78602,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 19559,
+            "neutral": 27
+          }
+        }
+      },
+      {
+        "file": "catalogue-warm-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 584262,
+            "neutral": 135
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 5485,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 359456,
+            "neutral": 1
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 215457,
+            "neutral": 134
+          }
+        }
+      },
+      {
+        "file": "demo-daylight-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 340538,
+            "neutral": 14395
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 2075,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 327189,
+            "neutral": 13487
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 7375,
+            "neutral": 908
+          }
+        }
+      },
+      {
+        "file": "demo-daylight-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 26962,
+            "neutral": 4039
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 547,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 24595,
+            "neutral": 3954
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 1179,
+            "neutral": 80
+          }
+        }
+      },
+      {
+        "file": "demo-daylight-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 259534,
+            "neutral": 15804
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 2325,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 1935,
+            "neutral": 914
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 243948,
+            "neutral": 14036
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 8070,
+            "neutral": 854
+          }
+        }
+      },
+      {
+        "file": "demo-showroom-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 627009,
+            "neutral": 9490
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 1975,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 499303,
+            "neutral": 6619
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 120379,
+            "neutral": 2862
+          }
+        }
+      },
+      {
+        "file": "demo-showroom-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 76366,
+            "neutral": 1739
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 531,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 140,
+            "neutral": 136
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 69891,
+            "neutral": 1443
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 4981,
+            "neutral": 151
+          }
+        }
+      },
+      {
+        "file": "demo-showroom-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 537690,
+            "neutral": 11060
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 2171,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 8929,
+            "neutral": 2614
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 350040,
+            "neutral": 5834
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 172993,
+            "neutral": 2610
+          }
+        }
+      },
+      {
+        "file": "demo-warm-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 754734,
+            "neutral": 192
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 512406,
+            "neutral": 64
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 236012,
+            "neutral": 128
+          }
+        }
+      },
+      {
+        "file": "demo-warm-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 101418,
+            "neutral": 42
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 5,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 17,
+            "neutral": 15
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 78537,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 19557,
+            "neutral": 27
+          }
+        }
+      },
+      {
+        "file": "demo-warm-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 583971,
+            "neutral": 135
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 5485,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 359424,
+            "neutral": 1
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 215457,
+            "neutral": 134
+          }
+        }
+      }
+    ],
+    "swatches": [
+      {
+        "name": "oak",
+        "preset": "showroom",
+        "source": [
+          161,
+          127,
+          89
+        ],
+        "output": [
+          239,
+          196,
+          150
+        ],
+        "sourceHue": 31.666666666666686,
+        "outputHue": 31.01123595505618,
+        "shift": 0.6554307116105065
+      },
+      {
+        "name": "sage",
+        "preset": "showroom",
+        "source": [
+          145,
+          164,
+          137
+        ],
+        "output": [
+          210,
+          237,
+          199
+        ],
+        "sourceHue": 102.22222222222223,
+        "outputHue": 102.63157894736844,
+        "shift": 0.40935672514621047
+      },
+      {
+        "name": "grey",
+        "preset": "showroom",
+        "source": [
+          128,
+          128,
+          128
+        ],
+        "output": [
+          190,
+          190,
+          190
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      },
+      {
+        "name": "tile",
+        "preset": "showroom",
+        "source": [
+          251,
+          251,
+          251
+        ],
+        "output": [
+          251,
+          251,
+          251
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      },
+      {
+        "name": "oak",
+        "preset": "daylight",
+        "source": [
+          161,
+          127,
+          89
+        ],
+        "output": [
+          240,
+          197,
+          151
+        ],
+        "sourceHue": 31.666666666666686,
+        "outputHue": 31.01123595505618,
+        "shift": 0.6554307116105065
+      },
+      {
+        "name": "sage",
+        "preset": "daylight",
+        "source": [
+          145,
+          164,
+          137
+        ],
+        "output": [
+          211,
+          238,
+          199
+        ],
+        "sourceHue": 102.22222222222223,
+        "outputHue": 101.53846153846155,
+        "shift": 0.6837606837606813
+      },
+      {
+        "name": "grey",
+        "preset": "daylight",
+        "source": [
+          128,
+          128,
+          128
+        ],
+        "output": [
+          192,
+          192,
+          192
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      },
+      {
+        "name": "tile",
+        "preset": "daylight",
+        "source": [
+          251,
+          251,
+          251
+        ],
+        "output": [
+          251,
+          251,
+          251
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      },
+      {
+        "name": "oak",
+        "preset": "warm",
+        "source": [
+          161,
+          127,
+          89
+        ],
+        "output": [
+          229,
+          187,
+          142
+        ],
+        "sourceHue": 31.666666666666686,
+        "outputHue": 31.034482758620697,
+        "shift": 0.6321839080459881
+      },
+      {
+        "name": "sage",
+        "preset": "warm",
+        "source": [
+          145,
+          164,
+          137
+        ],
+        "output": [
+          198,
+          224,
+          187
+        ],
+        "sourceHue": 102.22222222222223,
+        "outputHue": 102.16216216216219,
+        "shift": 0.06006006006003872
+      },
+      {
+        "name": "grey",
+        "preset": "warm",
+        "source": [
+          128,
+          128,
+          128
+        ],
+        "output": [
+          175,
+          175,
+          175
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      },
+      {
+        "name": "tile",
+        "preset": "warm",
+        "source": [
+          251,
+          251,
+          251
+        ],
+        "output": [
+          250,
+          250,
+          250
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      }
+    ]
+  },
+  "revised": {
+    "frames": [
+      {
+        "file": "catalogue-daylight-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 1136,
+            "neutral": 39
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 681,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 1,
+            "neutral": 1
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 292,
+            "neutral": 38
+          }
+        }
+      },
+      {
+        "file": "catalogue-daylight-cabinet.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 3504,
+            "neutral": 307
+          },
+          "wall": {
+            "pixels": 337990,
+            "hot": 939,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 20049,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 317352,
+            "hot": 1,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 146295,
+            "hot": 153,
+            "neutral": 17
+          }
+        }
+      },
+      {
+        "file": "catalogue-daylight-front.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 1085,
+            "neutral": 2
+          },
+          "wall": {
+            "pixels": 279415,
+            "hot": 492,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 504044,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 97603,
+            "hot": 73,
+            "neutral": 2
+          },
+          "worktop": {
+            "pixels": 44760,
+            "hot": 0,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "catalogue-daylight-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 651,
+            "neutral": 2
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 239,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 32,
+            "neutral": 2
+          }
+        }
+      },
+      {
+        "file": "catalogue-daylight-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 3095,
+            "neutral": 29
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 566,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 248,
+            "neutral": 29
+          }
+        }
+      },
+      {
+        "file": "catalogue-showroom-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 548,
+            "neutral": 38
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 2,
+            "neutral": 2
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 498,
+            "neutral": 36
+          }
+        }
+      },
+      {
+        "file": "catalogue-showroom-cabinet.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 708,
+            "neutral": 16
+          },
+          "wall": {
+            "pixels": 337990,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 20049,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 317352,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 146295,
+            "hot": 250,
+            "neutral": 16
+          }
+        }
+      },
+      {
+        "file": "catalogue-showroom-front.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 399,
+            "neutral": 34
+          },
+          "wall": {
+            "pixels": 279415,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 504044,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 97603,
+            "hot": 188,
+            "neutral": 34
+          },
+          "worktop": {
+            "pixels": 44760,
+            "hot": 0,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "catalogue-showroom-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 186,
+            "neutral": 1
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 39,
+            "neutral": 1
+          }
+        }
+      },
+      {
+        "file": "catalogue-showroom-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 448,
+            "neutral": 21
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 6,
+            "neutral": 1
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 438,
+            "neutral": 20
+          }
+        }
+      },
+      {
+        "file": "catalogue-warm-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 8,
+            "neutral": 1
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 1,
+            "neutral": 1
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 1,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "catalogue-warm-cabinet.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 1,
+            "neutral": 0
+          },
+          "wall": {
+            "pixels": 337990,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 20049,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 317352,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 146295,
+            "hot": 1,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "catalogue-warm-front.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 58,
+            "neutral": 2
+          },
+          "wall": {
+            "pixels": 279415,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 504044,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 97603,
+            "hot": 58,
+            "neutral": 2
+          },
+          "worktop": {
+            "pixels": 44760,
+            "hot": 0,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "catalogue-warm-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 0,
+            "neutral": 0
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 0,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "catalogue-warm-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 1,
+            "neutral": 0
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 1,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "demo-daylight-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 1136,
+            "neutral": 39
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 681,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 1,
+            "neutral": 1
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 292,
+            "neutral": 38
+          }
+        }
+      },
+      {
+        "file": "demo-daylight-cabinet.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 3504,
+            "neutral": 307
+          },
+          "wall": {
+            "pixels": 337990,
+            "hot": 939,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 20049,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 317352,
+            "hot": 1,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 146295,
+            "hot": 153,
+            "neutral": 17
+          }
+        }
+      },
+      {
+        "file": "demo-daylight-front.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 1085,
+            "neutral": 2
+          },
+          "wall": {
+            "pixels": 279415,
+            "hot": 492,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 504044,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 97603,
+            "hot": 73,
+            "neutral": 2
+          },
+          "worktop": {
+            "pixels": 44760,
+            "hot": 0,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "demo-daylight-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 651,
+            "neutral": 2
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 239,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 32,
+            "neutral": 2
+          }
+        }
+      },
+      {
+        "file": "demo-daylight-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 3095,
+            "neutral": 29
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 566,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 248,
+            "neutral": 29
+          }
+        }
+      },
+      {
+        "file": "demo-showroom-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 548,
+            "neutral": 38
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 2,
+            "neutral": 2
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 498,
+            "neutral": 36
+          }
+        }
+      },
+      {
+        "file": "demo-showroom-cabinet.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 708,
+            "neutral": 16
+          },
+          "wall": {
+            "pixels": 337990,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 20049,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 317352,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 146295,
+            "hot": 250,
+            "neutral": 16
+          }
+        }
+      },
+      {
+        "file": "demo-showroom-front.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 399,
+            "neutral": 34
+          },
+          "wall": {
+            "pixels": 279415,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 504044,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 97603,
+            "hot": 188,
+            "neutral": 34
+          },
+          "worktop": {
+            "pixels": 44760,
+            "hot": 0,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "demo-showroom-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 186,
+            "neutral": 1
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 39,
+            "neutral": 1
+          }
+        }
+      },
+      {
+        "file": "demo-showroom-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 448,
+            "neutral": 21
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 6,
+            "neutral": 1
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 438,
+            "neutral": 20
+          }
+        }
+      },
+      {
+        "file": "demo-warm-backsplash.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 8,
+            "neutral": 1
+          },
+          "wall": {
+            "pixels": 187539,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 0,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 536290,
+            "hot": 1,
+            "neutral": 1
+          },
+          "worktop": {
+            "pixels": 296230,
+            "hot": 1,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "demo-warm-cabinet.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 1,
+            "neutral": 0
+          },
+          "wall": {
+            "pixels": 337990,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 20049,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 317352,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 146295,
+            "hot": 1,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "demo-warm-front.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 58,
+            "neutral": 2
+          },
+          "wall": {
+            "pixels": 279415,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 504044,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 97603,
+            "hot": 58,
+            "neutral": 2
+          },
+          "worktop": {
+            "pixels": 44760,
+            "hot": 0,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "demo-warm-main.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 0,
+            "neutral": 0
+          },
+          "wall": {
+            "pixels": 312395,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 479835,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 84751,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 59274,
+            "hot": 0,
+            "neutral": 0
+          }
+        }
+      },
+      {
+        "file": "demo-warm-worktop.png",
+        "counts": {
+          "frame": {
+            "pixels": 1910400,
+            "hot": 1,
+            "neutral": 0
+          },
+          "wall": {
+            "pixels": 203036,
+            "hot": 0,
+            "neutral": 0
+          },
+          "floor": {
+            "pixels": 200270,
+            "hot": 0,
+            "neutral": 0
+          },
+          "backsplash": {
+            "pixels": 377909,
+            "hot": 0,
+            "neutral": 0
+          },
+          "worktop": {
+            "pixels": 268620,
+            "hot": 1,
+            "neutral": 0
+          }
+        }
+      }
+    ],
+    "swatches": [
+      {
+        "name": "oak",
+        "preset": "showroom",
+        "source": [
+          161,
+          127,
+          89
+        ],
+        "output": [
+          216,
+          176,
+          133
+        ],
+        "sourceHue": 31.666666666666686,
+        "outputHue": 31.084337349397572,
+        "shift": 0.5823293172691137
+      },
+      {
+        "name": "sage",
+        "preset": "showroom",
+        "source": [
+          145,
+          164,
+          137
+        ],
+        "output": [
+          187,
+          211,
+          176
+        ],
+        "sourceHue": 102.22222222222223,
+        "outputHue": 101.14285714285711,
+        "shift": 1.0793650793651182
+      },
+      {
+        "name": "grey",
+        "preset": "showroom",
+        "source": [
+          128,
+          128,
+          128
+        ],
+        "output": [
+          165,
+          165,
+          165
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      },
+      {
+        "name": "tile",
+        "preset": "showroom",
+        "source": [
+          251,
+          251,
+          251
+        ],
+        "output": [
+          250,
+          250,
+          250
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      },
+      {
+        "name": "oak",
+        "preset": "daylight",
+        "source": [
+          161,
+          127,
+          89
+        ],
+        "output": [
+          223,
+          181,
+          137
+        ],
+        "sourceHue": 31.666666666666686,
+        "outputHue": 30.697674418604663,
+        "shift": 0.9689922480620226
+      },
+      {
+        "name": "sage",
+        "preset": "daylight",
+        "source": [
+          145,
+          164,
+          137
+        ],
+        "output": [
+          192,
+          217,
+          181
+        ],
+        "sourceHue": 102.22222222222223,
+        "outputHue": 101.66666666666669,
+        "shift": 0.5555555555555429
+      },
+      {
+        "name": "grey",
+        "preset": "daylight",
+        "source": [
+          128,
+          128,
+          128
+        ],
+        "output": [
+          169,
+          169,
+          169
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      },
+      {
+        "name": "tile",
+        "preset": "daylight",
+        "source": [
+          251,
+          251,
+          251
+        ],
+        "output": [
+          250,
+          250,
+          250
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      },
+      {
+        "name": "oak",
+        "preset": "warm",
+        "source": [
+          161,
+          127,
+          89
+        ],
+        "output": [
+          196,
+          159,
+          119
+        ],
+        "sourceHue": 31.666666666666686,
+        "outputHue": 31.16883116883116,
+        "shift": 0.49783549783552417
+      },
+      {
+        "name": "sage",
+        "preset": "warm",
+        "source": [
+          145,
+          164,
+          137
+        ],
+        "output": [
+          169,
+          191,
+          159
+        ],
+        "sourceHue": 102.22222222222223,
+        "outputHue": 101.25,
+        "shift": 0.9722222222222285
+      },
+      {
+        "name": "grey",
+        "preset": "warm",
+        "source": [
+          128,
+          128,
+          128
+        ],
+        "output": [
+          148,
+          148,
+          148
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      },
+      {
+        "name": "tile",
+        "preset": "warm",
+        "source": [
+          251,
+          251,
+          251
+        ],
+        "output": [
+          247,
+          247,
+          247
+        ],
+        "sourceHue": null,
+        "outputHue": null,
+        "shift": null
+      }
+    ]
+  }
+}
