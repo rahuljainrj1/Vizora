@@ -125,7 +125,7 @@ export function EditorialFullBleed({ product }: { product: DisplayProduct }) {
         <div className="absolute inset-0 bg-gradient-to-t from-ink/76 via-ink/22 to-transparent" />
         <div className="relative flex min-h-[520px] flex-col justify-end p-6 text-white sm:p-10 lg:p-14">
           <p className="uppercase-label text-white/70">{product.category}</p>
-          <h2 className="editorial-title mt-4 max-w-3xl text-5xl leading-[1.02] sm:text-7xl">
+          <h2 className="editorial-title mt-4 max-w-3xl text-display leading-[1.02]">
             {product.name}
           </h2>
           <div className="mt-6 flex flex-wrap gap-2">
@@ -139,7 +139,7 @@ export function EditorialFullBleed({ product }: { product: DisplayProduct }) {
         </div>
       </div>
       <div className="grid gap-6 p-6 sm:p-10 lg:grid-cols-[1.1fr_0.9fr]">
-        <p className="text-xl leading-8 text-body-strong">{product.description}</p>
+        <p className="text-h3 leading-8 text-body-strong">{product.description}</p>
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
           <SpecBlock label="Material" value={product.material} />
           <SpecBlock label="Lead time" value={product.leadTime} />
@@ -167,10 +167,10 @@ export function MaterialFocusSplit({ product }: { product: DisplayProduct }) {
       </div>
       <aside className="self-start p-6 lg:sticky lg:top-24 lg:p-8">
         <p className="uppercase-label text-muted">{product.sku}</p>
-        <h2 className="editorial-title mt-3 text-4xl leading-[1.08]">
+        <h2 className="editorial-title mt-3 text-display leading-[1.08]">
           {product.name}
         </h2>
-        <p className="mt-5 text-sm leading-6 text-body">{product.description}</p>
+        <p className="mt-5 text-detail leading-6 text-body">{product.description}</p>
         <div className="mt-8 grid gap-3">
           <SpecBlock label="Material" value={product.material} icon={<Sparkles />} />
           <SpecBlock label="Finish" value={product.finish} icon={<CheckCircle2 />} />
@@ -213,8 +213,8 @@ export function VisualGridCards({ products }: { products: DisplayProduct[] }) {
           </div>
           <div className="p-4">
             <p className="uppercase-label text-muted">{product.sku}</p>
-            <h3 className="mt-2 text-base font-semibold text-ink">{product.name}</h3>
-            <p className="mt-1 text-sm text-body">{product.finish}</p>
+            <h3 className="mt-2 text-reading font-semibold text-ink">{product.name}</h3>
+            <p className="mt-1 text-detail text-body">{product.finish}</p>
           </div>
         </Card>
       ))}
@@ -229,10 +229,10 @@ export function CinematicShowcase({ product }: { product: DisplayProduct }) {
         <div className="flex flex-col justify-between p-6 sm:p-10 lg:p-14">
           <div>
             <p className="uppercase-label text-white/55">{product.category}</p>
-            <h2 className="mt-5 max-w-xl text-5xl font-semibold uppercase leading-[0.98] tracking-normal sm:text-7xl">
+            <h2 className="mt-5 max-w-xl text-display font-semibold uppercase leading-[0.98] tracking-normal">
               {product.name}
             </h2>
-            <p className="mt-6 max-w-md text-base leading-7 text-white/64">
+            <p className="mt-6 max-w-md text-reading leading-7 text-white/64">
               {product.description}
             </p>
           </div>
@@ -249,7 +249,7 @@ export function CinematicShowcase({ product }: { product: DisplayProduct }) {
             className="absolute inset-0 h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-[#070708] via-transparent to-transparent" />
-          <div className="absolute bottom-6 right-6 rounded-full border border-white/20 bg-black/35 px-4 py-2 text-xs uppercase tracking-[0.18em] text-white/72 backdrop-blur">
+          <div className="absolute bottom-6 right-6 rounded-full border border-white/20 bg-black/35 px-4 py-2 text-caption uppercase tracking-[0.18em] text-white/72 backdrop-blur">
             {product.priceBand}
           </div>
         </div>
@@ -268,7 +268,7 @@ export function CollaborativeDecisionLayout({
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="uppercase-label text-muted">Decision shortlist</p>
-          <h2 className="editorial-title mt-2 text-4xl leading-[1.08]">
+          <h2 className="editorial-title mt-2 text-display leading-[1.08]">
             Compare final options
           </h2>
         </div>
@@ -295,15 +295,15 @@ export function CollaborativeDecisionLayout({
             </div>
             <div>
               <p className="uppercase-label text-muted">{product.sku}</p>
-              <h3 className="mt-2 text-lg font-semibold">{product.name}</h3>
-              <p className="mt-1 text-sm text-body">{product.finish}</p>
+              <h3 className="mt-2 text-h4 font-semibold">{product.name}</h3>
+              <p className="mt-1 text-detail text-body">{product.finish}</p>
             </div>
-            <div className="grid gap-2 border-y border-hairline py-3 text-sm">
+            <div className="grid gap-2 border-y border-hairline py-3 text-detail">
               <ComparisonRow label="Material" value={product.material} />
               <ComparisonRow label="Lead time" value={product.leadTime} />
               <ComparisonRow label="Price" value={product.priceBand} />
             </div>
-            <div className="rounded-[6px] border border-dashed border-hairline bg-surface-soft p-3 text-sm leading-6 text-body">
+            <div className="rounded-[6px] border border-dashed border-hairline bg-surface-soft p-3 text-detail leading-6 text-body">
               {product.note ?? "Add customer note or decision context."}
             </div>
           </div>
@@ -328,7 +328,7 @@ function SpecBlock({
         {icon ? <span className="[&_svg]:h-4 [&_svg]:w-4">{icon}</span> : null}
         <p className="uppercase-label">{label}</p>
       </div>
-      <p className="mt-2 text-sm font-semibold text-body-strong">{value}</p>
+      <p className="mt-2 text-detail font-semibold text-body-strong">{value}</p>
     </div>
   );
 }
@@ -337,7 +337,7 @@ function DarkSpec({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-white/[0.06] p-4">
       <p className="uppercase-label text-white/45">{label}</p>
-      <p className="mt-2 text-sm font-semibold text-white">{value}</p>
+      <p className="mt-2 text-detail font-semibold text-white">{value}</p>
     </div>
   );
 }

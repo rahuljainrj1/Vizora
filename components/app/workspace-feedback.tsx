@@ -82,8 +82,8 @@ export function EmptyState({
 }) {
   if (compact) return (
     <div className={cn("rounded-panel border border-dashed border-hairline-strong bg-surface-elevated px-5 py-10 text-center", className)}>
-      <h3 className="mb-1 text-sm font-semibold text-ink">{title}</h3>
-      <div className="text-xs text-body">{description}{children}{action}</div>
+      <h3 className="mb-1 text-detail font-semibold text-ink">{title}</h3>
+      <div className="text-caption text-body">{description}{children}{action}</div>
     </div>
   );
   return (
@@ -96,8 +96,8 @@ export function EmptyState({
       <span className="mb-4 grid size-12 place-items-center rounded-panel border border-hairline bg-surface-card text-muted">
         {icon ?? <Inbox className="size-5" aria-hidden="true" />}
       </span>
-      <h2 className="text-base font-semibold text-ink">{title}</h2>
-      {description && <p className="mt-2 max-w-sm text-sm leading-6 text-muted">{description}</p>}
+      <h2 className="text-h4 font-semibold text-ink">{title}</h2>
+      {description && <p className="mt-2 max-w-sm text-detail leading-6 text-muted">{description}</p>}
       {children}
       {action ? <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>
@@ -126,8 +126,8 @@ export function ErrorState({
       <span className="mb-4 grid size-12 place-items-center rounded-panel border border-danger/20 bg-surface-soft text-danger">
         <CircleAlert className="size-5" aria-hidden="true" />
       </span>
-      <h2 className="text-base font-semibold text-ink">{title}</h2>
-      <p className="mt-2 max-w-md text-sm leading-6 text-body">{description}</p>
+      <h2 className="text-h4 font-semibold text-ink">{title}</h2>
+      <p className="mt-2 max-w-md text-detail leading-6 text-body">{description}</p>
       {onRetry ? (
         <Button
           type="button" variant="outline" onClick={onRetry} className="mt-5"
@@ -162,7 +162,7 @@ export function InlineAlert({
     <div
       role={tone === "danger" || tone === "warning" ? "alert" : "status"}
       className={cn(
-        "flex items-start gap-3 rounded-control border px-4 py-3 text-sm",
+        "flex items-start gap-3 rounded-control border px-4 py-3 text-detail",
         tone === "info" && "border-hairline bg-surface-card text-body",
         tone === "success" && "border-success/20 bg-success-soft text-success",
         tone === "warning" && "border-warning/20 bg-warning-soft text-warning",

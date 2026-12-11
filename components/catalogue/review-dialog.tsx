@@ -143,10 +143,10 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
       <div className="grid gap-6 desktop:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <section aria-label="Source evidence" className="space-y-4">
           <div className="border border-hairline bg-surface-card p-3">
-            <h3 className="mb-2 text-sm font-semibold">Product image</h3>
+            <h3 className="mb-2 text-detail font-semibold">Product image</h3>
             {displayedImageUrl && !imageSaved ? <>
               <img className="max-h-52 w-full object-contain" src={displayedImageUrl} alt="Selected product image" />
-            </> : <p className="py-5 text-sm text-muted">{imageSaved ? "Replacement uploaded" : "No image selected"}</p>}
+            </> : <p className="py-5 text-detail text-muted">{imageSaved ? "Replacement uploaded" : "No image selected"}</p>}
             {!removeImage && !image && !imageSaved && !sourceImages.length && !!candidate.additionalImageUrls?.length &&
               <div className="mt-2 flex flex-wrap gap-2">
                 {candidate.additionalImageUrls.map((url, index) =>
@@ -155,7 +155,7 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
                   </a>)}
               </div>}
             {!readOnly ? <div className="mt-2 flex flex-wrap items-end gap-2">
-              <label className="grid min-w-0 flex-1 gap-1 text-xs font-medium">Replace image
+              <label className="grid min-w-0 flex-1 gap-1 text-label font-medium">Replace image
                 <Input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
                   onChange={event => { setImage(event.target.files?.[0] ?? null); setSourceImages([]); setRemove(false); }} />
               </label>
@@ -174,7 +174,7 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
                   <img className="size-8 object-contain" src={source.imageUrl} alt="" />
                   Image {index + 1} · Page {source.page}
                 </Button>)}
-                <p className="basis-full text-xs text-muted">Select up to eight images that depict this product. The first selected image is primary.</p>
+                <p className="basis-full text-caption text-muted">Select up to eight images that depict this product. The first selected image is primary.</p>
               </div>}
 
           </div>
@@ -182,7 +182,7 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
             <SourcePagePreview documentId={candidate.document_id} initialPage={candidate.source_page}
               pageCount={candidate.pageCount ?? candidate.source_page}
               initialLinks={{ previewUrl: candidate.previewUrl, originalUrl: candidate.originalUrl }} />
-            <details className="mt-2 text-sm"><summary className="cursor-pointer">Original extraction</summary>
+            <details className="mt-2 text-detail"><summary className="cursor-pointer">Original extraction</summary>
               <p className="mt-2 whitespace-pre-wrap break-words text-body">{candidate.original.evidence}</p>
               {sources.slice(1).map(source => <div key={`${source.page}-${source.ordinal}`} className="mt-2 break-words">
                 {candidate.originalUrl ? <a className="underline" href={`${candidate.originalUrl}#page=${source.page}`} target="_blank" rel="noreferrer">Page {source.page}</a> : <span>Page {source.page}</span>}
@@ -194,7 +194,7 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
           </div>
         </section>
         <section aria-label="Product details" className="space-y-4">
-          {warnings.length || candidate.duplicates.length ? <ul className="list-disc border border-amber-200 bg-amber-50 py-2 pl-7 pr-2 text-sm text-amber-950">
+          {warnings.length || candidate.duplicates.length ? <ul className="list-disc border border-amber-200 bg-amber-50 py-2 pl-7 pr-2 text-detail text-amber-950">
             {warnings.map(warning => <li key={String(warning)}>{warning}</li>)}
             {candidate.duplicates.map((duplicate, index) => <li key={index}>{duplicate.reason} · {duplicate.name || "Unnamed product"}{duplicate.sku ? ` (${duplicate.sku})` : ""}</li>)}
           </ul> : null}
@@ -214,14 +214,14 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
                     ...(key === "category" && value !== previous.category ? { subcategory: null } : {}) }));
                 },
               };
-              return <label key={key} className={`grid gap-1 text-sm font-medium ${multiline ? "sm:col-span-2" : ""}`}>
+              return <label key={key} className={`grid gap-1 text-detail font-medium ${multiline ? "sm:col-span-2" : ""}`}>
                 {label}
                 {multiline ? <Textarea {...controlProps} /> : <Input {...controlProps}
                   list={key === "category" ? "review-catalogue-categories" : key === "subcategory" ? "review-catalogue-subcategories" : undefined} />}
-                {key === "variants" && <span className="text-xs text-muted">Enter one option per line. Use SKU | Label to include a variant SKU.</span>}
+                {key === "variants" && <span className="text-caption text-muted">Enter one option per line. Use SKU | Label to include a variant SKU.</span>}
                 {!fields[key] && candidate.original.failedFields?.includes(key) &&
-                  <span className="text-xs text-amber-800">Extraction failed for this field. Check the original text.</span>}
-                {lowConfidence && <span className="text-xs text-amber-800">Verify against source</span>}
+                  <span className="text-caption text-amber-800">Extraction failed for this field. Check the original text.</span>}
+                {lowConfidence && <span className="text-caption text-amber-800">Verify against source</span>}
               </label>;
             })}
           </div>
@@ -229,12 +229,12 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
       </div>
       {revision && <section className="grid gap-3 border border-hairline bg-surface-card p-3" aria-label={revision === "split" ? "Split product" : "Merge products"}>
         {revision === "split" ? <>
-          <p className="text-sm">Correct the first product above, then enter the second product. Both will remain in review.</p>
-          <label className="grid gap-1 text-sm">Second product name<Input maxLength={500} value={secondName} disabled={busy} onChange={event => setSecondName(event.target.value)} /></label>
-          <label className="grid gap-1 text-sm">Second product SKU<Input maxLength={500} value={secondSku} disabled={busy} onChange={event => setSecondSku(event.target.value)} /></label>
+          <p className="text-detail">Correct the first product above, then enter the second product. Both will remain in review.</p>
+          <label className="grid gap-1 text-label">Second product name<Input maxLength={500} value={secondName} disabled={busy} onChange={event => setSecondName(event.target.value)} /></label>
+          <label className="grid gap-1 text-label">Second product SKU<Input maxLength={500} value={secondSku} disabled={busy} onChange={event => setSecondSku(event.target.value)} /></label>
         </> : <>
-          <p className="text-sm">Keep the fields above and merge the source evidence from these selected products.</p>
-          <ul className="list-disc pl-5 text-sm">
+          <p className="text-detail">Keep the fields above and merge the source evidence from these selected products.</p>
+          <ul className="list-disc pl-5 text-detail">
             {mergeCandidates.map(item => <li key={item.id}>{item.fields.name || item.fields.sku || "Unnamed product"} · Page {item.source_page}</li>)}
           </ul>
         </>}
@@ -246,14 +246,14 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
         </div>
       </section>}
       {confirmUpdate && <section className="grid gap-2 border border-hairline p-3" aria-label="Confirm existing product update">
-        <p className="text-sm">Apply the reviewed fields and selected images to {matchingProduct?.name} ({matchingProduct?.sku})?</p>
+        <p className="text-detail">Apply the reviewed fields and selected images to {matchingProduct?.name} ({matchingProduct?.sku})?</p>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirmUpdate(false)}>Cancel update</Button>
           <Button size="sm" disabled={busy || !fields.name?.trim()} onClick={() => void commit("update")}>Update product</Button>
         </div>
       </section>}
-      {error ? <p role="alert" className="rounded-control bg-danger-soft p-3 text-sm text-danger">{error}</p> : null}
-      {!readOnly && !revision && <p className="text-xs text-muted">
+      {error ? <p role="alert" className="rounded-control bg-danger-soft p-3 text-detail text-danger">{error}</p> : null}
+      {!readOnly && !revision && <p className="text-caption text-muted">
         Compare flagged fields and selected images with the source before marking the product reviewed or approving it.
       </p>}
       {readOnly || revision ? null : <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-hairline bg-surface-soft py-3">

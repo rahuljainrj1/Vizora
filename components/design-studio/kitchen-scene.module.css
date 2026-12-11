@@ -33,6 +33,6 @@
   background: var(--surface-soft);
   padding: 0.65rem 0.9rem;
   color: var(--ink);
-  font-size: 0.875rem;
+  font-size: var(--vizora-text-detail);
   text-align: center;
 }

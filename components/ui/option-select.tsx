@@ -20,7 +20,7 @@ export function OptionSelect({ label, value, onValueChange, options, className, 
       <Select.Trigger
         aria-label={label}
         className={cn(
-          "flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-hairline bg-surface-soft px-3 text-left text-sm text-ink disabled:opacity-60 disabled:cursor-not-allowed hover:border-hairline-strong focus-visible:outline-2 focus-visible:outline-focus-ring data-[state=open]:border-hairline-strong [&>span:first-child]:truncate",
+          "vizora-control flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-hairline bg-surface-soft px-3 text-left text-ink disabled:opacity-60 disabled:cursor-not-allowed hover:border-hairline-strong focus-visible:outline-2 focus-visible:outline-focus-ring data-[state=open]:border-hairline-strong [&>span:first-child]:truncate",
           className,
         )}
       >
@@ -38,7 +38,7 @@ export function OptionSelect({ label, value, onValueChange, options, className, 
           <Select.ScrollUpButton className="grid h-6 place-items-center"><ChevronUp className="size-4" /></Select.ScrollUpButton>
           <Select.Viewport className="p-1">
             {options.map(option => (
-              <Select.Item key={option.value} value={option.value} className="relative flex min-h-9 cursor-default items-center rounded-control py-1.5 pr-8 pl-2.5 text-sm outline-none data-highlighted:bg-accent-soft">
+              <Select.Item key={option.value} value={option.value} className="relative flex min-h-9 cursor-default items-center rounded-control py-1.5 pr-8 pl-2.5 text-detail outline-none data-highlighted:bg-accent-soft">
                 <Select.ItemText>{option.label}</Select.ItemText>
                 <Select.ItemIndicator className="absolute right-2.5"><Check aria-hidden="true" className="size-4 text-accent" /></Select.ItemIndicator>
               </Select.Item>

@@ -68,7 +68,7 @@ export function SessionActivity({ session }: { session: CustomerSessionSummary }
 
   return (
     <section aria-label="Recent activity" className="grid gap-3">
-      {(events.isPending || estimates.isPending) && <p role="status" className="text-sm text-muted">Loading activity…</p>}
+      {(events.isPending || estimates.isPending) && <p role="status" className="text-detail text-muted">Loading activity…</p>}
       {(events.isError || estimates.isError) && (
         <ErrorState
           title="Couldn’t load all activity"
@@ -88,7 +88,7 @@ const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle:
 
 function ActivityTimeline({ items }: { items: ActivityItem[] }) {
   if (!items.length) {
-    return <Card className="p-4 text-sm text-muted">No activity recorded yet.</Card>;
+    return <Card className="p-4 text-detail text-muted">No activity recorded yet.</Card>;
   }
 
   return (
@@ -101,15 +101,15 @@ function ActivityTimeline({ items }: { items: ActivityItem[] }) {
             </span>
             <div className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3 gap-y-1">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-ink">{label}</p>
+                <p className="text-detail font-medium text-ink">{label}</p>
                 {href ? (
-                  <Link href={href} prefetch={false} className="text-xs text-accent underline">{detail}</Link>
+                  <Link href={href} prefetch={false} className="text-caption text-accent underline">{detail}</Link>
                 ) : (
-                  <p className="text-xs text-muted">{detail}</p>
+                  <p className="text-caption text-muted">{detail}</p>
                 )}
               </div>
-              <time className="text-xs text-muted" dateTime={at}>{dateTime.format(new Date(at))}</time>
-              {note && <p className="basis-full whitespace-pre-wrap break-words text-sm text-body">{note}</p>}
+              <time className="text-caption text-muted" dateTime={at}>{dateTime.format(new Date(at))}</time>
+              {note && <p className="basis-full whitespace-pre-wrap break-words text-detail text-body">{note}</p>}
             </div>
           </li>
         ))}

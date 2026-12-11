@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control border text-[13px] font-semibold transition-[color,background-color,border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-wait",
+  "inline-flex items-center justify-center gap-2 rounded-control text-center [overflow-wrap:anywhere] border text-action font-semibold transition-[color,background-color,border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-wait",
   {
     variants: {
       variant: {
@@ -27,9 +27,9 @@ const buttonVariants = cva(
       },
       size: {
         default: "min-h-11 px-5",
-        compact: "vizora-control min-h-(--vizora-compact-size) gap-1.5 rounded-(--vizora-radius-pill) px-3.5 text-(length:--vizora-compact-text) [&_svg]:size-3.5",
-        sm: "min-h-11 px-4 text-xs",
-        chip: "vizora-control min-h-7 touch-layout:min-h-(--vizora-touch-size) gap-1.5 px-2.5 text-xs [&_svg]:size-3.5",
+        compact: "min-h-(--vizora-compact-size) gap-1.5 rounded-(--vizora-radius-pill) px-3.5 [&_svg]:size-3.5",
+        sm: "min-h-11 px-4",
+        chip: "min-h-7 touch-layout:min-h-(--vizora-touch-size) gap-1.5 px-2.5 [&_svg]:size-3.5",
         icon: "size-11 min-h-11 rounded-control border-hairline bg-surface-card p-0",
       },
     },

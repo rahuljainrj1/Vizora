@@ -50,7 +50,7 @@ function formatTotal(amount: string | null, code: string) {
   }
 }
 
-const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-[13px] text-[var(--ink-dashboard)]";
+const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-detail text-[var(--ink-dashboard)]";
 
 export function EstimatesDashboard({ estimates }: { estimates: WorkspaceEstimateItem[] }) {
   const router = useRouter();
@@ -67,12 +67,12 @@ export function EstimatesDashboard({ estimates }: { estimates: WorkspaceEstimate
 
   return (
     <div
-      className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]"
+      className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]"
     >
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-4 vizora-page-gutter py-5">
         <div>
-          <h2 className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Estimates</h2>
-          <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Versioned quotes linked to customer sessions.</p>
+          <h2 className="text-h3 leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Estimates</h2>
+          <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Versioned quotes linked to customer sessions.</p>
         </div>
         <Link href="/sessions" className={btnAccent}>
           Open customer sessions
@@ -103,7 +103,7 @@ export function EstimatesDashboard({ estimates }: { estimates: WorkspaceEstimate
                 <thead role="rowgroup">
                   <tr role="row">
                     {["Estimate #", "Customer & session", "Version", "Total", "Status", "Updated"].map(heading => (
-                      <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-[11px] font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">
+                      <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-caption font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">
                         {heading}
                       </th>
                     ))}
@@ -135,7 +135,7 @@ export function EstimatesDashboard({ estimates }: { estimates: WorkspaceEstimate
                                 {estimate.customer_name || estimate.session_title}
                               </Link>
                               {estimate.customer_name && (
-                                <span className="mt-0.5 block text-[11.5px] text-[var(--ink-muted)]">{estimate.session_title}</span>
+                                <span className="mt-0.5 block text-caption text-[var(--ink-muted)]">{estimate.session_title}</span>
                               )}
                             </div>
                           </div>
@@ -145,11 +145,11 @@ export function EstimatesDashboard({ estimates }: { estimates: WorkspaceEstimate
                           {total || <span className="font-normal text-[var(--ink-muted)]">—</span>}
                         </TableCell>
                         <TableCell label="Status" className={cell}>
-                          <span className={cn("inline-flex items-center rounded-3xl px-[9px] py-0.5 text-[11px] font-semibold whitespace-nowrap", state.className)}>
+                          <span className={cn("inline-flex items-center rounded-3xl px-[9px] py-0.5 text-caption font-semibold whitespace-nowrap", state.className)}>
                             {state.label}
                           </span>
                         </TableCell>
-                        <TableCell label="Updated" className={cn(cell, "text-xs whitespace-nowrap text-[var(--ink-secondary)]")}>
+                        <TableCell label="Updated" className={cn(cell, "text-caption whitespace-nowrap text-[var(--ink-secondary)]")}>
                           <time dateTime={estimate.updated_at}>{dateFormat.format(new Date(estimate.updated_at))}</time>
                         </TableCell>
                         <TableCell label="Actions" className={cn(cell, "text-right")}>
@@ -162,10 +162,10 @@ export function EstimatesDashboard({ estimates }: { estimates: WorkspaceEstimate
                   {!rows.length && (
                     <tr role="row">
                       <td role="cell" colSpan={7} className="px-5 py-12 text-center">
-                        <p className="text-[13px] font-semibold text-[var(--ink-primary)]">
+                        <p className="text-caption font-semibold text-[var(--ink-primary)]">
                           {estimates.length ? "No estimates in this status" : "No estimates yet"}
                         </p>
-                        <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
+                        <p className="mt-1 text-caption text-[var(--ink-muted)]">
                           {estimates.length ? "Choose another status to see estimates." : "Create an estimate from a customer session."}
                         </p>
                         {estimates.length > 0 && (

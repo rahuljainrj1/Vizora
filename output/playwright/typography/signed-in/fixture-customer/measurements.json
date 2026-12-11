@@ -1,0 +1,232 @@
+{
+  "live-customer": {
+    "status": 200,
+    "hydrated": null,
+    "path": "/session/[id]",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "28px"
+          ],
+          [
+            "Uncategorized",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "28px"
+          ],
+          [
+            "Uncategorized",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "28px"
+          ],
+          [
+            "Uncategorized",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "28px"
+          ],
+          [
+            "Uncategorized",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "28px"
+          ],
+          [
+            "Uncategorized",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "30px"
+          ],
+          [
+            "Uncategorized",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "30px"
+          ],
+          [
+            "Uncategorized",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "30px"
+          ],
+          [
+            "Uncategorized",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "32px"
+          ],
+          [
+            "Uncategorized",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "32px"
+          ],
+          [
+            "Uncategorized",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "32px"
+          ],
+          [
+            "Uncategorized",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "live-comparison": {
+    "error": "TimeoutError: locator.click: Timeout 30000ms exceeded."
+  }
+}

@@ -56,18 +56,18 @@ export function TeamInvitationStep({ vendorId, initialInvitations, onSent }: {
         <Label htmlFor="invite-addresses">Work email addresses</Label>
         <Textarea id="invite-addresses" value={addresses} onChange={event => setAddresses(event.target.value)}
           aria-describedby="invitation-hint" required disabled={busy} rows={3} placeholder="name@showroom.com" />
-        <p id="invitation-hint" className="text-xs text-muted">Use commas or new lines to invite up to 10 people at once.</p>
+        <p id="invitation-hint" className="text-caption text-muted">Use commas or new lines to invite up to 10 people at once.</p>
       </div>
-      <div className="grid gap-1 rounded-control border border-hairline bg-surface-card p-4 text-sm">
+      <div className="grid gap-1 rounded-control border border-hairline bg-surface-card p-4 text-detail">
         <p className="font-semibold">Role · Sales</p>
         <p className="text-body">Sales can browse products from a customer session, manage visits and share selections. Showroom settings, team access and catalogue publishing require an owner.</p>
       </div>
       <Button variant="ink" loading={busy} className="justify-self-start" type="submit">Invite team members</Button>
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      {message && <p role="status" className="text-sm text-success">{message}</p>}
+      {error && <p role="alert" className="text-detail text-danger">{error}</p>}
+      {message && <p role="status" className="text-detail text-success">{message}</p>}
     </form>
     {rows.length > 0 && <ul aria-label="Invitation status" className="divide-y divide-hairline rounded-control border border-hairline">
-      {rows.map(row => <li key={row.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
+      {rows.map(row => <li key={row.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-detail">
         <span className="min-w-0 wrap-anywhere">{row.email}</span>
         <Badge variant={row.status === "accepted" ? "success" : row.status === "failed" ? "danger" : "default"}>{statusLabel[row.status]}</Badge>
       </li>)}

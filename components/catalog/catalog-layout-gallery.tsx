@@ -85,7 +85,7 @@ export function CatalogLayoutGallery() {
       list={
         <div className="p-3 sm:p-4">
           <div className="flex items-center justify-between gap-3 px-1 pb-3">
-            <p className="text-sm font-semibold text-ink">Layout patterns</p>
+            <p className="text-detail font-semibold text-ink">Layout patterns</p>
             <Badge variant="outline">{LAYOUT_OPTIONS.length} layouts</Badge>
           </div>
           <ol className="grid gap-2">
@@ -120,10 +120,10 @@ export function CatalogLayoutGallery() {
                       <span className="uppercase-label block text-muted">
                         Layout {index + 1}
                       </span>
-                      <span className="mt-1 block text-sm font-semibold text-ink">
+                      <span className="mt-1 block text-detail font-semibold text-ink">
                         {layout.title}
                       </span>
-                      <span className="mt-1 block text-xs leading-5 text-body">
+                      <span className="mt-1 block text-caption leading-5 text-body">
                         {layout.bestFor}
                       </span>
                     </span>
@@ -150,10 +150,10 @@ export function CatalogLayoutGallery() {
               <p className="uppercase-label text-muted">
                 Layout {LAYOUT_OPTIONS.findIndex((layout) => layout.id === selected.id) + 1}
               </p>
-              <h2 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
+              <h2 className="mt-1 text-h2 font-semibold tracking-tight text-ink">
                 {selected.title}
               </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
+              <p className="mt-2 max-w-2xl text-detail leading-6 text-body">
                 {selected.description}
               </p>
             </div>
@@ -162,7 +162,7 @@ export function CatalogLayoutGallery() {
           <div className="min-w-0">{renderLayoutPreview(selected.id)}</div>
 
           <div className="flex flex-wrap items-center gap-2 rounded-control border border-hairline bg-surface-soft px-4 py-3">
-            <span className="text-xs font-semibold text-body-strong">Best for</span>
+            <span className="text-caption font-semibold text-body-strong">Best for</span>
             <Badge variant="outline">{selected.bestFor}</Badge>
           </div>
         </div>

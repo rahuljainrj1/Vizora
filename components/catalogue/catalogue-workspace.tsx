@@ -41,8 +41,8 @@ const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
 const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
 const btnChip = buttonVariants({ variant: "chip", size: "chip" });
 const iconBtn = "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4";
-const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
-const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-[11px] font-semibold whitespace-nowrap";
+const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
+const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-caption font-semibold whitespace-nowrap";
 const sectionLabel = "vizora-section-label";
 const card = "vizora-panel";
 const gutter = "vizora-page-gutter";
@@ -284,18 +284,18 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
 
   const hasFeedback = !!message || !!actionError || !!current.error;
   const feedbackBody = <>
-    {message ? <p role="status" className={cn(card, "px-3.5 py-2.5 text-[13px]")}>{message}</p> : null}
-    {actionError || current.error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#f0c8c8] bg-[var(--status-lost-bg)] px-3.5 py-2.5 text-[13px] text-[var(--status-lost-ink)]">
+    {message ? <p role="status" className={cn(card, "px-3.5 py-2.5 text-caption")}>{message}</p> : null}
+    {actionError || current.error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#f0c8c8] bg-[var(--status-lost-bg)] px-3.5 py-2.5 text-caption text-[var(--status-lost-ink)]">
       <p>{actionError || (migrationPending ? "Catalogue setup is pending. Apply the database migration to load this view." : current.error?.message)}</p>
       {current.error && <button type="button" className={btnChip} onClick={() => void current.refetch()}>Reload list</button>}
     </div> : null}
   </>;
-  const pagination = count > size || offset > 0 ? <div className="flex flex-wrap items-center justify-end gap-2 py-1 text-xs text-[var(--ink-muted)]">
+  const pagination = count > size || offset > 0 ? <div className="flex flex-wrap items-center justify-end gap-2 py-1 text-caption text-[var(--ink-muted)]">
     <button type="button" className={btnChip} disabled={!offset || busy} onClick={() => { setOffset(Math.max(0, offset - size)); setSelected([]); }}>Previous</button>
     <span>Page {Math.floor(offset / size) + 1}</span>
     <button type="button" className={btnChip} disabled={offset + size >= count || busy} onClick={() => { setOffset(offset + size); setSelected([]); }}>Next</button>
   </div> : null;
-  const productPagination = count > size || offset > 0 ? <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-rule)] px-4 py-2.5 text-xs text-[var(--ink-muted)]">
+  const productPagination = count > size || offset > 0 ? <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-rule)] px-4 py-2.5 text-caption text-[var(--ink-muted)]">
     <span>Showing {offset + 1}–{Math.min(offset + size, count)} of {count} products</span>
     <div className="flex items-center gap-2">
       <button type="button" className={btnChip} disabled={!offset || busy} onClick={() => setOffset(Math.max(0, offset - size))}>Previous</button>
@@ -304,20 +304,20 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
     </div>
   </div> : null;
 
-  const tabClass = (active: boolean) => cn("-mb-px inline-flex h-10 items-center gap-2 border-b-2 px-0.5 text-[13px] font-semibold transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-focus-ring",
+  const tabClass = (active: boolean) => cn("-mb-px inline-flex h-10 items-center gap-2 border-b-2 px-0.5 text-label font-medium transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-focus-ring",
     active ? "border-[var(--accent-tan)] text-[var(--ink-primary)]" : "border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]");
 
   if (!isProducts) return (
     <section data-catalogue-scroll aria-labelledby="pdf-import-heading"
-      className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+      className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]">
       <header className={cn("grid shrink-0 gap-3 pt-5 pb-3", gutter)}>
-        <Link href="/catalogue" aria-label="Back to saved catalogues" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+        <Link href="/catalogue" aria-label="Back to saved catalogues" className="inline-flex w-fit items-center gap-1.5 text-caption font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
           <ArrowLeft size={14} aria-hidden="true" /> Catalogue
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
-            <h2 id="pdf-import-heading" className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{tab === "review" ? "Review queue" : "PDF imports"}</h2>
-            <p className="mt-0.5 max-w-[52ch] text-[12.5px] text-[var(--ink-secondary)]">Track PDF imports and review extracted products before adding them to your library.</p>
+            <h2 id="pdf-import-heading" className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{tab === "review" ? "Review queue" : "PDF imports"}</h2>
+            <p className="mt-0.5 max-w-[52ch] text-caption text-[var(--ink-secondary)]">Track PDF imports and review extracted products before adding them to your library.</p>
           </div>
           <button type="button" className={btnAccent} onClick={openUpload}><Upload aria-hidden="true" /> Upload Catalogue</button>
         </div>
@@ -328,16 +328,16 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
         </button>
         <button type="button" aria-current={tab === "review" ? "page" : undefined} onClick={() => go("review")} className={tabClass(tab === "review")}>
           <ClipboardCheck size={15} aria-hidden="true" /> Review queue
-          {!!metrics.data?.pending && tab === "documents" && <span className={cn("rounded-full px-2 py-0.5 text-[11px] tabular-nums", tone.warn)}>{metrics.data.pending}</span>}
+          {!!metrics.data?.pending && tab === "documents" && <span className={cn("rounded-full px-2 py-0.5 text-caption tabular-nums", tone.warn)}>{metrics.data.pending}</span>}
         </button>
-        {tab === "review" && <Link href="/products" className="ml-auto inline-flex h-10 items-center gap-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+        {tab === "review" && <Link href="/products" className="ml-auto inline-flex h-10 items-center gap-1.5 text-caption font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
           View products <ArrowRight size={14} aria-hidden="true" />
         </Link>}
       </nav>
       <div ref={importsScroll} role="region" aria-label={tab === "documents" ? "Import list" : "Review results"} tabIndex={0}
         className={cn("grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring", gutter)}>
         {feedbackBody}
-        {current.isPaused && !current.data ? <p className="text-[13px] text-[var(--ink-secondary)]">This view has no offline data yet.</p> : current.isPending && <div role="status" className="grid gap-3">
+        {current.isPaused && !current.data ? <p className="text-caption text-[var(--ink-secondary)]">This view has no offline data yet.</p> : current.isPending && <div role="status" className="grid gap-3">
           <span className="sr-only">Loading {tab === "review" ? "review queue" : "documents"}</span>
           {[0, 1, 2].map(index => <Skeleton key={index} className="h-24 rounded-panel bg-[var(--bg-chip)] motion-reduce:animate-none" />)}
         </div>}
@@ -348,7 +348,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
               <button type="button" className={cn(btnAccent, "mt-4")} onClick={openUpload}><Upload aria-hidden="true" /> Upload a PDF</button>
             </EmptyState>}
             {!!jobs.data?.count && <>
-              <p role="status" className="text-xs tabular-nums text-[var(--ink-muted)]">{jobs.data.count} {jobs.data.count === 1 ? "document" : "documents"}</p>
+              <p role="status" className="text-caption tabular-nums text-[var(--ink-muted)]">{jobs.data.count} {jobs.data.count === 1 ? "document" : "documents"}</p>
               <div className="grid gap-3 @container">
                 {jobs.data.jobs.map(job => <DocumentDetails key={job.id} job={job} busy={busy}
                   retry={() => void act({ action: "retry", id: job.id }, "Document queued for retry.", false, () => trackImport(job.id, jobName(job)))}
@@ -386,7 +386,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
                   "Category updated. Confirm the revised reviews before approval.", false, () => setBatchCategory(""))}>Apply category</button>
               </div>}
             </div>
-            {review.data && <p role="status" className="text-xs tabular-nums text-[var(--ink-muted)]">{review.data.count} {review.data.count === 1 ? "candidate" : "candidates"}</p>}
+            {review.data && <p role="status" className="text-caption tabular-nums text-[var(--ink-muted)]">{review.data.count} {review.data.count === 1 ? "candidate" : "candidates"}</p>}
             {review.data && !review.data.candidates.length && <EmptyState compact title="No products in this queue"><p>{documentId ? "There are no products for this document and status." : "Extracted candidates appear here when a document is ready for review."}</p></EmptyState>}
             {review.data?.candidates.length ? <div className={cn(card, "divide-y divide-[var(--border-rule)] overflow-hidden")}>
               {review.data.candidates.map(candidate => {
@@ -396,9 +396,9 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
                     onChange={event => setSelected(previous => event.target.checked ? [...previous, candidate.id] : previous.filter(id => id !== candidate.id))} />}
                   <div className="size-14 shrink-0 overflow-hidden rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)]"><ProductImage url={candidate.imageUrl} /></div>
                   <div className="min-w-0 flex-1 basis-32">
-                    <p className="break-words text-[13px] font-semibold text-[var(--ink-primary)]">{candidate.fields.name || "Unnamed product"}</p>
-                    <p className="mt-0.5 break-words text-[11.5px] text-[var(--ink-muted)]">{candidate.documentName} · Page {candidate.source_page}</p>
-                    <p className="mt-1 break-words text-xs text-[var(--ink-secondary)]">
+                    <p className="break-words text-caption font-semibold text-[var(--ink-primary)]">{candidate.fields.name || "Unnamed product"}</p>
+                    <p className="mt-0.5 break-words text-caption text-[var(--ink-muted)]">{candidate.documentName} · Page {candidate.source_page}</p>
+                    <p className="mt-1 break-words text-caption text-[var(--ink-secondary)]">
                       {candidate.fields.sku ? <span className="font-medium tabular-nums text-[var(--ink-dashboard)]">{candidate.fields.sku}</span> : <span>No SKU</span>}
                       <span> · {[candidate.fields.category, candidate.fields.subcategory].filter(Boolean).join(" / ") || "Uncategorized"}</span>
                     </p>
@@ -406,7 +406,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
                       {candidate.status === "pending_review" && <span className={cn(chip, ready ? tone.won : tone.warn)}>{ready ? "Ready for approval" : "Review required"}</span>}
                       {candidate.duplicates.length > 0 && <span className={cn(chip, tone.warn)}>Possible duplicate</span>}
                     </div>
-                    {candidate.decision && <p className="mt-1 text-xs text-[var(--ink-muted)]">{statusLabel(candidate.decision)}</p>}
+                    {candidate.decision && <p className="mt-1 text-caption text-[var(--ink-muted)]">{statusLabel(candidate.decision)}</p>}
                   </div>
                   <button type="button" className={btnChip} disabled={busy} onClick={() => setReviewing(candidate)}>{candidate.status === "rejected" || candidate.status === "active" ? "View evidence" : "Review"}</button>
                 </article>;
@@ -430,8 +430,8 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
             <DialogDescription className="break-words">{jobName(deletingImport)}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 p-5">
-            <p className="text-sm text-body">This permanently removes the PDF and its review entries. Products already added to your library stay there.</p>
-            {deleteError && <p role="alert" className="text-sm text-danger">{deleteError}</p>}
+            <p className="text-detail text-body">This permanently removes the PDF and its review entries. Products already added to your library stay there.</p>
+            {deleteError && <p role="alert" className="text-detail text-danger">{deleteError}</p>}
           </div>
           <div className="flex justify-end gap-2 border-t border-hairline p-4">
             <Button autoFocus variant="outline" disabled={busy} onClick={() => setDeletingImport(null)}>Cancel</Button>
@@ -461,11 +461,11 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
     editUnavailable={editProductId === activeProduct.id && !editData.isFetching && !editableProduct} /> : null;
 
   return <div
-    className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+    className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]">
     <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 py-5", gutter)}>
       <div>
-        <h2 className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Product Catalogue</h2>
-        <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Showroom finishes, cabinetry, countertops, and manufacturer SKUs.</p>
+        <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Product Catalogue</h2>
+        <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Showroom finishes, cabinetry, countertops, and manufacturer SKUs.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {isOwner && !showEmpty && <button type="button" className={btnSecondary} onClick={openAddProduct}><Plus aria-hidden="true" /> Add product</button>}
@@ -515,7 +515,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
               if (isMobile && document.activeElement instanceof HTMLElement) mobileOpener.current = document.activeElement;
               setActiveProductId(currentId => currentId === id ? null : id);
             }} /> : null}
-          {current.isPaused && !current.data ? <p className="p-4 text-[13px] text-[var(--ink-secondary)]">This view has no offline data yet.</p> : current.isPending && <div role="status" className={cn("grid gap-3 p-4", layout === "grid" && "grid-cols-2")}>
+          {current.isPaused && !current.data ? <p className="p-4 text-caption text-[var(--ink-secondary)]">This view has no offline data yet.</p> : current.isPending && <div role="status" className={cn("grid gap-3 p-4", layout === "grid" && "grid-cols-2")}>
             <span className="sr-only">Loading products</span>
             {[0, 1, 2, 3].map(index => <Skeleton key={index} className={cn("bg-[var(--bg-chip)] motion-reduce:animate-none", layout === "grid" ? "aspect-square" : "h-[60px]")} />)}
           </div>}
@@ -594,8 +594,8 @@ function DocumentDetails({ job, busy, retry, openReview, openSource, requestDele
     <div className="flex min-w-0 items-start gap-3">
       <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-secondary)]"><FileText size={18} aria-hidden="true" /></span>
       <div className="min-w-0">
-        <h3 className="break-words text-[13px] font-semibold leading-5 text-[var(--ink-primary)]">{jobName(job)}</h3>
-        <p className="mt-0.5 break-words text-xs leading-5 text-[var(--ink-muted)]">
+        <h3 className="break-words text-caption font-semibold leading-5 text-[var(--ink-primary)]">{jobName(job)}</h3>
+        <p className="mt-0.5 break-words text-caption leading-5 text-[var(--ink-muted)]">
           {customName && <span>{document.name} · </span>}{fileSize}{document.page_count ? ` · ${document.page_count} pages` : ""}
           {" · "}<time dateTime={document.created_at}>{date(document.created_at)}</time>
         </p>
@@ -603,7 +603,7 @@ function DocumentDetails({ job, busy, retry, openReview, openSource, requestDele
     </div>
     <div className="flex flex-wrap items-center gap-2 @2xl:justify-end">
       <span className={cn(chip, state.className)}>{state.label}</span>
-      {!working && found !== undefined && <span className="text-xs tabular-nums text-[var(--ink-muted)]">{found} {found === 1 ? "product" : "products"} found</span>}
+      {!working && found !== undefined && <span className="text-caption tabular-nums text-[var(--ink-muted)]">{found} {found === 1 ? "product" : "products"} found</span>}
       {(job.status === "failed" || emptyImport) && <button type="button" className={btnChip} disabled={busy} onClick={retry}>Retry</button>}
       {!working && !!document.page_count && <button type="button" className={btnChip} onClick={openSource}>Browse source</button>}
       {job.status === "review_required" && <button type="button" className={btnChip} onClick={openReview}>Review products <ArrowRight aria-hidden="true" /></button>}
@@ -612,15 +612,15 @@ function DocumentDetails({ job, busy, retry, openReview, openSource, requestDele
     </div>
     {job.status === "processing" && <div className="col-span-full flex items-center gap-3">
       <progress className="h-1.5 min-w-0 flex-1 accent-[var(--accent-tan)]" aria-label={`Extraction progress for ${jobName(job)}`} max={100} value={job.progress} />
-      <span className="text-xs tabular-nums text-[var(--ink-muted)]">{job.progress}%</span>
+      <span className="text-caption tabular-nums text-[var(--ink-muted)]">{job.progress}%</span>
     </div>}
-    {!!job.extraction_issues?.length && <details className="col-span-full text-xs text-[var(--ink-secondary)]">
+    {!!job.extraction_issues?.length && <details className="col-span-full text-caption text-[var(--ink-secondary)]">
       <summary className="cursor-pointer">Extraction issues ({job.extraction_issues.length})</summary>
       <ul className="mt-1 list-disc pl-4">{job.extraction_issues.map((issue, index) => <li key={index}>
         Page {issue.page}{issue.ordinal !== undefined ? ` · Candidate ${issue.ordinal + 1}` : ""} · {statusLabel(issue.step)}
       </li>)}</ul>
     </details>}
-    {state.detail && <p className={cn("col-span-full border-t border-[var(--border-rule)] pt-2 text-xs leading-5",
+    {state.detail && <p className={cn("col-span-full border-t border-[var(--border-rule)] pt-2 text-caption leading-5",
       job.status === "failed" ? "text-[var(--status-lost-ink)]" : "text-[var(--ink-secondary)]")}>{state.detail}</p>}
   </article>;
 }
@@ -628,8 +628,8 @@ function DocumentDetails({ job, busy, retry, openReview, openSource, requestDele
 function EmptyProducts({ onAdd }: { onAdd?: React.MouseEventHandler<HTMLButtonElement> }) {
   return <section aria-labelledby="catalogue-empty-title" className="grid min-h-80 place-content-center px-4 py-10 text-center">
     <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-secondary)]"><Boxes aria-hidden="true" size={22} /></div>
-    <h2 id="catalogue-empty-title" className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">No products yet</h2>
-    <p className="mt-1.5 text-[12.5px] text-[var(--ink-secondary)]">Add a product manually or import products from a PDF.</p>
+    <h2 id="catalogue-empty-title" className="text-h3 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">No products yet</h2>
+    <p className="mt-1.5 text-caption text-[var(--ink-secondary)]">Add a product manually or import products from a PDF.</p>
     <div className="mt-5 flex flex-wrap justify-center gap-2">
       {onAdd && <button type="button" className={btnAccent} onClick={onAdd}><Plus aria-hidden="true" /> Add product</button>}
       <Link href="/catalogue?tab=documents" className={btnSecondary}>Import from PDF</Link>
@@ -662,9 +662,9 @@ function ProductResults({ products, layout, activeId, select }: {
               {product.status === "archived" && <span className={cn(chip, "absolute top-2 left-2 border border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]")}>Archived</span>}
             </span>
             <span className="grid flex-1 content-start gap-1 p-3 @lg:p-4">
-              {product.category && <span className="block truncate text-xs text-[var(--ink-muted)]">{product.category}</span>}
-              <span className="line-clamp-2 break-words text-[13px] font-semibold leading-snug text-[var(--ink-primary)] group-hover:underline @lg:text-sm">{product.name}</span>
-              <span className="block truncate text-xs text-[var(--ink-secondary)]">{[product.sku, finish].filter(Boolean).join(" · ")}</span>
+              {product.category && <span className="block truncate text-caption text-[var(--ink-muted)]">{product.category}</span>}
+              <span className="line-clamp-2 break-words text-detail font-semibold text-[var(--ink-primary)] group-hover:underline">{product.name}</span>
+              <span className="block truncate text-caption text-[var(--ink-secondary)]">{[product.sku, finish].filter(Boolean).join(" · ")}</span>
             </span>
           </button>
         </li>;
@@ -672,11 +672,11 @@ function ProductResults({ products, layout, activeId, select }: {
     </ul>;
   }
 
-  const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-[13px] text-[var(--ink-dashboard)]";
+  const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-detail text-[var(--ink-dashboard)]";
   return <Table stackOnTouch aria-label="Catalogue products" className="border-collapse text-left">
       <thead role="rowgroup">
         <tr role="row">{["Product", "SKU", "Category", "Finish", "Unit Price", "Availability"].map(heading =>
-          <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-[11px] font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
+          <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-caption font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
         </tr>
       </thead>
       <tbody role="rowgroup">{products.map(product => {
@@ -698,14 +698,14 @@ function ProductResults({ products, layout, activeId, select }: {
               <div className="min-w-0">
                 <button type="button" aria-expanded={active} aria-controls={active ? "catalogue-product-details" : undefined} onClick={() => select(product.id)}
                   className="block text-left font-semibold break-words text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring">{product.name}</button>
-                {product.brand && <span className="block text-[11.5px] text-[var(--ink-muted)]">{product.brand}</span>}
+                {product.brand && <span className="block text-caption text-[var(--ink-muted)]">{product.brand}</span>}
               </div>
             </div>
           </th>
           <TableCell label="SKU" className={cn(cell, "text-[var(--ink-secondary)] tabular-nums")}>{product.sku ?? "—"}</TableCell>
           <TableCell label="Category" className={cell}>{product.category || "—"}</TableCell>
           <TableCell label="Finish" className={cell}>{finish
-            ? <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-dashboard)]">
+            ? <span className="inline-flex items-center gap-1.5 text-caption text-[var(--ink-dashboard)]">
                 {colour.hex && <span aria-hidden="true" className="size-3 shrink-0 rounded-full border border-[rgba(17,17,17,0.14)]" style={{ backgroundColor: colour.hex }} />}
                 {finish}
               </span>
@@ -756,11 +756,11 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
     ] },
   ];
 
-  return <aside id="catalogue-product-details" aria-label="Product details" className="@container grid min-w-0 content-start gap-5 bg-[var(--bg-page)] p-4 text-[13px] leading-[1.45] text-[var(--ink-dashboard)] sm:p-6">
+  return <aside id="catalogue-product-details" aria-label="Product details" className="@container grid min-w-0 content-start gap-5 bg-[var(--bg-page)] p-4 text-reading text-[var(--ink-dashboard)] sm:p-6">
     <header className="flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">Product preview</p>
-        <p className="mt-0.5 truncate text-xs text-[var(--ink-secondary)]">{[product.category, attributes.subcategory].filter(Boolean).join(" / ") || "Product catalogue"}</p>
+        <p className="text-caption font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">Product preview</p>
+        <p className="mt-0.5 truncate text-caption text-[var(--ink-secondary)]">{[product.category, attributes.subcategory].filter(Boolean).join(" / ") || "Product catalogue"}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {onEdit && <button type="button" className={btnSecondary} onClick={onEdit} disabled={busy || openingEditor}>
@@ -769,14 +769,14 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
         {close && <button type="button" className={cn(btnSecondary, "w-[34px] px-0")} aria-label="Close product details" onClick={close}><X aria-hidden="true" /></button>}
       </div>
     </header>
-    {editUnavailable && <p role="alert" className="-mt-3 text-xs text-[var(--status-lost-ink)]">Couldn’t load the product editor. Try again.</p>}
+    {editUnavailable && <p role="alert" className="-mt-3 text-caption text-[var(--status-lost-ink)]">Couldn’t load the product editor. Try again.</p>}
 
     {activeImage && <section aria-label="Product images" className="grid gap-3">
       <div className="relative aspect-[4/3] max-h-[min(56vh,34rem)] overflow-hidden rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-avatar)] shadow-[0_12px_32px_rgba(17,17,17,0.06)]">
         <div className="absolute inset-0"><ProductImage url={activeImage.url} alt={`${product.name} · ${activeImage.asset_metadata.origin === "source_page_fallback" ? "Catalogue source page" : assetLabels[activeImage.asset_type]}`} /></div>
         {product.status === "archived" && <span className={cn(chip, "absolute left-3 top-3 border border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]")}>Archived</span>}
       </div>
-      {activeImage.asset_metadata.origin === "source_page_fallback" && <p className="text-xs text-[var(--ink-muted)]">Catalogue source page</p>}
+      {activeImage.asset_metadata.origin === "source_page_fallback" && <p className="text-caption text-[var(--ink-muted)]">Catalogue source page</p>}
       {images.length > 1 && <div role="group" aria-label="Choose product image" className="flex gap-2 overflow-x-auto p-1">
         {images.map((asset, index) => <button key={asset.id} type="button" aria-pressed={asset.id === activeImage.id}
           aria-label={`${assetLabels[asset.asset_type]} ${index + 1}`} onClick={() => setSelectedImageId(asset.id)}
@@ -790,27 +790,27 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
     <section className={cn(card, "grid gap-3 p-4 shadow-[0_4px_16px_rgba(17,17,17,0.03)]")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="break-words text-xl font-semibold leading-tight tracking-[-0.025em] text-[var(--ink-primary)] @lg:text-2xl">{product.name}</h2>
-          <p className="mt-1 break-all text-xs tabular-nums text-[var(--ink-secondary)]">{product.sku ? `SKU ${product.sku}` : "No supplier SKU"}</p>
+          <h2 className="break-words text-h3 font-semibold leading-tight tracking-[-0.025em] text-[var(--ink-primary)] @lg:text-h2">{product.name}</h2>
+          <p className="mt-1 break-all text-caption tabular-nums text-[var(--ink-secondary)]">{product.sku ? `SKU ${product.sku}` : "No supplier SKU"}</p>
         </div>
         <span className={cn(chip, "shrink-0 !px-2.5 !py-1", (availability[product.status] ?? availability.archived).className)}>
           {(availability[product.status] ?? { label: statusLabel(product.status) }).label}
         </span>
       </div>
-      {product.description && <p className="whitespace-pre-wrap break-words border-t border-[var(--border-rule)] pt-3 text-[13px] leading-6 text-[var(--ink-secondary)]">{product.description}</p>}
+      {product.description && <p className="whitespace-pre-wrap break-words border-t border-[var(--border-rule)] pt-3 text-reading text-[var(--ink-secondary)]">{product.description}</p>}
       {(product.brand || product.manufacturer || attributes.price) && <dl className="grid grid-cols-2 gap-3 border-t border-[var(--border-rule)] pt-3">
-        {product.brand && <div className="min-w-0"><dt className="text-[11px] text-[var(--ink-muted)]">Brand</dt><dd className="mt-0.5 break-words text-xs font-medium text-[var(--ink-primary)]">{product.brand}</dd></div>}
-        {product.manufacturer && <div className="min-w-0"><dt className="text-[11px] text-[var(--ink-muted)]">Manufacturer</dt><dd className="mt-0.5 break-words text-xs font-medium text-[var(--ink-primary)]">{product.manufacturer}</dd></div>}
-        {attributes.price && <div className="min-w-0"><dt className="text-[11px] text-[var(--ink-muted)]">Price</dt><dd className="mt-0.5 break-words text-xs font-semibold text-[var(--ink-primary)]">{formatPrice(attributes.price, attributes.currency, attributes.pricingUnit)}</dd></div>}
+        {product.brand && <div className="min-w-0"><dt className="text-caption text-[var(--ink-muted)]">Brand</dt><dd className="mt-0.5 break-words text-caption font-medium text-[var(--ink-primary)]">{product.brand}</dd></div>}
+        {product.manufacturer && <div className="min-w-0"><dt className="text-caption text-[var(--ink-muted)]">Manufacturer</dt><dd className="mt-0.5 break-words text-caption font-medium text-[var(--ink-primary)]">{product.manufacturer}</dd></div>}
+        {attributes.price && <div className="min-w-0"><dt className="text-caption text-[var(--ink-muted)]">Price</dt><dd className="mt-0.5 break-words text-caption font-semibold text-[var(--ink-primary)]">{formatPrice(attributes.price, attributes.currency, attributes.pricingUnit)}</dd></div>}
       </dl>}
     </section>
 
     {product.variants.length > 0 && <section className="grid gap-2">
       <h3 className={sectionLabel}>Variants</h3>
       <ul className="divide-y divide-[var(--border-rule)] overflow-hidden rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-surface)]">
-        {product.variants.map(variant => <li key={variant.id} className="grid gap-1 break-words px-3.5 py-3 text-[13px] text-[var(--ink-primary)]">
+        {product.variants.map(variant => <li key={variant.id} className="grid gap-1 break-words px-3.5 py-3 text-caption text-[var(--ink-primary)]">
           <span>{variant.label}</span>
-          {variant.sku && <span className="text-xs tabular-nums text-[var(--ink-muted)]">{variant.sku}</span>}
+          {variant.sku && <span className="text-caption tabular-nums text-[var(--ink-muted)]">{variant.sku}</span>}
         </li>)}
       </ul>
     </section>}
@@ -822,8 +822,8 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
           <h3 className={sectionLabel}>{group.name}</h3>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
             {fields.map(([label, value]) => <div key={label} className="min-w-0">
-              <dt className="text-[11px] text-[var(--ink-muted)]">{label}</dt>
-              <dd className="mt-1 flex items-center gap-2 break-words text-xs font-medium text-[var(--ink-primary)]">
+              <dt className="text-caption text-[var(--ink-muted)]">{label}</dt>
+              <dd className="mt-1 flex items-center gap-2 break-words text-caption font-medium text-[var(--ink-primary)]">
                 {label === "Colour" && colour.hex && <span role="img" title={colour.hex} aria-label={`Colour swatch ${colour.hex}`}
                   className="size-5 shrink-0 rounded-sm border border-[var(--border-card)]" style={{ backgroundColor: colour.hex }} />}
                 <span className="min-w-0">{value}</span>
@@ -835,10 +835,10 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
     </div>
 
     {attributes.specifications && <details className={cn(card, "group overflow-hidden")}>
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-[13px] font-semibold text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-caption font-semibold text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring [&::-webkit-details-marker]:hidden">
         Specifications <ChevronRight size={16} aria-hidden="true" className="text-[var(--ink-muted)] group-open:rotate-90" />
       </summary>
-      <p className="whitespace-pre-wrap break-words border-t border-[var(--border-rule)] p-4 text-[13px] leading-6 text-[var(--ink-secondary)]">{attributes.specifications}</p>
+      <p className="whitespace-pre-wrap break-words border-t border-[var(--border-rule)] p-4 text-reading text-[var(--ink-secondary)]">{attributes.specifications}</p>
     </details>}
 
     {onStatusChange && <div className="flex justify-end border-t border-[var(--border-rule)] pt-4">

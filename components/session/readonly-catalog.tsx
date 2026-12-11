@@ -37,7 +37,7 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
                 className="h-14 w-14 object-contain"
               />
             ) : (
-              <div className="grid h-12 w-12 place-items-center border border-ink text-lg font-bold">
+              <div className="grid h-12 w-12 place-items-center border border-ink text-h4 font-bold">
                 V
               </div>
             )}
@@ -45,10 +45,10 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
           </div>
           <div className="mt-8">
             <p className="uppercase-label mb-3 text-body">{vendor.business_name}</p>
-            <h1 className="break-words text-3xl font-bold uppercase leading-tight desktop:text-4xl">
+            <h1 className="break-words text-h1 font-bold uppercase">
               {catalog.cover_title ?? catalog.title}
             </h1>
-            <p className="mt-5 max-w-md text-base leading-7 text-body">
+            <p className="mt-5 max-w-md text-reading leading-7 text-body">
               {description}
             </p>
           </div>
@@ -62,7 +62,7 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
           <div key={group.name} className="grid gap-5">
             <div>
               <p className="uppercase-label text-muted">Category</p>
-              <h2 className="mt-2 text-3xl font-bold uppercase">{group.name}</h2>
+              <h2 className="mt-2 text-h1 font-bold uppercase">{group.name}</h2>
             </div>
             {group.products.map((product, index) => (
               <ProductArticle
@@ -77,7 +77,7 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
 
       <section className="vizora-page border-y border-hairline bg-surface-soft py-8">
         <p className="uppercase-label text-muted">Contact</p>
-        <h2 className="mt-2 text-3xl font-bold uppercase">{vendor.business_name}</h2>
+        <h2 className="mt-2 text-h1 font-bold uppercase">{vendor.business_name}</h2>
         <div className="mt-5 grid gap-3 text-body">
           {vendor.phone ? (
             <a href={`tel:${vendor.phone}`} className="flex items-center gap-3">
@@ -105,7 +105,7 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
           {phoneDigits ? (
             <a
               href={`https://wa.me/${phoneDigits}`}
-              className="inline-flex h-12 items-center justify-center gap-2 border border-ink bg-ink px-4 text-sm font-bold uppercase tracking-[1.5px] text-on-primary"
+              className="inline-flex h-12 items-center justify-center gap-2 border border-ink bg-ink px-4 text-detail font-bold uppercase tracking-[1.5px] text-on-primary"
             >
               <MessageCircle className="h-4 w-4" />
               WhatsApp
@@ -113,7 +113,7 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
           ) : (
             <a
               href={vendor.email ? `mailto:${vendor.email}` : "#"}
-              className="inline-flex h-12 items-center justify-center gap-2 border border-ink bg-ink px-4 text-sm font-bold uppercase tracking-[1.5px] text-on-primary"
+              className="inline-flex h-12 items-center justify-center gap-2 border border-ink bg-ink px-4 text-detail font-bold uppercase tracking-[1.5px] text-on-primary"
             >
               <Mail className="h-4 w-4" />
               Contact
@@ -216,13 +216,13 @@ function ProductInfo({
       <p className="uppercase-label text-muted">{product.sku}</p>
       <h3
         className={`mt-2 font-bold leading-tight ${
-          hero ? "text-3xl" : compact ? "text-xl" : "text-2xl"
+          hero ? "text-h1" : compact ? "text-h3" : "text-h2"
         }`}
       >
         {product.name}
       </h3>
       {product.description && !compact ? (
-        <p className="mt-3 text-base leading-7 text-body">{product.description}</p>
+        <p className="mt-3 text-reading leading-7 text-body">{product.description}</p>
       ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
         {product.tags.map((tag) => (
@@ -256,7 +256,7 @@ function Spec({ label, value }: { label: string; value: string | null }) {
   return (
     <div>
       <p className="uppercase-label text-muted">{label}</p>
-      <p className="mt-1 text-sm text-body-strong">{value || "On request"}</p>
+      <p className="mt-1 text-detail text-body-strong">{value || "On request"}</p>
     </div>
   );
 }

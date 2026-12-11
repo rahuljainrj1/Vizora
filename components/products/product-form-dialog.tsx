@@ -24,9 +24,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
-const controlBase = "vizora-control w-full rounded-control border border-[var(--border-input)] bg-[var(--bg-surface)] px-[11px] desktop:text-[13px] text-[var(--ink-primary)] shadow-none outline-none transition-colors duration-150 placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] focus-visible:ring-0 motion-reduce:transition-none";
+const controlBase = "vizora-control w-full rounded-control border border-[var(--border-input)] bg-[var(--bg-surface)] px-[11px] text-[var(--ink-primary)] shadow-none outline-none transition-colors duration-150 placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] focus-visible:ring-0 motion-reduce:transition-none";
 const inputClass = `${controlBase} min-h-(--vizora-compact-size) desktop:h-[35px] py-2`;
-const nameInputClass = `${controlBase} min-h-(--vizora-compact-size) desktop:h-10 py-2 desktop:text-[15px] font-semibold`;
+const nameInputClass = `${controlBase} min-h-(--vizora-compact-size) desktop:h-10 py-2 desktop:text-reading font-semibold`;
 const textareaClass = `${controlBase} min-h-[84px] py-2 resize-y`;
 
 const btnPrimary = buttonVariants({ variant: "ink", size: "compact" });
@@ -225,12 +225,12 @@ export function ProductFormDialog({
       }}
     >
       <DialogContent
-        className="flex max-w-4xl flex-col gap-0 overflow-hidden rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-0 text-[13px] leading-[1.45] text-[var(--ink-dashboard)] shadow-[0_20px_50px_rgba(17,17,17,0.14)] max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0"
+        className="flex max-w-4xl flex-col gap-0 overflow-hidden rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-0 text-reading text-[var(--ink-dashboard)] shadow-[0_20px_50px_rgba(17,17,17,0.14)] max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0"
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DialogHeader className="shrink-0 gap-1 px-6 pt-5 pb-4 text-left">
-          <DialogTitle className="text-base font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{product ? "Edit product" : "Add product"}</DialogTitle>
-          <DialogDescription className="text-xs text-[var(--ink-secondary)]">{product ? product.name : "Product name and SKU are required."}</DialogDescription>
+          <DialogTitle className="text-h3 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{product ? "Edit product" : "Add product"}</DialogTitle>
+          <DialogDescription className="text-caption text-[var(--ink-secondary)]">{product ? product.name : "Product name and SKU are required."}</DialogDescription>
         </DialogHeader>
         <form
           noValidate
@@ -285,7 +285,7 @@ export function ProductFormDialog({
                       </div>
                       <label className="relative grid size-[35px] shrink-0 place-items-center rounded-[9px] border border-[var(--border-input)] bg-[var(--bg-kpi)] focus-within:border-[var(--accent-tan)]"
                         style={validHex ? { backgroundColor: validHex } : undefined}>
-                        {!validHex && <span aria-hidden="true" className="text-[11px] text-[var(--ink-muted)]">Hex</span>}
+                        {!validHex && <span aria-hidden="true" className="text-caption text-[var(--ink-muted)]">Hex</span>}
                         <input type="color" aria-label="Pick product colour" value={validHex || "#b88a60"}
                           onChange={event => form.setValue("colourHex", event.target.value.toUpperCase(), { shouldDirty: true, shouldValidate: true })}
                           className="absolute inset-0 size-full cursor-pointer opacity-0" />
@@ -313,12 +313,12 @@ export function ProductFormDialog({
                           className={inputClass}
                         />
                       </Field>
-                      <span id="product-tags-help" className="text-[11.5px] text-[var(--ink-muted)]">
+                      <span id="product-tags-help" className="text-caption text-[var(--ink-muted)]">
                         Separate tags with commas.
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-4">
-                      <p className="text-[13px] font-medium text-[var(--ink-primary)]">Featured product</p>
+                      <p className="text-caption font-medium text-[var(--ink-primary)]">Featured product</p>
                       <Switch
                         aria-label="Featured product"
                         checked={featured}
@@ -342,7 +342,7 @@ export function ProductFormDialog({
                             className="grid gap-3.5 rounded-[10px] bg-[var(--bg-kpi)] p-3.5"
                           >
                             <div className="flex items-center justify-between gap-3">
-                              <p className="text-[13px] font-semibold text-[var(--ink-primary)]">Finish {index + 1}</p>
+                              <p className="text-caption font-semibold text-[var(--ink-primary)]">Finish {index + 1}</p>
                               <button
                                 type="button"
                                 aria-label={`Remove finish ${index + 1}`}
@@ -408,14 +408,14 @@ export function ProductFormDialog({
 
               {/* Secondary column: a tinted pane replaces the card border. */}
               <aside aria-label="Photos" className="grid min-w-0 content-start gap-4 bg-[var(--bg-kpi)] px-6 pt-5 pb-6 @3xl:pt-2">
-                <h3 className="text-[13px] font-semibold text-[var(--ink-primary)]">Photos</h3>
+                <h3 className="text-caption font-semibold text-[var(--ink-primary)]">Photos</h3>
                 <label
                   htmlFor={uploadId}
                   className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border-input)] bg-[var(--bg-surface)] p-6 text-center transition-colors duration-150 hover:border-[var(--accent-tan)] focus-within:border-[var(--accent-tan)] motion-reduce:transition-none"
                 >
                   <Upload className="mb-2 size-5 text-[var(--ink-secondary)]" aria-hidden="true" />
-                  <span className="mb-1 text-[13px] font-semibold text-[var(--ink-primary)]">Choose photos</span>
-                  <span className="text-xs text-[var(--ink-muted)]">You can add more than one.</span>
+                  <span className="mb-1 text-caption font-semibold text-[var(--ink-primary)]">Choose photos</span>
+                  <span className="text-caption text-[var(--ink-muted)]">You can add more than one.</span>
                   <input
                     id={uploadId}
                     type="file"
@@ -433,7 +433,7 @@ export function ProductFormDialog({
                 {previews.length ? (
                   <div className="grid gap-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[12.5px] font-medium text-[var(--ink-primary)]">
+                      <p className="text-caption font-medium text-[var(--ink-primary)]">
                         {previews.length} new {previews.length === 1 ? "image" : "images"}
                       </p>
                       <button type="button" onClick={() => setFiles([])} className={btnChip}>
@@ -451,7 +451,7 @@ export function ProductFormDialog({
                             alt={preview.name}
                             className={cn("w-full object-cover", index === 0 ? "aspect-[4/3]" : "aspect-square")}
                           />
-                          {index === 0 && !product?.images.length && <span className="absolute bottom-2 left-2 inline-flex items-center rounded-3xl bg-[var(--bg-surface)] px-[9px] py-0.5 text-[11px] font-semibold text-[var(--ink-primary)]">Cover photo</span>}
+                          {index === 0 && !product?.images.length && <span className="absolute bottom-2 left-2 inline-flex items-center rounded-3xl bg-[var(--bg-surface)] px-[9px] py-0.5 text-caption font-semibold text-[var(--ink-primary)]">Cover photo</span>}
                           <button
                             type="button"
                             aria-label={`Remove ${preview.name}`}
@@ -470,7 +470,7 @@ export function ProductFormDialog({
 
                 {product?.images.length ? (
                   <div className="grid gap-2.5">
-                    <p className="text-[12.5px] font-medium text-[var(--ink-primary)]">Existing images</p>
+                    <p className="text-caption font-medium text-[var(--ink-primary)]">Existing images</p>
                     <div className="grid grid-cols-3 gap-2">
                       {product.images.map((image, index) => (
                         <figure key={image.id} className="overflow-hidden rounded-lg bg-[var(--bg-surface)]">
@@ -479,7 +479,7 @@ export function ProductFormDialog({
                             alt={image.alt_text ?? `Product image ${index + 1}`}
                             className="aspect-square w-full object-cover"
                           />
-                          <figcaption className="px-2 py-1.5 text-[11.5px] text-[var(--ink-muted)]">
+                          <figcaption className="px-2 py-1.5 text-caption text-[var(--ink-muted)]">
                             Image {index + 1}
                           </figcaption>
                         </figure>
@@ -491,7 +491,7 @@ export function ProductFormDialog({
             </div>
           </div>
 
-          {error && <p role="alert" className="mx-6 my-2 shrink-0 rounded-[9px] bg-[var(--status-lost-bg)] p-3 text-xs font-medium text-[var(--status-lost-ink)]">{error}</p>}
+          {error && <p role="alert" className="mx-6 my-2 shrink-0 rounded-[9px] bg-[var(--status-lost-bg)] p-3 text-caption font-medium text-[var(--status-lost-ink)]">{error}</p>}
           <footer className="grid shrink-0 grid-cols-[auto_1fr] gap-2 border-t border-[var(--border-rule)] bg-[var(--bg-sidebar)] px-6 pt-3 vizora-form-footer sm:flex sm:justify-end">
             <button
               type="button"
@@ -514,7 +514,7 @@ export function ProductFormDialog({
 // A group is a heading plus spacing. No box, no rule: proximity does the grouping.
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return <section className="grid min-w-0 gap-3.5">
-    <h3 className="text-[13px] font-semibold text-[var(--ink-primary)]">{title}</h3>
+    <h3 className="text-caption font-semibold text-[var(--ink-primary)]">{title}</h3>
     {children}
   </section>;
 }
@@ -523,10 +523,10 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 function Disclosure({ title, defaultOpen = false, count, children }: { title: string; defaultOpen?: boolean; count?: number; children: React.ReactNode }) {
   const [open, setOpen] = useState(defaultOpen);
   return <details className="group" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg py-1 text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-tan)] [&::-webkit-details-marker]:hidden">
+    <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg py-1 text-caption font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-tan)] [&::-webkit-details-marker]:hidden">
       <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-[var(--ink-muted)] -rotate-90 transition-transform duration-150 group-open:rotate-0 motion-reduce:transition-none" />
       {title}
-      {count ? <span className="rounded-full bg-[var(--bg-kpi)] px-1.5 text-[11px] font-semibold text-[var(--ink-secondary)]">{count}</span> : null}
+      {count ? <span className="rounded-full bg-[var(--bg-kpi)] px-1.5 text-caption font-semibold text-[var(--ink-secondary)]">{count}</span> : null}
     </summary>
     <div className="grid gap-3.5 pt-3.5">{children}</div>
   </details>;
@@ -560,10 +560,10 @@ function Field({
 
   return (
     <div className="grid gap-[5px]">
-      <Label htmlFor={fieldId} className="text-xs font-medium text-[var(--ink-secondary)]">{label}</Label>
+      <Label htmlFor={fieldId} className="text-label font-medium text-[var(--ink-secondary)]">{label}</Label>
       {control}
       {error ? (
-        <span id={errorId} role="alert" className="text-xs text-[var(--status-lost-ink)]">
+        <span id={errorId} role="alert" className="text-caption text-[var(--status-lost-ink)]">
           {error}
         </span>
       ) : null}
@@ -603,14 +603,14 @@ function CategoryPicker({
 
   return (
     <div className="grid gap-[5px]">
-      <Label htmlFor={triggerId} className="text-xs font-medium text-[var(--ink-secondary)]">Category</Label>
+      <Label htmlFor={triggerId} className="text-label font-medium text-[var(--ink-secondary)]">Category</Label>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             id={triggerId}
             type="button"
             aria-expanded={open}
-            className="flex h-[35px] w-full items-center justify-between gap-2 rounded-[9px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-[11px] text-left text-[13px] text-[var(--ink-primary)] outline-none transition-colors duration-150 hover:border-[var(--ink-muted)] focus-visible:border-[var(--accent-tan)] motion-reduce:transition-none"
+            className="flex h-[35px] w-full items-center justify-between gap-2 rounded-[9px] border border-[var(--border-input)] bg-[var(--bg-surface)] px-[11px] text-left text-action text-[var(--ink-primary)] outline-none transition-colors duration-150 hover:border-[var(--ink-muted)] focus-visible:border-[var(--accent-tan)] motion-reduce:transition-none"
           >
             <span className="truncate">{selectedLabel}</span>
             <ChevronDown
@@ -624,7 +624,7 @@ function CategoryPicker({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-[var(--radix-popover-trigger-width)] vizora-panel p-2 text-[13px] shadow-[0_12px_32px_rgba(17,17,17,0.08)]"
+          className="w-[var(--radix-popover-trigger-width)] vizora-panel p-2 text-caption shadow-[0_12px_32px_rgba(17,17,17,0.08)]"
         >
           <label className="relative block">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
@@ -633,7 +633,7 @@ function CategoryPicker({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search or add category"
-              className={cn(inputClass, "h-[34px] rounded-(--vizora-radius-chip) pl-8 text-[12.5px]")}
+              className={cn(inputClass, "h-[34px] rounded-(--vizora-radius-chip) pl-8 text-caption")}
             />
           </label>
 
@@ -662,7 +662,7 @@ function CategoryPicker({
             {canAdd ? (
               <button
                 type="button"
-                className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-tan)] motion-reduce:transition-none"
+                className="flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-action font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-tan)] motion-reduce:transition-none"
                 onClick={() => {
                   onNewCategory(query.trim());
                   setQuery("");
@@ -677,7 +677,7 @@ function CategoryPicker({
         </PopoverContent>
       </Popover>
       {newCategoryName ? (
-        <p className="text-[11.5px] text-[var(--ink-muted)]">
+        <p className="text-caption text-[var(--ink-muted)]">
           New category will be created when this SKU is saved.
         </p>
       ) : null}
@@ -698,7 +698,7 @@ function CategoryOption({
     <button
       type="button"
       className={cn(
-        "flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-tan)] motion-reduce:transition-none",
+        "flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-caption transition-colors duration-150 hover:bg-[var(--bg-row-selected)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent-tan)] motion-reduce:transition-none",
         active ? "bg-[var(--bg-kpi)] font-semibold text-[var(--ink-primary)]" : "font-medium text-[var(--ink-secondary)]",
       )}
       onClick={onClick}
@@ -722,7 +722,7 @@ function ImageLinkPicker({
 
   if (!images.length) {
     return (
-      <p className="text-xs leading-5 text-[var(--ink-secondary)]">
+      <p className="text-caption leading-5 text-[var(--ink-secondary)]">
         Upload and save product images first, then reopen this SKU to attach a
         finish option to a specific image.
       </p>
@@ -732,7 +732,7 @@ function ImageLinkPicker({
   return (
     <div className="grid gap-2.5">
       <div className="flex items-center justify-between gap-3">
-        <Label className="text-xs font-medium text-[var(--ink-secondary)]">Linked image</Label>
+        <Label className="text-label font-medium text-[var(--ink-secondary)]">Linked image</Label>
         {value ? (
           <button type="button" className={btnChip} onClick={() => onChange("")}>
             Clear image
@@ -758,7 +758,7 @@ function ImageLinkPicker({
                 alt={image.alt_text ?? `Product image ${index + 1}`}
                 className="photo-ratio w-full object-cover"
               />
-              <span className="flex items-center justify-between gap-2 px-2 py-1 text-[11.5px] text-[var(--ink-secondary)]">
+              <span className="flex items-center justify-between gap-2 px-2 py-1 text-caption text-[var(--ink-secondary)]">
                 Image {index + 1}
                 {active ? <Check className="size-3.5 text-[var(--accent-tan)]" aria-hidden="true" /> : null}
               </span>
@@ -766,7 +766,7 @@ function ImageLinkPicker({
           );
         })}
       </div>
-      <p className="text-[11.5px] text-[var(--ink-muted)]">
+      <p className="text-caption text-[var(--ink-muted)]">
         {selectedIndex >= 0
           ? `Linked to image ${selectedIndex + 1}.`
           : "Optional. Leave empty when the main product image is enough."}

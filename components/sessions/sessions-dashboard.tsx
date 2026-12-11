@@ -55,12 +55,12 @@ import type {
 
 const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
 const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
-const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
-const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-[11px] font-semibold whitespace-nowrap";
+const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
+const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-caption font-semibold whitespace-nowrap";
 const sectionLabel = "vizora-section-label";
 const card = "vizora-panel";
 const gutter = "vizora-page-gutter";
-const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-[13px] text-[var(--ink-dashboard)]";
+const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-detail text-[var(--ink-dashboard)]";
 
 const tone = {
   won: "bg-[var(--status-won-bg)] text-[var(--status-won-ink)]",
@@ -81,8 +81,8 @@ const statusOptions = [
 function EmptySessions() {
   return <section aria-labelledby="sessions-empty-title" className="grid min-h-80 place-content-center px-4 py-10 text-center">
     <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-secondary)]"><Users aria-hidden="true" size={22} /></div>
-    <h2 id="sessions-empty-title" className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">No sessions yet</h2>
-    <p className="mt-1.5 text-[12.5px] text-[var(--ink-secondary)]">Create a session to share a product selection with a customer.</p>
+    <h2 id="sessions-empty-title" className="text-h3 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">No sessions yet</h2>
+    <p className="mt-1.5 text-caption text-[var(--ink-secondary)]">Create a session to share a product selection with a customer.</p>
     <div className="mt-5 flex justify-center">
       <Link href="/sessions/create" className={btnAccent}><Plus aria-hidden="true" /> New Session</Link>
     </div>
@@ -249,19 +249,19 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
 
   return (
     <section aria-labelledby="customer-sessions-heading"
-      className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+      className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]">
       <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 py-5", gutter)}>
         <div>
-          <h2 id="customer-sessions-heading" className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
+          <h2 id="customer-sessions-heading" className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
             Sessions
           </h2>
-          <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Active showroom consultations, product selections, and quote handoffs.</p>
+          <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Active showroom consultations, product selections, and quote handoffs.</p>
         </div>
         <Link href="/sessions/create" className={btnAccent}><Plus aria-hidden="true" /> New Session</Link>
       </header>
 
       {isPaused && !data ? (
-        <p className={cn("text-[13px] text-[var(--ink-secondary)]", gutter)}>No customer sessions have been cached for offline use.</p>
+        <p className={cn("text-caption text-[var(--ink-secondary)]", gutter)}>No customer sessions have been cached for offline use.</p>
       ) : isLoading ? (
         <WorkspaceLoading />
       ) : loadErrorText && !data ? (
@@ -295,7 +295,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
               </div> : <Table stackOnTouch aria-label="Customer sessions" className="w-full desktop:min-w-[820px] border-collapse text-left">
                   <thead role="rowgroup">
                     <tr role="row">{["Session / Project", "Customer", "Salesperson", "Selections", "Estimate", "Status", "Updated"].map((heading) =>
-                      <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-[11px] font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
+                      <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-caption font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
                     </tr>
                   </thead>
                   <tbody role="rowgroup">
@@ -309,7 +309,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                         <th role="rowheader" scope="row" className={cn(cell, "font-normal")}>
                           <button type="button" aria-expanded={active} onClick={() => openSession(session.id)}
                             className="block text-left font-semibold break-words text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring">{session.title}</button>
-                          <span className="block text-[11.5px] text-[var(--ink-muted)]">{session.id.slice(0, 8)}</span>
+                          <span className="block text-caption text-[var(--ink-muted)]">{session.id.slice(0, 8)}</span>
                         </th>
                         <TableCell label="Customer" className={cell}>{session.customer_name || "—"}</TableCell>
                         <TableCell label="Salesperson" className={cell}>{session.assigned_salesperson || "—"}</TableCell>
@@ -321,7 +321,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                     })}
                   </tbody>
                 </Table>}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-rule)] px-4 py-2.5 text-xs text-[var(--ink-muted)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-rule)] px-4 py-2.5 text-caption text-[var(--ink-muted)]">
                 <span>Showing {filteredSessions.length} of {sessions.length} sessions</span>
                 <span>Sorted by last activity</span>
               </div>
@@ -398,7 +398,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                 : "The session will move to your archived list."}
             </DialogDescription>
           </DialogHeader>
-          <div className="flex items-start gap-3 rounded-control border border-warning/20 bg-warning-soft px-4 py-3 text-sm leading-6 text-warning">
+          <div className="flex items-start gap-3 rounded-control border border-warning/20 bg-warning-soft px-4 py-3 text-detail leading-6 text-warning">
             <Archive className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             You can reopen the session later from the Archived filter.
           </div>
@@ -471,7 +471,7 @@ function SessionDetail({
     ["Selected products", `${session.products.length} ${session.products.length === 1 ? "item" : "items"}`],
     ["Latest estimate", "View estimates"],
   ];
-  const tabTrigger = "-mb-px min-h-0 rounded-none border-b-2 border-transparent px-0 py-[11px] text-[13px] font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[state=active]:border-[var(--accent-tan)] data-[state=active]:text-[var(--ink-primary)]";
+  const tabTrigger = "-mb-px rounded-none border-b-2 border-transparent px-0 py-2 text-label font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[state=active]:border-[var(--accent-tan)] data-[state=active]:text-[var(--ink-primary)]";
   const panel = "flex-1 overflow-y-auto p-5";
 
   return (
@@ -480,12 +480,12 @@ function SessionDetail({
         <div className="shrink-0 border-b border-[var(--border-rule)] bg-[var(--bg-page)]">
           <header className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">Session preview</p>
+              <p className="text-caption font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">Session preview</p>
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <h2 className="min-w-0 break-words text-xl font-semibold leading-tight tracking-[-0.025em] text-[var(--ink-primary)]">{session.title}</h2>
+                <h2 className="min-w-0 break-words text-h3 font-semibold leading-tight tracking-[-0.025em] text-[var(--ink-primary)]">{session.title}</h2>
                 <span className={cn(chip, state.className)}>{state.label}</span>
               </div>
-              <p className="mt-1 text-xs text-[var(--ink-secondary)]">{session.customer_name || "Customer"}{session.assigned_salesperson ? ` · ${session.assigned_salesperson}` : ""}</p>
+              <p className="mt-1 text-caption text-[var(--ink-secondary)]">{session.customer_name || "Customer"}{session.assigned_salesperson ? ` · ${session.assigned_salesperson}` : ""}</p>
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -528,7 +528,7 @@ function SessionDetail({
               </DropdownMenuContent>
             </DropdownMenu>
           </header>
-          <TabsList aria-label="Session details" className="gap-5 bg-transparent px-5">
+          <TabsList aria-label="Session details" className="gap-2 bg-transparent px-3 sm:gap-5 sm:px-5">
             <TabsTrigger value="overview" className={tabTrigger}>Overview</TabsTrigger>
             <TabsTrigger value="customer" className={tabTrigger}>Selections</TabsTrigger>
             <TabsTrigger value="estimates" className={tabTrigger}>Estimates</TabsTrigger>
@@ -543,8 +543,8 @@ function SessionDetail({
               <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
                 {summary.map(([label, value]) => (
                   <div key={label} className="min-w-0">
-                    <dt className="text-[11px] text-[var(--ink-muted)]">{label}</dt>
-                    <dd className="mt-1 break-words text-xs font-medium text-[var(--ink-primary)]">{value}</dd>
+                    <dt className="text-caption text-[var(--ink-muted)]">{label}</dt>
+                    <dd className="mt-1 break-words text-caption font-medium text-[var(--ink-primary)]">{value}</dd>
                   </div>
                 ))}
               </dl>

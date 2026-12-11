@@ -60,13 +60,13 @@ function Progress({ state, step }: { state: Onboarding; step: SetupStep }) {
   const completed = setupSteps.filter(key => state.steps[key].status === "completed").length;
   const resolved = setupSteps.filter(key => ["completed", "skipped"].includes(state.steps[key].status)).length;
   return <Card className="bg-surface-card"><aside className="p-4 desktop:p-[18px]">
-    <div className="mb-6 flex items-center gap-2.5 text-base font-semibold tracking-tight text-[var(--brand-wordmark)] desktop:mb-8">
+    <div className="mb-6 flex items-center gap-2.5 text-reading font-semibold tracking-tight text-[var(--brand-wordmark)] desktop:mb-8">
       <Image src="/brand/vizora-app-icon.svg" alt="" width={28} height={28} /> Vizora
     </div>
-    <h1 className="max-w-[15ch] text-[1.65rem] leading-[1.12] font-semibold tracking-[-0.045em] desktop:text-[2rem]">Let’s set up your showroom.</h1>
-    <p className="mt-2.5 max-w-[32ch] text-sm leading-relaxed text-body">A few steps to prepare your product catalogue and start creating customer selections.</p>
+    <h1 className="max-w-[15ch] text-h1 font-semibold tracking-[-0.045em]">Let’s set up your showroom.</h1>
+    <p className="mt-2.5 max-w-[32ch] text-detail leading-relaxed text-body">A few steps to prepare your product catalogue and start creating customer selections.</p>
     <div className="mt-6 grid gap-2.5 desktop:mt-8">
-      <div className="flex items-center justify-between gap-2 text-xs font-medium text-body">
+      <div className="flex items-center justify-between gap-2 text-caption font-medium text-body">
         <span>Setup progress</span><span>{completed > 0 ? `${completed} of ${setupSteps.length} complete` : "No steps completed"}</span>
       </div>
       <div role="progressbar" aria-label="Setup steps addressed" aria-valuemin={0} aria-valuemax={setupSteps.length} aria-valuenow={resolved}
@@ -81,12 +81,12 @@ function Progress({ state, step }: { state: Onboarding; step: SetupStep }) {
           const current = step === key;
           const locked = key !== "profile" && state.steps.profile.status !== "completed";
           const content = <>
-            <span className={`grid size-8 shrink-0 place-items-center rounded-full border text-xs font-semibold ${status === "completed" ? "border-success/20 bg-success-soft text-success" : current ? "border-accent bg-surface-soft text-accent" : "border-hairline bg-surface-elevated text-muted"}`}>
+            <span className={`grid size-8 shrink-0 place-items-center rounded-full border text-caption font-semibold ${status === "completed" ? "border-success/20 bg-success-soft text-success" : current ? "border-accent bg-surface-soft text-accent" : "border-hairline bg-surface-elevated text-muted"}`}>
               {status === "completed" ? <Check size={15} aria-hidden /> : index + 1}
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-semibold leading-tight">{steps[key].label}</span>
-              <span className="mt-1 block text-xs leading-tight text-muted">{status === "skipped" ? "Skipped" : steps[key].guidance}</span>
+              <span className="block text-detail font-semibold leading-tight">{steps[key].label}</span>
+              <span className="mt-1 block text-caption leading-tight text-muted">{status === "skipped" ? "Skipped" : steps[key].guidance}</span>
               {status === "completed" && <span className="sr-only">Completed</span>}
             </span>
           </>;
@@ -150,29 +150,29 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations }: {
       <section aria-labelledby="setup-heading" className="grid min-w-0 gap-(--vizora-section-gap) p-4 desktop:p-[18px]">
           <header className="grid gap-2">
             <div className="flex min-h-7 items-center justify-between gap-3">
-              <p className="text-xs font-medium text-muted">Step {index + 1} of {setupSteps.length}</p>
-              {index > 0 && <Link className="inline-flex min-h-8 items-center gap-1.5 text-xs font-medium text-body hover:text-accent" href={setupHref(setupSteps[index - 1])}><ArrowLeft size={14} aria-hidden /> Back</Link>}
+              <p className="text-caption font-medium text-muted">Step {index + 1} of {setupSteps.length}</p>
+              {index > 0 && <Link className="inline-flex min-h-8 items-center gap-1.5 text-caption font-medium text-body hover:text-accent" href={setupHref(setupSteps[index - 1])}><ArrowLeft size={14} aria-hidden /> Back</Link>}
             </div>
-            <h2 id="setup-heading" className="text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.045em] sm:text-[2.1rem]">{copy.title}</h2>
-            <p className="max-w-[60ch] text-sm leading-relaxed text-body">{copy.description}</p>
+            <h2 id="setup-heading" className="text-h2 font-semibold tracking-tight">{copy.title}</h2>
+            <p className="max-w-[60ch] text-detail leading-relaxed text-body">{copy.description}</p>
           </header>
-          {error && <div role="alert" className="rounded-control border border-danger/20 bg-danger-soft p-3 text-sm text-danger">{error}</div>}
+          {error && <div role="alert" className="rounded-control border border-danger/20 bg-danger-soft p-3 text-detail text-danger">{error}</div>}
           {step === "profile" && <ShowroomProfileStep vendor={vendor} busy={busy} onSave={(profile, exit) =>
             save({ action: "profile", profile }, exit ? "/sessions" : setupHref("catalogue"))} />}
           {step === "catalogue" && <>
             <div className="vizora-form-grid">
               <Card className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-3 p-4 desktop:p-[18px]">
                 <FileText size={21} className="text-accent" aria-hidden />
-                <div><h3 className="font-semibold">Upload a PDF</h3><p className="mt-1 text-sm leading-relaxed text-body">Import a supplier catalogue, correct extracted details and publish the products you approve.</p></div>
+                <div><h3 className="font-semibold">Upload a PDF</h3><p className="mt-1 text-detail leading-relaxed text-body">Import a supplier catalogue, correct extracted details and publish the products you approve.</p></div>
                 <Button variant="outline" className="whitespace-normal" disabled={busy} onClick={() => void save({ action: "start", step }, "/catalogue?tab=documents&setup=1&upload=1")}>Upload catalogue <ArrowRight size={15} aria-hidden /></Button>
               </Card>
               <Card className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-3 p-4 desktop:p-[18px]">
                 <PackagePlus size={21} className="text-accent" aria-hidden />
-                <div><h3 className="font-semibold">Add products manually</h3><p className="mt-1 text-sm leading-relaxed text-body">Add a product with its SKU, category, photos, material and finish.</p></div>
+                <div><h3 className="font-semibold">Add products manually</h3><p className="mt-1 text-detail leading-relaxed text-body">Add a product with its SKU, category, photos, material and finish.</p></div>
                 <Button variant="outline" className="whitespace-normal" disabled={busy} onClick={() => void save({ action: "start", step }, "/products/manage?add=1&setup=1")}>Add a product <ArrowRight size={15} aria-hidden /></Button>
               </Card>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-hairline bg-surface-card px-4 py-3 text-sm text-body">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-hairline bg-surface-card px-4 py-3 text-detail text-body">
               <p>{facts.activeProducts ? `${facts.activeProducts} active ${facts.activeProducts === 1 ? "product" : "products"}` : "No active products yet"}</p>
               <Link className="font-semibold text-accent underline-offset-4 hover:underline" href="/catalogue?tab=review&setup=1">Review imports</Link>
             </div>
@@ -186,7 +186,7 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations }: {
             <div className="grid gap-3 rounded-panel border border-hairline bg-surface-card p-4 sm:p-5">
               <Badge variant="outline" className="w-fit">Sample data</Badge>
               <h3 className="font-semibold">A kitchen finishes selection</h3>
-              <ol className="grid list-decimal gap-1.5 ps-5 text-sm leading-relaxed text-body">
+              <ol className="grid list-decimal gap-1.5 ps-5 text-detail leading-relaxed text-body">
                 <li>Browse the sample finishes and shortlist your favourites.</li>
                 <li>Pick two or three products and open the comparison.</li>
                 <li>Use Share to copy the sample link and open the customer preview.</li>
@@ -197,10 +197,10 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations }: {
           </>}
           {step === "finish" && <>
             <dl className="divide-y divide-hairline rounded-control border border-hairline">
-              {setupSteps.slice(0, -1).map(key => <div key={key} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+              {setupSteps.slice(0, -1).map(key => <div key={key} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-detail">
                 <dt><Link href={setupHref(key)} className="font-medium underline-offset-4 hover:underline">{steps[key].label}</Link>
-                  {key === "catalogue" && facts.activeProducts > 0 && <span className="mt-0.5 block text-xs text-muted">{facts.activeProducts} active</span>}
-                  {key === "team" && facts.invitationsSent > 0 && <span className="mt-0.5 block text-xs text-muted">{facts.invitationsSent} sent or accepted</span>}
+                  {key === "catalogue" && facts.activeProducts > 0 && <span className="mt-0.5 block text-caption text-muted">{facts.activeProducts} active</span>}
+                  {key === "team" && facts.invitationsSent > 0 && <span className="mt-0.5 block text-caption text-muted">{facts.invitationsSent} sent or accepted</span>}
                 </dt>
                 <dd><Badge variant={state.steps[key].status === "completed" ? "success" : "default"}>{statusLabels[state.steps[key].status]}</Badge></dd>
               </div>)}

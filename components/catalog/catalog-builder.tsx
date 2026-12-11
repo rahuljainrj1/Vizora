@@ -316,10 +316,10 @@ function CatalogBuilderWorkspace({
       <div className="@container flex h-full min-h-0 min-w-0 flex-col gap-3">
         <header className="flex shrink-0 flex-wrap items-end justify-between gap-3">
           <div>
-            <Link href="/catalogue" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-body hover:text-ink focus-visible:outline-2 focus-visible:outline-focus-ring">
+            <Link href="/catalogue" className="inline-flex min-h-11 items-center gap-2 text-detail font-medium text-body hover:text-ink focus-visible:outline-2 focus-visible:outline-focus-ring">
               <ArrowLeft size={16} aria-hidden="true" /> Saved catalogues
             </Link>
-            <h2 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{activeCatalog ? "Edit catalogue" : "Create catalogue"}</h2>
+            <h2 className="text-h1 font-semibold tracking-tight text-ink">{activeCatalog ? "Edit catalogue" : "Create catalogue"}</h2>
           </div>
           <Button variant="outline" size="sm" className="@4xl:hidden" onClick={() => setPreviewOpen(true)}>
             <Eye size={16} aria-hidden="true" /> Preview <Badge variant="outline">{selectedProducts.length}</Badge>
@@ -345,7 +345,7 @@ function CatalogBuilderWorkspace({
         <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]">
           <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
             <header className="shrink-0 border-b border-hairline px-4 py-3 sm:px-6">
-              <h3 id="catalogue-step-title" className="text-xl font-semibold tracking-tight text-ink">{currentStep.title}</h3>
+              <h3 id="catalogue-step-title" className="text-h3 font-semibold tracking-tight text-ink">{currentStep.title}</h3>
             </header>
 
             <div ref={stepPanel} role="region" aria-labelledby="catalogue-step-title" tabIndex={0}
@@ -383,7 +383,7 @@ function CatalogBuilderWorkspace({
                       />
                       {query && <Button size="icon" variant="ghost" className="absolute right-0 top-0" aria-label="Clear product search" onClick={() => setQuery("")}><X size={16} aria-hidden="true" /></Button>}
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-muted">
                       <span>{availableProducts.length} {availableProducts.length === 1 ? "product" : "products"}</span>
                       {selectedProducts.length === 0 && <span>Select at least one product to continue.</span>}
                     </div>
@@ -420,9 +420,9 @@ function CatalogBuilderWorkspace({
                               </span>
                             )}
                             <span className="min-w-0">
-                              <span className="line-clamp-2 break-words text-sm font-semibold text-ink">{product.name}</span>
-                              <span className="mt-1 block truncate text-xs text-muted">{product.sku}</span>
-                              {product.category?.name && <span className="mt-0.5 block truncate text-xs text-muted">{product.category.name}</span>}
+                              <span className="line-clamp-2 break-words text-detail font-semibold text-ink">{product.name}</span>
+                              <span className="mt-1 block truncate text-caption text-muted">{product.sku}</span>
+                              {product.category?.name && <span className="mt-0.5 block truncate text-caption text-muted">{product.category.name}</span>}
                             </span>
                             <span
                               className={`grid size-6 place-items-center rounded-full border ${
@@ -455,7 +455,7 @@ function CatalogBuilderWorkspace({
               {activeStep === 2 ? (
                 <div className="grid gap-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-sm text-body">Set the order customers will see.</p>
+                    <p className="text-detail text-body">Set the order customers will see.</p>
                     <Badge variant="outline">{selectedProducts.length} selected</Badge>
                   </div>
                   {selectedProducts.length ? (
@@ -484,7 +484,7 @@ function CatalogBuilderWorkspace({
                                 <p className="uppercase-label text-muted">
                                   {index + 1}. {product.sku}
                                 </p>
-                                <p className="mt-1 truncate text-sm font-semibold text-ink">
+                                <p className="mt-1 truncate text-detail font-semibold text-ink">
                                   {product.name}
                                 </p>
                               </div>
@@ -550,8 +550,8 @@ function CatalogBuilderWorkspace({
                   <div className="rounded-control border border-hairline bg-surface-soft p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <p className="text-sm font-semibold text-ink">Ready to share</p>
-                        <p className="mt-1 text-sm text-body">
+                        <p className="text-detail font-semibold text-ink">Ready to share</p>
+                        <p className="mt-1 text-detail text-body">
                           {selectedProducts.length} products in this edit
                         </p>
                       </div>
@@ -590,7 +590,7 @@ function CatalogBuilderWorkspace({
                         />
                       ) : null}
                     </div>
-                    <p className="mt-3 text-xs leading-5 text-muted">
+                    <p className="mt-3 text-caption leading-5 text-muted">
                       Creating a link saves the latest edit first. PDF export uses the
                       current product order and layouts.
                     </p>
@@ -629,7 +629,7 @@ function CatalogBuilderWorkspace({
                         />
                       </div>
                     ) : (
-                      <p className="mt-3 text-sm leading-6 text-body">
+                      <p className="mt-3 text-detail leading-6 text-body">
                         {activeCatalog
                           ? "After sharing, opens, revisits, and time spent will appear here."
                           : "Save this catalog to start tracking customer engagement."}
@@ -668,7 +668,7 @@ function CatalogBuilderWorkspace({
               <p className="uppercase-label text-muted">Catalog URL</p>
               <a
                 href={shareUrl}
-                className="mt-3 block break-all text-sm leading-6 text-ink underline-offset-4 hover:underline"
+                className="mt-3 block break-all text-detail leading-6 text-ink underline-offset-4 hover:underline"
                 target="_blank"
                 rel="noreferrer"
               >
@@ -734,7 +734,7 @@ function BuilderStepBar({
                 }`}
               >
                 <span
-                  className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${
+                  className={`grid size-6 shrink-0 place-items-center rounded-full text-caption font-semibold ${
                     isActive
                       ? "bg-accent text-on-primary"
                       : isComplete
@@ -745,7 +745,7 @@ function BuilderStepBar({
                 >
                   {isComplete ? <Check className="size-4" /> : index + 1}
                 </span>
-                <span className="min-w-0 break-words text-xs font-semibold">{step.label}</span>
+                <span className="min-w-0 break-words text-caption font-semibold">{step.label}</span>
               </button>
             </li>
           );
@@ -782,7 +782,7 @@ function BuilderPreview({
   return (
     <Card className="flex h-full min-h-0 flex-col overflow-hidden bg-surface-card">
       <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-4 py-3">
-        <h3 className="text-sm font-semibold text-ink">Customer preview</h3>
+        <h3 className="text-detail font-semibold text-ink">Customer preview</h3>
         <Badge variant="outline">{products.length} items</Badge>
       </div>
       <div role="region" aria-label="Preview cover and products" tabIndex={0}
@@ -795,19 +795,19 @@ function BuilderPreview({
               className="size-9 object-contain"
             />
           ) : (
-            <span className="grid size-9 place-items-center rounded-control bg-ink text-sm font-bold text-on-primary">
+            <span className="grid size-9 place-items-center rounded-control bg-ink text-detail font-bold text-on-primary">
               V
             </span>
           )}
-          <span className="text-right text-xs font-medium text-body">
+          <span className="text-right text-caption font-medium text-body">
             {vendor.business_name}
           </span>
         </div>
         <div className="mt-6">
-          <h3 className="mt-2 break-words text-2xl font-semibold leading-tight tracking-tight text-ink">
+          <h3 className="mt-2 break-words text-h2 font-semibold leading-tight tracking-tight text-ink">
             {title || "Untitled catalog"}
           </h3>
-          {description && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-body">{description}</p>}
+          {description && <p className="mt-3 whitespace-pre-line text-detail leading-6 text-body">{description}</p>}
         </div>
         <div className="mt-5 grid gap-4">
           {products.map((product, index) => (
@@ -818,7 +818,7 @@ function BuilderPreview({
             />
           ))}
           {!products.length ? (
-            <div className="rounded-control border border-dashed border-hairline-strong bg-surface-soft px-4 py-8 text-center text-sm text-muted">
+            <div className="rounded-control border border-dashed border-hairline-strong bg-surface-soft px-4 py-8 text-center text-detail text-muted">
               Selected products will appear here.
             </div>
           ) : null}
@@ -849,8 +849,8 @@ function PreviewProduct({
         ) : null}
         <div className="p-4">
           <p className="uppercase-label text-muted">{product.sku}</p>
-          <p className="mt-1 text-base font-semibold text-ink">{product.name}</p>
-          <p className="mt-2 text-xs text-body">Hero product</p>
+          <p className="mt-1 text-reading font-semibold text-ink">{product.name}</p>
+          <p className="mt-2 text-caption text-body">Hero product</p>
         </div>
       </div>
     );
@@ -870,8 +870,8 @@ function PreviewProduct({
         )}
         <div>
           <p className="uppercase-label text-muted">{product.sku}</p>
-          <p className="mt-1 text-sm font-semibold text-ink">{product.name}</p>
-          <p className="mt-1 text-xs text-body">Compact SKU</p>
+          <p className="mt-1 text-detail font-semibold text-ink">{product.name}</p>
+          <p className="mt-1 text-caption text-body">Compact SKU</p>
         </div>
       </div>
     );
@@ -882,7 +882,7 @@ function PreviewProduct({
       <div className="border-t border-hairline pt-4">
         <p className="uppercase-label text-muted">{product.sku}</p>
         <p className="mt-1 font-semibold text-ink">{product.name}</p>
-        <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+        <div className="mt-3 grid grid-cols-2 gap-2 text-caption">
           <div className="rounded-control border border-hairline bg-surface-soft p-2">
             <p className="uppercase-label text-muted">Material</p>
             <p className="mt-1 text-body-strong">
@@ -935,12 +935,12 @@ function Field({
 }) {
   return (
     <div className="grid gap-2">
-      <label htmlFor={id} className="text-xs font-semibold text-body-strong">
+      <label htmlFor={id} className="text-label font-semibold text-body-strong">
         {label}
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="text-xs leading-5 text-danger">
+        <p id={`${id}-error`} className="text-caption leading-5 text-danger">
           {error}
         </p>
       ) : null}
@@ -951,7 +951,7 @@ function Field({
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-lg font-bold tabular-nums text-ink">{value}</p>
+      <p className="text-h4 font-bold tabular-nums text-ink">{value}</p>
       <p className="uppercase-label mt-1 text-muted">{label}</p>
     </div>
   );

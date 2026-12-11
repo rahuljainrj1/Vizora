@@ -106,9 +106,9 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
                 const current = step === index + 1 && !allQueued;
                 const completed = step > index + 1 || allQueued;
                 return <li key={label} aria-current={current ? "step" : undefined}
-                  className={cn("flex items-center gap-2 border-b-2 pb-2.5 text-sm font-medium",
+                  className={cn("flex items-center gap-2 border-b-2 pb-2.5 text-detail font-medium",
                     current ? "border-accent text-ink" : completed ? "border-success/40 text-ink" : "border-hairline text-muted")}>
-                  <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-xs",
+                  <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-caption",
                     current ? "bg-accent-soft text-accent" : completed ? "bg-success-soft text-success" : "bg-surface-soft text-muted")}>
                     {completed ? <Check size={14} aria-label="Complete" /> : index + 1}
                   </span>
@@ -125,32 +125,32 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
               <span className="mb-1 grid size-11 place-items-center rounded-control bg-surface-card text-accent">
                 <FileUp size={21} aria-hidden="true" />
               </span>
-              <span className="text-sm font-semibold text-ink">Drag PDFs here or <span className="text-accent underline underline-offset-2">browse files</span></span>
-              <span className="text-xs text-muted">PDF only · Up to 20 MB per file</span>
+              <span className="text-detail font-semibold text-ink">Drag PDFs here or <span className="text-accent underline underline-offset-2">browse files</span></span>
+              <span className="text-caption text-muted">PDF only · Up to 20 MB per file</span>
               <input className="sr-only" type="file" multiple accept=".pdf,application/pdf" aria-label="Browse PDF files"
                 onChange={event => { if (event.target.files) add(event.target.files); event.target.value = ""; }} />
             </label>}
-            {step === 1 && issues.length > 0 && <ul role="alert" className="grid gap-1 rounded-control border border-danger/20 bg-danger-soft p-3 text-sm text-danger">
+            {step === 1 && issues.length > 0 && <ul role="alert" className="grid gap-1 rounded-control border border-danger/20 bg-danger-soft p-3 text-detail text-danger">
               {issues.map((issue, index) => <li key={index} className="break-words">{issue}</li>)}
             </ul>}
             {step === 2 && !allQueued && <fieldset disabled={busy} className="grid gap-3">
-              <legend className="text-sm font-semibold text-ink">Catalogue details <span className="font-normal text-muted">(optional)</span></legend>
-              <p className="mt-1 text-xs text-muted">These details apply to every PDF in this upload.</p>
+              <legend className="text-detail font-semibold text-ink">Catalogue details <span className="font-normal text-muted">(optional)</span></legend>
+              <p className="mt-1 text-caption text-muted">These details apply to every PDF in this upload.</p>
               <div className="grid gap-3 sm:grid-cols-2">
-                {hintFields.map(({ key, label, example }) => <label key={key} className="grid gap-1 text-sm font-medium">
+                {hintFields.map(({ key, label, example }) => <label key={key} className="grid gap-1 text-label font-medium">
                   {label}<Input name={key} value={hints[key] ?? ""} onChange={event => setHints(previous => ({ ...previous, [key]: event.target.value }))} maxLength={500} placeholder={example} />
                 </label>)}
               </div>
             </fieldset>}
             {files.length > 0 && <section aria-labelledby="upload-files-heading" className="grid gap-2">
-              <h3 id="upload-files-heading" className="text-sm font-semibold text-ink">{files.length} {files.length === 1 ? "PDF" : "PDFs"} selected</h3>
+              <h3 id="upload-files-heading" className="text-detail font-semibold text-ink">{files.length} {files.length === 1 ? "PDF" : "PDFs"} selected</h3>
               <ul aria-label="Selected PDFs" className="divide-y divide-hairline rounded-panel border border-hairline">
                 {files.map(entry => <li key={entry.id} className="grid gap-2 p-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span className="grid size-9 shrink-0 place-items-center rounded-control bg-surface-soft text-muted"><FileText size={16} aria-hidden="true" /></span>
                     <div className="min-w-0 flex-1 basis-28">
-                      <p className="break-words text-sm font-medium text-ink">{entry.file.name}</p>
-                      <p className="text-xs tabular-nums text-muted">{fileSize(entry.file.size)}</p>
+                      <p className="break-words text-detail font-medium text-ink">{entry.file.name}</p>
+                      <p className="text-caption tabular-nums text-muted">{fileSize(entry.file.size)}</p>
                     </div>
                     <Badge variant={entry.state === "failed" ? "danger" : entry.state === "queued" ? "success" : entry.state === "sending" ? "accent" : "outline"}>
                       {entry.state === "sending" ? (entry.progress === 100 ? "Queuing" : `Uploading ${entry.progress}%`) :
@@ -160,11 +160,11 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
                       aria-label={`Remove ${entry.file.name}`} onClick={() => setFiles(previous => previous.filter(file => file.id !== entry.id))}><X size={16} /></Button>}
                   </div>
                   {entry.state === "sending" && <progress aria-label={`Upload progress for ${entry.file.name}`} className="h-1.5 w-full accent-accent" max={100} value={entry.progress} />}
-                  {entry.error && <p role="alert" className="break-words text-sm text-danger">{entry.error}</p>}
+                  {entry.error && <p role="alert" className="break-words text-detail text-danger">{entry.error}</p>}
                 </li>)}
               </ul>
             </section>}
-            {step === 2 && queuedCount > 0 && <p role="status" className="flex items-center gap-2 rounded-control bg-success-soft p-3 text-sm font-medium text-success">
+            {step === 2 && queuedCount > 0 && <p role="status" className="flex items-center gap-2 rounded-control bg-success-soft p-3 text-detail font-medium text-success">
               <Check size={16} aria-hidden="true" /> {queuedCount} {queuedCount === 1 ? "PDF" : "PDFs"} queued for extraction
             </p>}
 

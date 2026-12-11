@@ -130,7 +130,7 @@ export function SessionSyncStatus() {
   const pending = queue.filter(change => !change.error);
   const failed = queue.filter(change => change.error);
   return (
-    <div className="border-b border-hairline px-4 py-2 text-sm text-muted">
+    <div className="border-b border-hairline px-4 py-2 text-detail text-muted">
       {!!pending.length && <p role="status">{pending.length} session {pending.length === 1 ? "update waiting" : "updates waiting"} to sync.</p>}
       {failed.map(change => (
         <div key={change.key} role="alert" className="flex flex-wrap gap-x-3">

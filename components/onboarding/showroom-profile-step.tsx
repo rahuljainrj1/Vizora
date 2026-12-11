@@ -76,7 +76,7 @@ export function ShowroomProfileStep({ vendor, busy, onSave }: {
 
   return <form onSubmit={submit} className="grid gap-(--vizora-section-gap)" aria-busy={busy || uploading}>
     <div className="flex flex-wrap items-center gap-4 rounded-control border border-hairline bg-surface-card px-4 py-3">
-      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-control border border-hairline bg-surface-soft text-lg font-semibold text-[var(--brand-wordmark)]">
+      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-control border border-hairline bg-surface-soft text-h4 font-semibold text-[var(--brand-wordmark)]">
         {logo ? <Image unoptimized src={logo} alt="Showroom logo" width={56} height={56} className="size-full object-contain" /> : vendor.business_name.trim().slice(0, 1).toUpperCase()}
       </div>
       <div className="min-w-0 flex-1">
@@ -84,9 +84,9 @@ export function ShowroomProfileStep({ vendor, busy, onSave }: {
         <Input id="setup-logo" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading || busy}
           onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); event.currentTarget.value = ""; }}
           className="max-w-xs border-0 bg-transparent px-0 file:me-2 file:text-accent" />
-        <p className="text-xs text-muted">JPG, PNG or WebP, up to 5 MB</p>
-        {logoError && <p role="alert" className="mt-1 text-sm text-danger">{logoError}</p>}
-        {(uploading || logoMessage) && <p role="status" className="mt-1 text-sm text-muted">{uploading ? "Uploading logo…" : logoMessage}</p>}
+        <p className="text-caption text-muted">JPG, PNG or WebP, up to 5 MB</p>
+        {logoError && <p role="alert" className="mt-1 text-detail text-danger">{logoError}</p>}
+        {(uploading || logoMessage) && <p role="status" className="mt-1 text-detail text-muted">{uploading ? "Uploading logo…" : logoMessage}</p>}
       </div>
     </div>
 

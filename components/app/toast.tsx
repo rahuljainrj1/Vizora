@@ -124,16 +124,16 @@ function ToastItem({
         )}
       />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold leading-5">{toast.title}</p>
+        <p className="text-detail font-semibold leading-5">{toast.title}</p>
         {toast.description ? (
-          <p className="mt-1 text-sm leading-5 text-muted">{toast.description}</p>
+          <p className="mt-1 text-detail leading-5 text-muted">{toast.description}</p>
         ) : null}
         {toast.progress !== undefined && <div className="mt-2 flex items-center gap-2">
           <progress className="h-1.5 min-w-0 flex-1 accent-accent" aria-label={`${toast.title} progress`} max={100} value={toast.progress} />
-          <span className="text-xs tabular-nums text-muted">{toast.progress}%</span>
+          <span className="text-caption tabular-nums text-muted">{toast.progress}%</span>
         </div>}
         {toast.action && <Link href={toast.action.href} onClick={() => onDismiss(toast.id)}
-          className="mt-2 inline-flex rounded-sm text-sm font-semibold text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus-ring">
+          className="mt-2 inline-flex rounded-sm text-detail font-semibold text-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-focus-ring">
           {toast.action.label}
         </Link>}
       </div>

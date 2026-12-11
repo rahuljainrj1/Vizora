@@ -195,9 +195,9 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
   return (
     <div className="vizora-page grid gap-(--vizora-section-gap) py-5">
     <header className="grid gap-1">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Administration</p>
-      <h2 className="text-2xl font-semibold tracking-tight sm:text-[28px]">Showroom settings</h2>
-      <p className="text-sm text-muted">Manage the business details your customers see.</p>
+      <p className="text-caption font-semibold uppercase tracking-[0.14em] text-accent">Administration</p>
+      <h2 className="text-h1 font-semibold tracking-tight">Showroom settings</h2>
+      <p className="text-detail text-muted">Manage the business details your customers see.</p>
     </header>
     <WorkspaceSplitView
       listLabel="Settings sections"
@@ -230,12 +230,12 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
                 </span>
                 <span className="min-w-0">
                   <span className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-ink">
+                    <span className="text-detail font-semibold text-ink">
                       {section.title}
                     </span>
                     {index === 0 ? <Badge variant="outline">Required</Badge> : null}
                   </span>
-                  <span className="mt-1 block text-xs leading-5 text-muted">
+                  <span className="mt-1 block text-caption leading-5 text-muted">
                     {section.description}
                   </span>
                 </span>
@@ -243,7 +243,7 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
             );
           })}
           <div className="p-4">
-            <div className="rounded-control border border-hairline bg-surface-card p-4 text-xs leading-5 text-muted">
+            <div className="rounded-control border border-hairline bg-surface-card p-4 text-caption leading-5 text-muted">
               Changes apply to future catalogs and customer-facing session details.
             </div>
           </div>
@@ -252,13 +252,13 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
       detail={
         <form onSubmit={form.handleSubmit(save)} noValidate className="grid min-h-full gap-6">
           <header className="grid gap-2">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+            <p className="text-caption font-semibold uppercase tracking-[0.12em] text-muted">
               Workspace settings
             </p>
-            <h2 className="text-2xl font-semibold tracking-[-0.02em] text-ink">
+            <h2 className="text-h2 font-semibold tracking-[-0.02em] text-ink">
               {selectedSection.title}
             </h2>
-            <p className="text-sm leading-6 text-body">
+            <p className="text-detail leading-6 text-body">
               {selectedSection.description}. Review the fields below, then save your
               changes.
             </p>
@@ -267,7 +267,7 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
           {actionError ? (
             <div
               role="alert"
-              className="rounded-control border border-danger/25 bg-danger-soft px-4 py-3 text-sm text-danger"
+              className="rounded-control border border-danger/25 bg-danger-soft px-4 py-3 text-detail text-danger"
             >
               {actionError}
             </div>
@@ -302,8 +302,8 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
                 </Field>
               </div>
               <div className="rounded-control border border-hairline bg-surface-card p-4">
-                <p className="text-sm font-medium text-ink">Catalog identity</p>
-                <p className="mt-1 text-sm leading-6 text-muted">
+                <p className="text-detail font-medium text-ink">Catalog identity</p>
+                <p className="mt-1 text-detail leading-6 text-muted">
                   Your business name is used on catalog covers, PDF exports, and shared
                   customer sessions.
                 </p>
@@ -375,20 +375,20 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
                       className="max-h-32 max-w-32 object-contain"
                     />
                   ) : (
-                    <span className="text-5xl font-bold text-muted">V</span>
+                    <span className="text-display font-bold text-muted">V</span>
                   )}
                 </div>
                 <div className="grid content-start gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-ink">Showroom logo</p>
-                    <p className="mt-1 text-sm leading-6 text-muted">
+                    <p className="text-detail font-semibold text-ink">Showroom logo</p>
+                    <p className="mt-1 text-detail leading-6 text-muted">
                       Upload a square PNG, JPG, or WebP. Large images are compressed
                       automatically.
                     </p>
                   </div>
                   <label
                     htmlFor={uploadId}
-                    className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-control border border-hairline bg-surface-soft px-4 text-sm font-semibold text-ink shadow-xs transition-colors hover:bg-surface-card focus-within:ring-2 focus-within:ring-focus-ring"
+                    className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-control border border-hairline bg-surface-soft px-4 text-label font-semibold text-ink shadow-xs transition-colors hover:bg-surface-card focus-within:ring-2 focus-within:ring-focus-ring"
                   >
                     {uploading ? (
                       <Upload className="size-4 animate-spin" aria-hidden="true" />
@@ -410,7 +410,7 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
                     />
                   </label>
                   {logoFileName ? (
-                    <p className="inline-flex items-center gap-1.5 text-xs text-success">
+                    <p className="inline-flex items-center gap-1.5 text-caption text-success">
                       <Check className="size-3.5" aria-hidden="true" />
                       {logoFileName} uploaded
                     </p>
@@ -429,14 +429,14 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
                   className="h-12 w-20 shrink-0 p-1"
                 />
               </Field>
-              <p className="-mt-2 font-mono text-xs uppercase text-body">
+              <p className="-mt-2 font-mono text-caption uppercase text-body">
                 Current accent: {brandColor || "#000000"}
               </p>
             </SettingsGroup>
           ) : null}
 
           <footer className="sticky bottom-0 z-10 flex flex-col-reverse gap-3 border-t border-hairline bg-surface-soft/95 px-1 py-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs leading-5 text-muted">
+            <p className="text-caption leading-5 text-muted">
               {form.formState.isDirty
                 ? "You have unsaved changes."
                 : "All changes are saved."}
@@ -471,8 +471,8 @@ function SettingsGroup({
           {icon}
         </span>
         <div>
-          <h3 className="text-sm font-semibold text-ink">{title}</h3>
-          <p className="mt-1 text-sm leading-6 text-muted">{description}</p>
+          <h3 className="text-detail font-semibold text-ink">{title}</h3>
+          <p className="mt-1 text-detail leading-6 text-muted">{description}</p>
         </div>
       </div>
       {children}
@@ -522,12 +522,12 @@ function Field({
       </Label>
       {control}
       {description ? (
-        <p id={descriptionId} className="text-xs leading-5 text-muted">
+        <p id={descriptionId} className="text-caption leading-5 text-muted">
           {description}
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} role="alert" className="text-sm text-danger">
+        <p id={errorId} role="alert" className="text-detail text-danger">
           {error}
         </p>
       ) : null}

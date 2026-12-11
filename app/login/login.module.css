@@ -56,8 +56,8 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: 17px;
-  font-weight: 600;
+  font-size: var(--vizora-text-reading-lg);
+  font-weight: var(--vizora-weight-semibold);
   letter-spacing: -0.01em;
   color: var(--ink);
   text-decoration: none;
@@ -83,16 +83,16 @@
 
 .heading {
   margin: 0;
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 1.2;
+  font-size: var(--vizora-text-h1);
+  font-weight: var(--vizora-weight-semibold);
+  line-height: var(--vizora-leading-display);
   letter-spacing: -0.02em;
 }
 
 .subtitle {
   margin: 8px 0 0;
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: var(--vizora-text-reading);
+  line-height: var(--vizora-leading-body);
   color: var(--muted);
 }
 
@@ -111,8 +111,8 @@
 
 .label {
   margin-bottom: 6px;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--vizora-text-detail);
+  font-weight: var(--vizora-weight-medium);
 }
 
 .input {
@@ -120,7 +120,7 @@
   height: 46px;
   padding: 0 14px;
   font: inherit;
-  font-size: 16px; /* 16px stops iOS Safari zooming on focus */
+  font-size: var(--vizora-text-input-touch);
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--line-strong);
@@ -170,8 +170,8 @@
   height: 34px;
   padding: 0 10px;
   font: inherit;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--vizora-text-detail);
+  font-weight: var(--vizora-weight-medium);
   color: var(--muted);
   background: none;
   border: 0;
@@ -191,8 +191,8 @@
 .hint,
 .fieldError {
   margin: 6px 0 0;
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: var(--vizora-text-caption);
+  line-height: var(--vizora-leading-caption);
 }
 
 .hint {
@@ -213,8 +213,8 @@
   height: 48px;
   margin-top: 6px;
   font: inherit;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--vizora-text-reading);
+  font-weight: var(--vizora-weight-semibold);
   color: var(--accent-ink);
   text-decoration: none;
   background: var(--accent);
@@ -260,13 +260,13 @@
 
 .switchRow {
   margin: 24px 0 0;
-  font-size: 14px;
+  font-size: var(--vizora-text-detail);
   color: var(--muted);
 }
 
 .switchRow a,
 .textLink {
-  font-weight: 500;
+  font-weight: var(--vizora-weight-medium);
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -294,8 +294,8 @@
   gap: 10px;
   margin-top: 20px;
   padding: 12px 14px;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: var(--vizora-text-detail);
+  line-height: var(--vizora-leading-body);
   color: var(--ink);
   background: var(--danger-bg);
   border: 1px solid var(--danger-line);
@@ -313,7 +313,7 @@
 }
 
 .noticeTitle {
-  font-weight: 600;
+  font-weight: var(--vizora-weight-semibold);
   margin-bottom: 2px !important;
 }
 
@@ -351,8 +351,8 @@
   left: -9999px;
   z-index: 50;
   padding: 10px 14px;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--vizora-text-detail);
+  font-weight: var(--vizora-weight-medium);
   color: var(--accent-ink);
   background: var(--ink);
   border-radius: 8px;
@@ -420,17 +420,17 @@
 
 .showcaseTitle {
   margin: 0;
-  font-size: clamp(28px, 2.8vw, 40px);
-  font-weight: 600;
-  line-height: 1.1;
+  font-size: var(--vizora-text-display);
+  font-weight: var(--vizora-weight-semibold);
+  line-height: var(--vizora-leading-display);
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
 .showcaseDescription {
   margin: 12px 0 0;
-  font-size: 16px;
-  line-height: 1.5;
+  font-size: var(--vizora-text-h4);
+  line-height: var(--vizora-leading-body);
   color: rgba(255, 255, 255, 0.82);
 }
 
@@ -454,12 +454,12 @@
 
 .previewTitle {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--vizora-text-detail);
+  font-weight: var(--vizora-weight-semibold);
 }
 
 .previewCount {
-  font-size: 12.5px;
+  font-size: var(--vizora-text-caption);
   color: var(--muted);
 }
 
@@ -507,12 +507,12 @@
 }
 
 .previewProductName {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--vizora-text-detail);
+  font-weight: var(--vizora-weight-medium);
 }
 
 .previewProductDetail {
-  font-size: 12.5px;
+  font-size: var(--vizora-text-caption);
   color: var(--muted);
 }
 

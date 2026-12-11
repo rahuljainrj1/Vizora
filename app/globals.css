@@ -58,6 +58,30 @@
   --shadow-sm: var(--vizora-shadow-sm);
   --shadow-panel: var(--vizora-shadow-panel);
   --shadow-overlay: var(--vizora-shadow-overlay);
+  --text-display: var(--vizora-text-display);
+  --text-display--line-height: var(--vizora-leading-display);
+  --text-h1: var(--vizora-text-h1);
+  --text-h1--line-height: var(--vizora-leading-display);
+  --text-h2: var(--vizora-text-h2);
+  --text-h2--line-height: var(--vizora-leading-heading);
+  --text-h3: var(--vizora-text-h3);
+  --text-h3--line-height: var(--vizora-leading-heading);
+  --text-h4: var(--vizora-text-h4);
+  --text-h4--line-height: var(--vizora-leading-subheading);
+  --text-reading-lg: var(--vizora-text-reading-lg);
+  --text-reading-lg--line-height: var(--vizora-leading-body);
+  --text-reading: var(--vizora-text-reading);
+  --text-reading--line-height: var(--vizora-leading-body);
+  --text-detail: var(--vizora-text-detail);
+  --text-detail--line-height: var(--vizora-leading-body);
+  --text-label: var(--vizora-text-label);
+  --text-label--line-height: var(--vizora-leading-control);
+  --text-caption: var(--vizora-text-caption);
+  --text-caption--line-height: var(--vizora-leading-caption);
+  --text-micro: var(--vizora-text-micro);
+  --text-micro--line-height: var(--vizora-leading-caption);
+  --text-action: var(--vizora-text-action);
+  --text-action--line-height: var(--vizora-leading-control);
   --font-sans: var(--font-inter);
   --font-display: var(--font-vizora-display);
 }
@@ -76,6 +100,8 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--vizora-font-body);
+  font-size: var(--vizora-text-reading);
+  line-height: var(--vizora-leading-body);
   font-weight: var(--vizora-weight-regular);
   min-height: 100vh;
   overflow-x: hidden;
@@ -100,18 +126,13 @@ body:has(.workspace-shell) {
 
 body:has(.workspace-shell) .editorial-title {
   font-family: var(--vizora-font-workspace);
-  font-weight: 600;
+  font-weight: var(--vizora-weight-semibold);
   letter-spacing: -0.025em;
 }
 
 body:has(.workspace-shell) .uppercase-label {
-  font-weight: 600;
+  font-weight: var(--vizora-weight-semibold);
   letter-spacing: 0.12em;
-}
-
-/* Preserve legacy controls while shared controls use the Tailwind reset and responsive type. */
-:is(button, input, textarea, select):not(.vizora-control) {
-  font: inherit;
 }
 
 ::selection {
@@ -131,14 +152,15 @@ body:has(.workspace-shell) .uppercase-label {
 .uppercase-label {
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--vizora-text-caption);
+  line-height: var(--vizora-leading-caption);
+  font-weight: var(--vizora-weight-bold);
 }
 
 .editorial-title {
   font-family: var(--font-display), "Iowan Old Style", Georgia, "Times New Roman",
     serif;
-  font-weight: 700;
+  font-weight: var(--vizora-weight-bold);
   letter-spacing: 0;
   text-wrap: balance;
   text-rendering: optimizeLegibility;
@@ -309,7 +331,8 @@ html:has(.customer-selection) {
   }
 
   .vizora-control {
-    font-size: var(--vizora-control-font, var(--vizora-text-sm));
+    font-size: var(--vizora-control-font, var(--vizora-text-reading));
+    line-height: var(--vizora-leading-control);
   }
 
   .vizora-touch {

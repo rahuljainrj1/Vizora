@@ -44,27 +44,27 @@ export function SessionOverview({
               className="absolute inset-0 size-full object-cover"
             />
           ) : (
-            <div className="grid h-full min-h-28 place-items-center text-xs text-body">No image</div>
+            <div className="grid h-full min-h-28 place-items-center text-caption text-body">No image</div>
           )}
         </div>
         <div className="grid min-w-0 gap-4 p-3 @md:p-4">
           <div className="grid min-w-0 gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(14rem,0.85fr)]">
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
-                <Heading className="text-base font-semibold leading-snug break-words text-ink @md:text-lg">{session.title}</Heading>
+                <Heading className="text-reading font-semibold leading-snug break-words text-ink @md:text-h4">{session.title}</Heading>
                 {activity && <Badge variant={session.status === "active" ? "accent" : "outline"}>{session.status}</Badge>}
               </div>
-              {session.customer_name && <p className="mt-1 text-sm break-words text-body">{session.customer_name}</p>}
-              <p className="mt-2 text-xs text-body">
+              {session.customer_name && <p className="mt-1 text-detail break-words text-body">{session.customer_name}</p>}
+              <p className="mt-2 text-caption text-body">
                 {session.products.length} {session.products.length === 1 ? "product" : "products"}
                 {" · "}{session.note_count} {session.note_count === 1 ? "note" : "notes"}
               </p>
               <div className="mt-3">
-                <p className="text-xs font-semibold text-body">Shortlist · {session.shortlisted_product_ids.length}</p>
+                <p className="text-caption font-semibold text-body">Shortlist · {session.shortlisted_product_ids.length}</p>
                 {shortlisted.length > 0 && (
                   <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                     {shortlisted.map((product) => (
-                      <li key={product.id} className="max-w-full text-sm break-words text-ink">{product.name}</li>
+                      <li key={product.id} className="max-w-full text-detail break-words text-ink">{product.name}</li>
                     ))}
                   </ul>
                 )}
@@ -77,7 +77,7 @@ export function SessionOverview({
                   <ActivityMetric label="Revisits" value={activity.revisit_count} />
                   <ActivityMetric label="Discussed" value={activity.discussed_product_ids.length} />
                 </dl>
-                <div className="mt-2 grid gap-1 text-xs text-body">
+                <div className="mt-2 grid gap-1 text-caption text-body">
                   <p>Created {formatDate(activity.created_at)}</p>
                   <p>{activity.last_opened_at ? `Last opened ${formatDate(activity.last_opened_at)}` : "Not opened yet"}</p>
                 </div>
@@ -94,8 +94,8 @@ export function SessionOverview({
 function ActivityMetric({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex min-w-0 flex-col-reverse">
-      <dt className="text-[11px] leading-4">{label}</dt>
-      <dd className="text-lg font-semibold tabular-nums text-ink">{value}</dd>
+      <dt className="text-caption leading-4">{label}</dt>
+      <dd className="text-h4 font-semibold tabular-nums text-ink">{value}</dd>
     </div>
   );
 }

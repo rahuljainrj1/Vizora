@@ -76,7 +76,7 @@ export function PdfDownloadButton({
   return (
     <span className="group relative inline-flex">
       {download}
-      <span className="pointer-events-none absolute -top-9 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-[4px] bg-ink px-2 py-1 text-xs font-medium text-on-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+      <span className="pointer-events-none absolute -top-9 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-[4px] bg-ink px-2 py-1 text-caption font-medium text-on-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
         {tooltipLabel ?? "Download PDF"}
       </span>
     </span>

@@ -364,24 +364,24 @@ export function CollaborativeSessionView({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="uppercase-label text-body">{vendor.business_name}</p>
-              <SelectionTitle className={cn("mt-1.5 leading-tight break-words", embedded ? "text-xl font-semibold tracking-tight sm:text-2xl" : "editorial-title text-2xl sm:text-3xl")}>
+              <SelectionTitle className={cn("mt-1.5 min-w-0 [overflow-wrap:anywhere]", embedded ? "text-h3 font-semibold tracking-tight" : "editorial-title text-h1")}>
                 {session.title}
               </SelectionTitle>
               {session.customer_name && !embedded ? (
-                <p className="mt-2 text-sm text-body">{session.customer_name}</p>
+                <p className="mt-2 text-detail text-body">{session.customer_name}</p>
               ) : null}
             </div>
             <ShareSelectionButton path={sampleSharePath} preview={setupDemo} />
           </div>
 
           {!demoPath && (
-            <div className="mt-2 text-sm text-body">
+            <div className="mt-2 text-detail text-body">
               <p role="status">{offline ? "Offline. Changes are not saved." : checking ? "Checking latest selections…" : saveStatus}</p>
               {needsRefresh && <Button variant="outline" disabled={offline || checking} onClick={() => void refreshSelection()}>Refresh selections</Button>}
             </div>
           )}
           {embedded && (
-            <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-detail">
               <SessionStat label="Products" value={products.length} />
               <SessionStat label="Shortlist" value={favoriteIds.size} />
             </dl>
@@ -419,7 +419,7 @@ export function CollaborativeSessionView({
             <p className="font-semibold">{shortlistOnly ? "Your shortlist is empty" : "No products in this selection"}</p>
             {shortlistOnly && (
               <>
-                <p className="mt-2 text-sm text-body">Save products to review them together here.</p>
+                <p className="mt-2 text-detail text-body">Save products to review them together here.</p>
                 <Button variant="outline" className="mt-4" onClick={() => setShortlistOnly(false)}>Browse products</Button>
               </>
             )}
@@ -427,7 +427,7 @@ export function CollaborativeSessionView({
         )}
         {grouped.map((group) => (
           <div key={group.name} className={cn("grid min-w-0", embedded ? "gap-2.5" : "gap-4")}>
-            <CategoryTitle className={cn("font-semibold leading-snug", embedded ? "text-sm" : "text-lg sm:text-xl")}>{group.name}</CategoryTitle>
+            <CategoryTitle className={cn("font-semibold", embedded ? "text-h4" : "text-h3")}>{group.name}</CategoryTitle>
             <div
               className={cn(
                 "grid min-w-0",
@@ -480,7 +480,7 @@ export function CollaborativeSessionView({
         embedded ? "px-3.5 py-2 sm:px-7" : "vizora-action-bar fixed inset-x-0",
       )}>
         <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", !embedded && "mx-auto max-w-5xl")}>
-          <p role="status" className="basis-full text-sm text-body sm:basis-auto sm:flex-1">{compareHint}</p>
+          <p role="status" className="basis-full text-reading text-body sm:basis-auto sm:flex-1">{compareHint}</p>
           {phoneDigits && (
             <Button asChild variant="outline" className="rounded-[4px] border-hairline-strong px-3">
               <a href={`https://wa.me/${phoneDigits}`}>
@@ -528,7 +528,7 @@ export function CollaborativeSessionView({
             tabIndex={0}
             className="vizora-table-scroll p-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:p-5"
           >
-            <table className="w-full table-fixed border-collapse text-left text-sm">
+            <table className="w-full table-fixed border-collapse text-left text-detail">
               <thead>
                 <tr className="align-top">
                   <td className="w-20 sm:w-28" />
@@ -542,7 +542,7 @@ export function CollaborativeSessionView({
                           <div className="aspect-[4/3] rounded-control bg-surface-card" />
                         )}
                         <span className="mt-2 block break-words">{product.name}</span>
-                        {product.sku && <span className="mt-1 block break-all text-xs font-normal text-body">{product.sku}</span>}
+                        {product.sku && <span className="mt-1 block break-all text-caption font-normal text-body">{product.sku}</span>}
                       </th>
                     );
                   })}
@@ -556,7 +556,7 @@ export function CollaborativeSessionView({
                   <tr key={field} className="border-t border-hairline align-top even:bg-surface-card">
                     <th scope="row" className="px-2 py-3 font-semibold sm:px-3">{label}</th>
                     {compareProducts.map((product) => (
-                      <td key={product.id} className="break-words px-2 py-3 text-body sm:px-3">{product[field] || "On request"}</td>
+                      <td key={product.id} className="px-2 py-3 text-body [overflow-wrap:anywhere] sm:px-3">{product[field] || "On request"}</td>
                     ))}
                   </tr>
                 ))}
@@ -656,13 +656,13 @@ function SessionProductCard({
           <div className="flex items-center justify-between gap-3">
             <p className="uppercase-label text-body">{product.sku}</p>
             {discussed && !compact ? (
-              <Badge variant="accent" className="rounded-full px-[9px] py-0.5 text-[11px] leading-4">
+              <Badge variant="accent" className="rounded-full px-[9px] py-0.5 text-caption leading-4">
                 <CheckCircle2 className="mr-1 h-3 w-3" />
                 Discussed
               </Badge>
             ) : null}
           </div>
-          <ProductTitle className={cn("mt-1.5 font-semibold leading-snug break-words", compact ? "text-base" : "text-lg")}>
+          <ProductTitle className={cn("mt-1.5 font-semibold leading-snug break-words", compact ? "text-reading" : "text-h4")}>
             {product.name}
           </ProductTitle>
           <div className={cn("grid grid-cols-2 gap-2", compact ? "mt-2" : "mt-3 border-t border-hairline pt-3")}>
@@ -702,7 +702,7 @@ function SessionProductCard({
         </div>
 
         {favorite && !compact && (
-          <label className="grid gap-1 text-xs font-medium text-body">
+          <label className="grid gap-1 text-label font-medium text-body">
             Decision
             <select aria-label={`Decision for ${product.name}`} className="min-h-10 rounded-control border border-hairline bg-surface-card px-2"
               disabled={pending} value={decision} onChange={(event) => onDecision(event.target.value as CustomerDecision)}>
@@ -710,19 +710,19 @@ function SessionProductCard({
             </select>
           </label>
         )}
-        {eventError && <p role="alert" className="text-xs text-destructive">{eventError}</p>}
+        {eventError && <p role="alert" className="text-caption text-destructive">{eventError}</p>}
         {onRetry && <Button variant="outline" size="sm" disabled={retryDisabled} onClick={onRetry}>Retry change</Button>}
 
         {!compact && (
           <details className="border-t border-hairline">
-            <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-body hover:text-ink">
+            <summary className="min-h-11 cursor-pointer py-3 text-detail font-semibold text-body hover:text-ink">
               Details and notes{notes.length > 0 ? ` (${notes.length})` : ""}
             </summary>
             <div className="grid gap-3 pb-1">
-              {product.description && <p className="text-sm leading-6 text-body">{product.description}</p>}
+              {product.description && <p className="text-reading text-body">{product.description}</p>}
               {product.tags.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                {product.tags.map((tag) => <Badge key={tag} variant="outline" className="rounded-full px-[9px] py-0.5 text-[11px] leading-4">{tag}</Badge>)}
+                {product.tags.map((tag) => <Badge key={tag} variant="outline" className="rounded-full px-[9px] py-0.5 text-caption leading-4">{tag}</Badge>)}
                 </div>
               )}
               <Button variant="outline" aria-pressed={discussed} className={cn(productToggle, "justify-self-start px-3")} disabled={pending} onClick={onDiscussed}>
@@ -730,7 +730,7 @@ function SessionProductCard({
                 Discussed
               </Button>
               {notes.slice(-2).map((note, index) => (
-                <p key={`${note}-${index}`} className="text-sm leading-6 break-words text-body">{note}</p>
+                <p key={`${note}-${index}`} className="text-detail leading-6 break-words text-body">{note}</p>
               ))}
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                 <Textarea
@@ -772,7 +772,7 @@ function ComparisonLine({
   return (
     <div>
       <p className="uppercase-label text-body">{label}</p>
-      <p className="mt-1 text-sm text-body-strong">{value || "On request"}</p>
+      <p className="mt-1 text-detail text-body-strong">{value || "On request"}</p>
     </div>
   );
 }

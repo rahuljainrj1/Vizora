@@ -105,32 +105,32 @@ export function EstimateReconciliation({ api, vendorId, review, onReview, onSave
   return (
     <section aria-label="Review estimate changes" className="grid gap-4 rounded-panel border border-hairline bg-surface-soft p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold text-ink">Review estimate changes</h3>
+        <h3 className="text-h4 font-semibold text-ink">Review estimate changes</h3>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void reload()}>Reload review</Button>
           <Button size="sm" variant="ghost" disabled={busy} onClick={onClose}>Close review</Button>
         </div>
       </div>
-      {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
-      {message && <p role="status" className="text-sm text-ink">{message}</p>}
-      {outdated && <p className="text-sm text-muted">Reload the review before applying more changes.</p>}
-      {!review.editable && <p className="text-sm text-muted">This estimate is read-only.</p>}
-      {!itemsWithDifferences.length && <p className="text-sm text-muted">No selection differences to review.</p>}
+      {failure && <p role="alert" className="text-detail text-destructive">{failure}</p>}
+      {message && <p role="status" className="text-detail text-ink">{message}</p>}
+      {outdated && <p className="text-detail text-muted">Reload the review before applying more changes.</p>}
+      {!review.editable && <p className="text-detail text-muted">This estimate is read-only.</p>}
+      {!itemsWithDifferences.length && <p className="text-detail text-muted">No selection differences to review.</p>}
       <fieldset disabled={busy || outdated || !review.editable} className="grid min-w-0 gap-3">
         {itemsWithDifferences.map((item) => (
           <article key={item.productId} aria-label={item.name} className="grid gap-2 rounded-control border border-hairline bg-surface-card p-3">
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="font-semibold">{item.name}</h4>
-              {item.category && <span className="text-xs text-muted">{item.category}</span>}
+              {item.category && <span className="text-caption text-muted">{item.category}</span>}
               <Badge variant={item.status === "confirmed" && !item.question ? "accent" : "outline"}>{statusLabels[item.status]}</Badge>
               {item.reviewed && <Badge variant="outline">{item.excludedFromEstimate ? "Excluded from this estimate" : "Reviewed"}</Badge>}
             </div>
-            <ul className="flex flex-wrap gap-2 text-sm text-body">
+            <ul className="flex flex-wrap gap-2 text-detail text-body">
               {item.differences.map((difference) => <li key={difference} className="rounded-control bg-surface-soft px-2 py-1">{difference}</li>)}
             </ul>
-            {item.question && <p className="whitespace-pre-wrap break-words text-sm"><strong>Unresolved question</strong> · {item.question}</p>}
+            {item.question && <p className="whitespace-pre-wrap break-words text-detail"><strong>Unresolved question</strong> · {item.question}</p>}
             {item.lines.map((line) => (
-              <div key={line.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <div key={line.id} className="flex flex-wrap items-center gap-2 text-detail">
                 <span>{line.name}{line.sku && ` · ${line.sku}`}</span>
                 {line.reviewed && <Badge variant="outline">Kept in estimate</Badge>}
                 {line.stale && <Button size="sm" variant="outline" disabled={queuedLines.has(line.id)}
@@ -166,7 +166,7 @@ export function EstimateReconciliation({ api, vendorId, review, onReview, onSave
             <h4 className="font-semibold">Changes to apply</h4>
             <ul className="grid gap-1">
               {staged.map(({ label }, index) => (
-                <li key={index} className="flex flex-wrap items-center gap-2 text-sm">
+                <li key={index} className="flex flex-wrap items-center gap-2 text-detail">
                   {label}
                   <Button variant="ghost" size="sm" aria-label={`Undo ${label}`} onClick={() => {
                     requestId.current = null;
@@ -180,7 +180,7 @@ export function EstimateReconciliation({ api, vendorId, review, onReview, onSave
         )}
       </fieldset>
       {!!review.history.length && (
-        <details className="text-sm">
+        <details className="text-detail">
           <summary className="cursor-pointer font-medium">Reconciliation history</summary>
           <ul className="mt-2 grid gap-2">
             {review.history.map((entry) => (
@@ -222,14 +222,14 @@ function PriceForm({ item, product, replacements, onStage, onCancel, disabled }:
   return (
     <form onSubmit={submit} className="grid gap-2 border-t border-hairline pt-3 sm:grid-cols-2">
       {!!replacements.length && (
-        <div className="grid gap-1 text-sm">Replace estimate item
+        <div className="grid gap-1 text-detail">Replace estimate item
           <OptionSelect label="Replace estimate item" disabled={disabled} value={lineId || "add"} onValueChange={setLineId}
             options={[{ value: "add", label: "Add as a new line" }, ...replacements.map((line) => ({
               value: line.id, label: line.sku ? `${line.name} · ${line.sku}` : line.name,
             }))]} />
         </div>
       )}
-      <div className="grid gap-1 text-sm">Finish
+      <div className="grid gap-1 text-detail">Finish
         <OptionSelect label="Finish" placeholder="Choose a finish" disabled={disabled} value={variantId}
           onValueChange={(value) => { setVariantId(value); setEnteredSku(""); setUnitPrice(""); }}
           options={[
@@ -237,10 +237,10 @@ function PriceForm({ item, product, replacements, onStage, onCancel, disabled }:
             ...product.variants.map(({ id, label, sku }) => ({ value: id, label: sku ? `${label} · ${sku}` : label })),
           ]} />
       </div>
-      {variantId && !sku && <label className="grid gap-1 text-sm">SKU
+      {variantId && !sku && <label className="grid gap-1 text-label">SKU
         <Input required maxLength={120} value={enteredSku} onChange={(event) => setEnteredSku(event.target.value)} />
       </label>}
-      <label className="grid gap-1 text-sm">Unit price
+      <label className="grid gap-1 text-label">Unit price
         <Input required inputMode="decimal" pattern="[0-9]{1,8}(\.[0-9]{1,4})?" value={unitPrice}
           onChange={(event) => setUnitPrice(event.target.value)} />
       </label>

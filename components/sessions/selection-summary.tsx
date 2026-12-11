@@ -73,12 +73,12 @@ export function SelectionSummary({ vendorId, sessionId, products }: {
           </Button>
         ))}
       </div>
-      {summary.isPending && <p role="status" className="text-sm text-muted">Loading selections…</p>}
-      {summary.isError && <p role="alert" className="text-sm text-destructive">{summary.data ? "Showing previously loaded selections. Refresh to check for changes." : "Couldn’t load selections. Try refreshing."}</p>}
-      {summary.isSuccess && !groups.size && <p className="text-sm text-muted">No products match this filter.</p>}
+      {summary.isPending && <p role="status" className="text-detail text-muted">Loading selections…</p>}
+      {summary.isError && <p role="alert" className="text-detail text-destructive">{summary.data ? "Showing previously loaded selections. Refresh to check for changes." : "Couldn’t load selections. Try refreshing."}</p>}
+      {summary.isSuccess && !groups.size && <p className="text-detail text-muted">No products match this filter.</p>}
       {[...groups].map(([category, entries]) => (
         <div key={category} className="grid gap-2">
-          <h4 className="text-sm font-semibold text-body">{category}</h4>
+          <h4 className="text-detail font-semibold text-body">{category}</h4>
           <ul className="divide-y divide-hairline rounded-control border border-hairline bg-surface-soft">
             {entries.map(({ row, product }) => {
               const image = product.images.find((entry) => entry.is_primary) ?? product.images[0];
@@ -86,10 +86,10 @@ export function SelectionSummary({ vendorId, sessionId, products }: {
                 <li key={row.id} className="flex gap-3 p-3">
                   {image ? <img alt="" src={image.public_url} className="size-12 shrink-0 rounded-control object-cover" /> :
                     <div aria-hidden="true" className="size-12 shrink-0 rounded-control bg-surface-card" />}
-                  <div className="grid min-w-0 flex-1 gap-2 text-sm">
+                  <div className="grid min-w-0 flex-1 gap-2 text-detail">
                     <div className="flex flex-wrap items-center gap-2">
                       <strong>{product.name}</strong>
-                      {product.sku && <span className="text-xs text-muted">{product.sku}</span>}
+                      {product.sku && <span className="text-caption text-muted">{product.sku}</span>}
                       <Badge variant={row.status === "confirmed" ? "accent" : "outline"}>{statusLabels[row.status]}</Badge>
                       {!row.selected && <Badge variant="outline">Outside shortlist</Badge>}
                       <Badge variant="outline">{row.included ? "Included in latest estimate" : "Not included in latest estimate"}</Badge>
@@ -137,13 +137,13 @@ function SalesNoteEditor({ row, productName, path, vendorId, onSaved }: {
 
   return (
     <details>
-      <summary className="w-fit cursor-pointer text-xs text-accent underline">Edit sales notes</summary>
+      <summary className="w-fit cursor-pointer text-caption text-accent underline">Edit sales notes</summary>
       <form className="mt-2 grid gap-2" onSubmit={(event) => void save(event)}>
-        <label className="grid gap-1 text-xs font-medium">Internal salesperson note
+        <label className="grid gap-1 text-label font-medium">Internal salesperson note
           <Textarea aria-label={`Internal salesperson note for ${productName}`} rows={2} maxLength={4000} value={salesNote}
             disabled={saving} onChange={(event) => setSalesNote(event.target.value)} />
         </label>
-        <label className="grid gap-1 text-xs font-medium">Unresolved question
+        <label className="grid gap-1 text-label font-medium">Unresolved question
           <Textarea aria-label={`Unresolved question for ${productName}`} rows={2} maxLength={4000} value={question}
             disabled={saving} onChange={(event) => setQuestion(event.target.value)} />
         </label>

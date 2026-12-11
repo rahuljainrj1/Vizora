@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 function Table({ className, stackOnTouch = false, ...props }: ComponentProps<"table"> & { stackOnTouch?: boolean }) {
   return (
     <div className="vizora-table-scroll relative w-full">
-      <table role={stackOnTouch ? "table" : undefined} className={cn("w-full caption-bottom text-sm", stackOnTouch && "vizora-stack-table", className)} {...props} />
+      <table role={stackOnTouch ? "table" : undefined} className={cn("w-full caption-bottom text-detail", stackOnTouch && "vizora-stack-table", className)} {...props} />
     </div>
   );
 }
@@ -22,7 +22,7 @@ function TableRow({ className, ...props }: ComponentProps<"tr">) {
 }
 
 function TableHead({ className, ...props }: ComponentProps<"th">) {
-  return <th className={cn("h-9 px-3 text-left align-middle font-medium", className)} {...props} />;
+  return <th className={cn("h-9 px-3 text-left align-middle text-caption font-medium", className)} {...props} />;
 }
 
 function TableCell({ className, label, children, ...props }: ComponentProps<"td"> & { label?: string }) {

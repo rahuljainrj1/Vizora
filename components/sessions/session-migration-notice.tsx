@@ -10,17 +10,17 @@ export function SessionMigrationNotice({ message }: { message?: string }) {
       </div>
       <div>
         <p className="uppercase-label text-muted">MVP2 database migration needed</p>
-        <h2 className="editorial-title mt-2 text-3xl leading-[1.08]">
+        <h2 className="editorial-title mt-2 text-h1 leading-[1.08]">
           Create the session tables in Supabase
         </h2>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-body">
+        <p className="mt-3 max-w-2xl text-detail leading-6 text-body">
           The collaborative session UI is installed, but Supabase does not yet
           have the new `sessions`, `session_products`, and `session_events`
           tables. Run `supabase/migrations/20260528000000_mvp2_sessions.sql`
           in the connected Supabase project, then refresh this page.
         </p>
         {message ? (
-          <p className="mt-3 rounded-[6px] border border-hairline bg-surface-card p-3 text-xs text-body">
+          <p className="mt-3 rounded-[6px] border border-hairline bg-surface-card p-3 text-caption text-body">
             {message}
           </p>
         ) : null}

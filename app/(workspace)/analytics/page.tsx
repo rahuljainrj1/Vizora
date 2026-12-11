@@ -37,14 +37,14 @@ export default async function AnalyticsPage() {
         <header className="flex flex-wrap items-end justify-between gap-3">
 
           <div>
-            <h2 className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Analytics</h2>
-            <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Showroom conversion velocity, deal size, and product selection trends.</p>
+            <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Analytics</h2>
+            <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Showroom conversion velocity, deal size, and product selection trends.</p>
           </div>
 
         </header>
 
         {!insights && (
-          <p role="alert" className="rounded-panel border border-danger/20 bg-danger-soft p-3 text-sm text-danger">
+          <p role="alert" className="rounded-panel border border-danger/20 bg-danger-soft p-3 text-detail text-danger">
             Couldn’t load analytics. Refresh the page to try again.
           </p>
         )}
@@ -52,11 +52,11 @@ export default async function AnalyticsPage() {
         <dl aria-label="Showroom analytics summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {metrics.map(({ label, value, note, of }) => (
             <Card key={label} className="min-w-0 p-4 sm:p-5">
-              <dt className="text-xs font-medium text-muted">{label}</dt>
-              <dd className="mt-3 text-2xl font-semibold tabular-nums sm:text-3xl">
+              <dt className="text-caption font-medium text-muted">{label}</dt>
+              <dd className="mt-3 text-h2 font-semibold tabular-nums sm:text-h1">
                 {value === undefined ? "—" : number.format(value)}
               </dd>
-              <dd className="mt-1 text-xs text-muted">
+              <dd className="mt-1 text-caption text-muted">
                 {of ? (note ? `${note} ${of}` : "—") : note}
               </dd>
             </Card>
@@ -66,12 +66,12 @@ export default async function AnalyticsPage() {
         <div className="grid gap-4 xl:grid-cols-2">
           <Card>
             <CardHeader className="border-b border-hairline p-4 sm:px-5 sm:py-4">
-              <CardTitle className="text-sm">Session activity</CardTitle>
+              <CardTitle className="text-detail">Session activity</CardTitle>
             </CardHeader>
             <CardContent className="p-4 sm:p-5">
               {hasActivity ? (
                 <>
-                  <div className="mb-4 flex gap-4 text-xs text-muted">
+                  <div className="mb-4 flex gap-4 text-caption text-muted">
                     <span className="inline-flex items-center gap-2"><i className="size-2 rounded-sm bg-ink/25" />Started</span>
                     <span className="inline-flex items-center gap-2"><i className="size-2 rounded-sm bg-accent" />Viewed</span>
                     <span className="ml-auto tabular-nums">Peak {number.format(peak)} a day</span>
@@ -94,13 +94,13 @@ export default async function AnalyticsPage() {
                       ))}
                     </ul>
                   </div>
-                  <div className="mt-2 flex justify-between text-[11px] text-muted">
+                  <div className="mt-2 flex justify-between text-caption text-muted">
                     <span>{formatDay(trend[0].date)}</span>
                     <span>{formatDay(trend[trend.length - 1].date)}</span>
                   </div>
                 </>
               ) : (
-                <p className="text-sm text-muted">
+                <p className="text-detail text-muted">
                   {insights ? (
                     <>No sessions yet. <Link className="font-medium text-ink underline underline-offset-2" href="/sessions">Start a session</Link> and share it with a customer to see activity here.</>
                   ) : "Activity is unavailable."}
@@ -112,8 +112,8 @@ export default async function AnalyticsPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-hairline p-4 sm:px-5 sm:py-4">
               <div>
-                <CardTitle className="text-sm">Most shortlisted products</CardTitle>
-                <p className="mt-1 text-xs text-muted">Number of customer sessions that shortlisted each product</p>
+                <CardTitle className="text-detail">Most shortlisted products</CardTitle>
+                <p className="mt-1 text-caption text-muted">Number of customer sessions that shortlisted each product</p>
               </div>
               <Button asChild variant="ghost" size="sm">
                 <Link href="/products">Products <ArrowUpRight size={14} aria-hidden="true" /></Link>
@@ -124,7 +124,7 @@ export default async function AnalyticsPage() {
                 <ol className="grid gap-4">
                   {products.map(p => (
                     <li key={p.id}>
-                      <div className="mb-1.5 flex justify-between gap-3 text-xs">
+                      <div className="mb-1.5 flex justify-between gap-3 text-caption">
                         <Link className="min-w-0 truncate font-medium hover:underline" href={`/products?product=${p.id}`}>{p.name}</Link>
                         <span className="shrink-0 font-semibold tabular-nums">{number.format(p.count)}</span>
                       </div>
@@ -135,7 +135,7 @@ export default async function AnalyticsPage() {
                   ))}
                 </ol>
               ) : (
-                <p className="text-sm text-muted">
+                <p className="text-detail text-muted">
                   {insights ? "No shortlists yet. Products customers shortlist will rank here." : "Product interest is unavailable."}
                 </p>
               )}

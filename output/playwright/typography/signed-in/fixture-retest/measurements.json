@@ -1,0 +1,890 @@
+{
+  "products": {
+    "status": 200,
+    "hydrated": true,
+    "path": "/products",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Product Catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Product Catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Product Catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Product Catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Product Catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Product Catalogue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Product Catalogue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Product Catalogue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Product Catalogue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Product Catalogue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Product Catalogue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "catalogue": {
+    "status": 200,
+    "hydrated": true,
+    "path": "/catalogue",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "product-management": {
+    "status": 200,
+    "hydrated": true,
+    "path": "/products/manage",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "26px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "26px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "26px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "catalogue-alias": {
+    "status": 200,
+    "hydrated": true,
+    "path": "/catalogue",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "sessions": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "product-form": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "session-detail": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "settings": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  }
+}

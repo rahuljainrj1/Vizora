@@ -36,8 +36,8 @@ export default async function TeamPage() {
         <header className="flex flex-wrap items-end justify-between gap-3">
          
           <div>
-        <h2 className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Team</h2>
-        <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Showroom consultants and active permissions.</p>
+        <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Team</h2>
+        <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Showroom consultants and active permissions.</p>
       </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link className={btnSecondary} href={inviteHref}><UserPlus size={14} aria-hidden="true" /> Invite members</Link>
@@ -46,15 +46,15 @@ export default async function TeamPage() {
 
         <Card className="overflow-hidden">
           <CardContent className="p-0">
-            <Table stackOnTouch aria-label="Showroom team" className="w-full desktop:min-w-[680px] border-collapse text-left text-xs">
-                <thead className="bg-surface-card text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+            <Table stackOnTouch aria-label="Showroom team" className="w-full desktop:min-w-[680px] border-collapse text-left text-caption">
+                <thead className="bg-surface-card text-caption font-semibold uppercase tracking-[0.1em] text-muted">
                   <tr role="row">{columns.map(column => <th role="columnheader" key={column} scope="col" className="px-4 py-3 sm:px-5">{column}</th>)}</tr>
                 </thead>
                 <tbody role="rowgroup" className="divide-y divide-hairline">
                   {members.map(([name, stats]) => <tr role="row" key={name} className="hover:bg-surface-card">
                     <TableCell label="Member" className="px-4 py-3.5 sm:px-5">
                       <div className="flex items-center gap-3">
-                        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-card text-[11px] font-semibold text-muted ring-1 ring-hairline">{initials(name)}</span>
+                        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-card text-caption font-semibold text-muted ring-1 ring-hairline">{initials(name)}</span>
                         <span className="min-w-0 truncate font-semibold">{name}</span>
                       </div>
                     </TableCell>
@@ -64,8 +64,8 @@ export default async function TeamPage() {
                     <TableCell label="Status" className="px-4 py-3.5 sm:px-5"><Badge variant={stats.active > 0 ? "accent" : "outline"}>{stats.active > 0 ? "Active" : "Idle"}</Badge></TableCell>
                   </tr>)}
                   {!members.length && <tr role="row"><td role="cell" colSpan={columns.length} className="px-5 py-12 text-center">
-                    <p className="text-sm font-medium text-ink">No team members yet</p>
-                    <p className="mt-1 text-xs text-muted">Invite your showroom staff so sessions can be assigned to them.</p>
+                    <p className="text-detail font-medium text-ink">No team members yet</p>
+                    <p className="mt-1 text-caption text-muted">Invite your showroom staff so sessions can be assigned to them.</p>
                     <Button asChild size="sm" className="mt-4"><Link href={inviteHref}><UserPlus size={14} aria-hidden="true" /> Invite members</Link></Button>
                   </td></tr>}
                 </tbody>

@@ -1,7 +1,6 @@
 @media (width >= 1025px) {
   .vizora-responsive {
     --vizora-compact-size: var(--vizora-compact-size-desktop);
-    --vizora-compact-text: var(--vizora-compact-text-desktop);
     --vizora-page-gutter: var(--vizora-space-6);
     --vizora-section-gap: var(--vizora-space-4);
     --vizora-form-columns: 2;

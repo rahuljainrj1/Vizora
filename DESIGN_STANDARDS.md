@@ -49,3 +49,29 @@ Use the existing Button `compact` and `chip` sizes for dense toolbar actions. Th
 4. Check the page at 480/481px and 1024/1025px, a narrow mobile viewport and a wide desktop. Verify keyboard access, dialog and drawer behavior, readable labels and local scrolling. Check both workspace themes when changing colour tokens.
 
 Migrate existing routes incrementally. Preserve their behavior and APIs. Avoid creating a second theme or a page-local copy of the token system.
+
+## Typography
+
+Use the shared type roles from [tokens.css](app/tokens.css), exposed as Tailwind utilities in [globals.css](app/globals.css). The sizes below are in CSS pixels at the default root size. Tokens use rem so browser text preferences carry through to every viewport, including portaled dialogs and menus.
+
+| Role | Utility | Desktop | Tablet | Mobile | Line height | Typical weight |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Display | `text-display` | 40 | 36 | 32 | 1.20 | 600 |
+| Page title | `text-h1` | 32 | 30 | 28 | 1.20 | 600 |
+| Section heading | `text-h2` | 26 | 24 | 24 | 1.25 | 600 |
+| Subsection heading | `text-h3` | 21 | 20 | 20 | 1.25 | 600 |
+| Card heading | `text-h4` | 18 | 18 | 18 | 1.30 | 600 |
+| Lead text | `text-reading-lg` | 17 | 17 | 17 | 1.50 | 400 |
+| Body | `text-reading` | 15 | 15 | 16 | 1.50 | 400 |
+| Compact body and table data | `text-detail` | 14 | 14 | 14 | 1.50 | 400 |
+| Form and navigation label | `text-label` | 14 | 14 | 14 | 1.40 | 500 |
+| Button | `text-action` | 14 | 14 | 14 | 1.40 | 600 |
+| Input and select trigger | `vizora-control` | 15 | 16 | 16 | 1.40 | 400 |
+| Caption and column header | `text-caption` | 13 | 13 | 13 | 1.45 | 400–500 |
+| Nonessential metadata | `text-micro` | 12 | 12 | 12 | 1.45 | 400 |
+
+- Mobile is below 481px, tablet is 481px to below 1025px, and desktop starts at 1025px. Heading sizes step at the band boundaries. Body copy increases on mobile, and labels, actions and data keep predictable sizes.
+- Use heading tags for document structure and utility classes for visual roles. Let titles and product names wrap, and give flexible children enough room to shrink. Use the existing stacked table and local scroll patterns for data that needs more width.
+- Use 400 for reading, 500 for labels or secondary emphasis, and 600 for headings, actions and key values. Reserve 700 for exceptional emphasis. The existing application, workspace and editorial font families carry through the scale.
+- Use readable detail or body text for descriptions, helper copy, form errors and decision-related values. Captions suit table headers and secondary context. The 12px micro role is reserved for nonessential chart ticks and similar peripheral metadata.
+- Marketing display compositions, illustrative mock interfaces and fixed-format PDFs have their own display typography. Use the shared reading and control roles for live marketing copy and actions.

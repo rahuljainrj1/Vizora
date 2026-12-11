@@ -35,8 +35,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     return <WorkspacePage title="Dashboard">
       <div className="mx-auto grid w-full max-w-4xl gap-5 px-4 py-8 sm:px-8 sm:py-12">
         <div>
-          <h2 className="text-3xl font-semibold tracking-tight">Welcome to {context.vendor.business_name}</h2>
-          <p className="mt-2 text-sm text-body">Start a customer session to create and share your first product selection.</p>
+          <h2 className="text-h1 font-semibold tracking-tight">Welcome to {context.vendor.business_name}</h2>
+          <p className="mt-2 text-detail text-body">Start a customer session to create and share your first product selection.</p>
         </div>
         <Card className="grid gap-4 p-5 sm:p-6">
           <div><CardTitle>Your first customer visit</CardTitle><CardDescription className="mt-1">Add the customer’s details and choose products for their selection.</CardDescription></div>
@@ -72,7 +72,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <WorkspacePage title="Dashboard">
       <div className={`vizora-page vizora-dashboard-page ${styles.dashboard}`}>
-        {!insights && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-danger/20 bg-danger-soft p-3 text-sm text-danger">
+        {!insights && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-danger/20 bg-danger-soft p-3 text-detail text-danger">
           <p>Couldn’t load showroom activity.</p>
           <Button asChild size="sm" variant="outline"><a href={days === 30 ? "/dashboard" : `/dashboard?days=${days}`}>Retry</a></Button>
         </div>}
@@ -142,7 +142,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
 
         {reviewCount > 0 && <Card className="flex flex-wrap items-center justify-between gap-2 p-3">
-          <p className="px-1 text-sm">{count.format(reviewCount)} imported {reviewCount === 1 ? "product needs" : "products need"} review.</p>
+          <p className="px-1 text-detail">{count.format(reviewCount)} imported {reviewCount === 1 ? "product needs" : "products need"} review.</p>
           <Button size="sm" variant="outline" asChild><Link href="/catalogue?tab=review">Review products</Link></Button>
         </Card>}
       </div>

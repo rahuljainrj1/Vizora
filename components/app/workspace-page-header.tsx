@@ -28,7 +28,7 @@ export function WorkspacePageHeader({
       {backHref ? (
         <Link
           href={backHref}
-          className="group -ml-2 mb-1 inline-flex min-h-11 items-center gap-1.5 rounded-control px-2 text-sm font-medium text-body transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+          className="group -ml-2 mb-1 inline-flex min-h-11 items-center gap-1.5 rounded-control px-2 text-detail font-medium text-body transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
         >
           <ArrowLeft
             className="size-4 transition-transform duration-150 group-hover:-translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
@@ -41,7 +41,7 @@ export function WorkspacePageHeader({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="min-w-0 text-balance break-words text-2xl font-semibold leading-8 tracking-[-0.02em] text-ink sm:text-[28px] sm:leading-9">
+            <h1 className="min-w-0 text-balance break-words text-h1 font-semibold tracking-[-0.02em] text-ink">
               {title}
             </h1>
             {meta ? (
@@ -50,7 +50,7 @@ export function WorkspacePageHeader({
           </div>
 
           {description ? (
-            <p className="mt-1 max-w-2xl text-pretty text-sm leading-6 text-body">
+            <p className="mt-1 max-w-2xl text-pretty text-reading text-body">
               {description}
             </p>
           ) : null}

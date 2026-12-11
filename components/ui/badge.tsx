@@ -11,7 +11,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-badge border px-2.5 py-1 text-[11px] font-semibold leading-4 tracking-[0.01em]",
+        "inline-flex items-center rounded-badge border px-2.5 py-1 text-caption font-semibold tracking-[0.01em]",
         variant === "default" &&
           "border-hairline bg-surface-card text-body-strong",
         variant === "outline" && "border-hairline bg-transparent text-body",

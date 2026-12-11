@@ -1,0 +1,899 @@
+{
+  "catalogue": {
+    "status": 200,
+    "path": "/catalogue",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search saved catalogues 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search saved catalogues 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search saved catalogues 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search saved catalogues 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search saved catalogues 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search saved catalogues 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search saved catalogues 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search saved catalogues 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search saved catalogues 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search saved catalogues 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search saved catalogues 13px"
+        ],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "catalogue-documents": {
+    "status": 200,
+    "path": "/catalogue",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "PDF imports",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "PDF imports",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "PDF imports",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "PDF imports",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "PDF imports",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "PDF imports",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "PDF imports",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "PDF imports",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "PDF imports",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "PDF imports",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "PDF imports",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "dashboard": {
+    "status": 200,
+    "path": "/dashboard",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "catalogue-review": {
+    "status": 200,
+    "path": "/catalogue",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Review queue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search candidates 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Review queue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search candidates 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Review queue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search candidates 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Review queue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search candidates 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Review queue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search candidates 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Review queue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search candidates 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Review queue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search candidates 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Review queue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search candidates 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Review queue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search candidates 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Review queue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search candidates 13px"
+        ],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Review queue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [
+          "Search candidates 13px"
+        ],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "catalogue-alias": {
+    "error": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation"
+  },
+  "products": {
+    "error": "TimeoutError: page.goto: Timeout 90000ms exceeded."
+  },
+  "product-form": {
+    "error": "TimeoutError: page.goto: Timeout 90000ms exceeded."
+  },
+  "product-management": {
+    "error": "TimeoutError: page.goto: Timeout 90000ms exceeded."
+  },
+  "catalogue-layouts": {
+    "error": "TimeoutError: page.goto: Timeout 90000ms exceeded."
+  },
+  "session-detail": {
+    "error": "TimeoutError: page.screenshot: Timeout 15000ms exceeded."
+  },
+  "sessions": {
+    "error": "TimeoutError: page.screenshot: Timeout 15000ms exceeded."
+  },
+  "catalogue-builder": {
+    "error": "TimeoutError: page.screenshot: Timeout 15000ms exceeded."
+  },
+  "estimates": {
+    "error": "TimeoutError: page.goto: Timeout 90000ms exceeded."
+  },
+  "session-create": {
+    "error": "TimeoutError: page.goto: Timeout 90000ms exceeded."
+  },
+  "worksheet": {
+    "error": "TimeoutError: page.goto: Timeout 90000ms exceeded."
+  }
+}

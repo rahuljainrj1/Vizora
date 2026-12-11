@@ -26,7 +26,7 @@ export function CardTitle({
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn("text-lg font-semibold leading-6 tracking-[-0.02em] text-ink", className)}
+      className={cn("text-h4 font-semibold leading-6 tracking-[-0.02em] text-ink", className)}
       {...props}
     />
   );
@@ -36,7 +36,7 @@ export function CardDescription({
   className,
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("text-sm leading-6 text-muted", className)} {...props} />;
+  return <p className={cn("text-detail leading-6 text-muted", className)} {...props} />;
 }
 
 export function CardContent({

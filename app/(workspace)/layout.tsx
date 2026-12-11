@@ -20,7 +20,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
     <QueryProvider key={`${vendor.id}:${access}`} scope={vendor.id} access={access}>
       <WorkspaceRoleProvider initialRole={role} salesMember={salesMember}>
         <div className="workspace-shell min-h-screen bg-surface-soft text-ink has-[[data-catalogue-scroll]]:min-h-0">
-          <a href="#workspace-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-hairline focus:bg-surface-soft focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-ink">
+          <a href="#workspace-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-hairline focus:bg-surface-soft focus:px-4 focus:py-3 focus:text-detail focus:font-semibold focus:text-ink">
             Skip to workspace content
           </a>
           <WorkspaceFrame businessName={vendor.business_name || "My showroom"} userName={vendor.contact_name} initialDark={theme?.value === "dark"}>

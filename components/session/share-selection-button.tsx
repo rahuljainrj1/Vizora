@@ -62,7 +62,7 @@ export function ShareSelectionButton({ path, preview = false }: { path?: string;
               </Button>
             )}
           </div>
-          <p role="status" className="text-sm text-body">{feedback}</p>
+          <p role="status" className="text-detail text-body">{feedback}</p>
         </div>
       </DialogContent>
     </Dialog>

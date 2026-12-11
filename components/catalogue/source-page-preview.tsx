@@ -30,18 +30,18 @@ export function SourcePagePreview({ documentId, pageCount, initialPage = 1, init
   const previewUrl = links?.previewUrl;
 
   return <>
-    <div className="mb-2 flex flex-wrap justify-between gap-2 text-sm">
+    <div className="mb-2 flex flex-wrap justify-between gap-2 text-detail">
       <h3 className="font-semibold">Source page {page}</h3>
       {originalUrl && <a className="underline" href={`${originalUrl}#page=${page}`} target="_blank" rel="noreferrer">Open original PDF</a>}
     </div>
     {pageCount > 1 && <div className="mb-2 flex items-center gap-2">
       <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous page</Button>
-      <span className="text-xs">{page} / {pageCount}</span>
+      <span className="text-caption">{page} / {pageCount}</span>
       <Button size="sm" variant="outline" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>Next page</Button>
     </div>}
     {previewUrl
       ? <a href={previewUrl} target="_blank" rel="noreferrer"><img className="w-full border border-hairline object-contain" src={previewUrl} alt={`Preview of page ${page}`} /></a>
-      : <p className="text-sm text-muted">{pageQuery.isFetching ? "Loading preview…" :
+      : <p className="text-detail text-muted">{pageQuery.isFetching ? "Loading preview…" :
           originalUrl ? "Preview unavailable. Open the original PDF to inspect this page." : "Source page unavailable."}</p>}
   </>;
 }

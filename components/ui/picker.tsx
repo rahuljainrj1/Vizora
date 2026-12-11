@@ -54,10 +54,10 @@ export function Picker({
           aria-label={label}
         >
           <span className="min-w-0">
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+            <span className="block text-caption font-semibold uppercase tracking-[0.14em] text-muted">
               {label}
             </span>
-            <span className="mt-0.5 block truncate text-[15px] font-medium text-ink">
+            <span className="mt-0.5 block truncate text-reading font-medium text-ink">
               {selected?.label ?? placeholder}
             </span>
           </span>
@@ -86,14 +86,14 @@ export function Picker({
               }}
               aria-pressed={active}
               className={cn(
-                "flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-surface-card focus-visible:outline-2 focus-visible:outline-accent",
+                "flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-detail transition-colors hover:bg-surface-card focus-visible:outline-2 focus-visible:outline-accent",
                 active ? "bg-accent-soft text-ink" : "text-body",
               )}
             >
               <span className="min-w-0">
                 <span className="block truncate font-medium">{option.label}</span>
                 {option.meta ? (
-                  <span className="mt-0.5 block text-xs text-muted">
+                  <span className="mt-0.5 block text-caption text-muted">
                     {option.meta}
                   </span>
                 ) : null}

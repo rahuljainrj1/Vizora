@@ -216,7 +216,7 @@ function WorkspaceShell({ businessName, userName, userImage, dark, toggleTheme, 
           {pathname?.startsWith("/dashboard") && <DashboardTopbarActions />}
           {!pathname?.startsWith("/dashboard") && <WorkspaceTopbarActions />}
         </header>
-        {!online && <p role="status" className="border-b border-hairline px-4 py-2 text-sm text-muted">
+        {!online && <p role="status" className="border-b border-hairline px-4 py-2 text-detail text-muted">
           Offline. Previously loaded data may be available.
         </p>}
         <SessionSyncStatus />
@@ -237,8 +237,8 @@ function WorkspaceTopbarActions() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64 p-3">
-        <DropdownMenuLabel className="px-1 text-sm font-semibold">Notifications</DropdownMenuLabel>
-        <p className="px-1 pb-1 pt-2 text-xs text-muted">You’re all caught up.</p>
+        <DropdownMenuLabel className="px-1 text-detail font-semibold">Notifications</DropdownMenuLabel>
+        <p className="px-1 pb-1 pt-2 text-caption text-muted">You’re all caught up.</p>
       </DropdownMenuContent>
     </DropdownMenu>
     <Button asChild variant="ink" className={styles.headerAction}>
@@ -286,7 +286,7 @@ function AccountMenu({ businessName, userName, userImage, dark, toggleTheme, sid
   const avatar = (size: string) => (
     <Avatar className={size}>
       {userImage ? <AvatarImage src={userImage} alt="" /> : null}
-      <AvatarFallback className="bg-accent-soft text-xs font-semibold text-accent">
+      <AvatarFallback className="bg-accent-soft text-caption font-semibold text-accent">
         {initials || <UserRound size={16} aria-hidden="true" />}
       </AvatarFallback>
     </Avatar>
@@ -312,7 +312,7 @@ function AccountMenu({ businessName, userName, userImage, dark, toggleTheme, sid
             )}
           >
             {avatar("size-8 shrink-0 border border-hairline")}
-            {sidebar ? <span className={styles.sidebarAccountMeta}><span className="block truncate text-xs font-semibold text-ink">{userName?.trim() || "Account"}</span><span className="block truncate text-[10px] text-muted">{role === "owner" ? "Showroom Owner" : "Sales"}</span></span> : <span className="hidden text-xs font-medium sm:inline">{role === "owner" ? "Owner view" : "Sales view"}</span>}
+            {sidebar ? <span className={styles.sidebarAccountMeta}><span className="block truncate text-label font-semibold text-ink">{userName?.trim() || "Account"}</span><span className="block truncate text-caption text-muted">{role === "owner" ? "Showroom Owner" : "Sales"}</span></span> : <span className="hidden text-label font-medium sm:inline">{role === "owner" ? "Owner view" : "Sales view"}</span>}
             <ChevronDown size={14} aria-hidden="true" className={cn("shrink-0 text-muted", !sidebar && "hidden sm:block")} />
           </button>
         </DropdownMenuTrigger>
@@ -320,34 +320,34 @@ function AccountMenu({ businessName, userName, userImage, dark, toggleTheme, sid
           <DropdownMenuLabel className="flex items-center gap-3 px-3 py-3 font-normal">
             {avatar("size-10 shrink-0")}
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-ink">{displayName}</p>
-              <p className="truncate text-xs text-muted">
+              <p className="truncate text-detail font-semibold text-ink">{displayName}</p>
+              <p className="truncate text-caption text-muted">
                 {userName ? `${businessName} · ` : ""}{role === "owner" ? "Owner" : "Sales"}
               </p>
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator className="-mx-2 my-2 h-px bg-hairline" />
-          {!salesMember && <DropdownMenuItem disabled={isRolePending} onSelect={() => setRole(role === "owner" ? "sales" : "owner")} className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-sm text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
+          {!salesMember && <DropdownMenuItem disabled={isRolePending} onSelect={() => setRole(role === "owner" ? "sales" : "owner")} className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-detail text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
             <ArrowLeftRight size={16} aria-hidden="true" /> Switch to {role === "owner" ? "Sales" : "Owner"}
           </DropdownMenuItem>}
           {role === "owner" ? (
-            <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-sm text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
+            <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-detail text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
               <Link href="/settings" aria-current={pathname === "/settings" ? "page" : undefined}>
                 <Settings size={16} aria-hidden="true" /> Account settings
               </Link>
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem disabled className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-sm text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
+            <DropdownMenuItem disabled className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-detail text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
               <Settings size={16} aria-hidden="true" /> Account settings
               <Lock size={12} aria-label="Owner only" className="ml-auto" />
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem onSelect={toggleTheme} className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-sm text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
+          <DropdownMenuItem onSelect={toggleTheme} className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-detail text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
             {dark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
             {dark ? "Light theme" : "Dark theme"}
           </DropdownMenuItem>
           <DropdownMenuSeparator className="-mx-2 my-2 h-px bg-hairline" />
-          <DropdownMenuItem onSelect={() => logoutForm.current?.requestSubmit()} className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-sm text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
+          <DropdownMenuItem onSelect={() => logoutForm.current?.requestSubmit()} className="cursor-pointer gap-3 rounded-md px-3 py-2.5 text-detail text-ink focus:bg-accent-soft focus:text-ink data-[highlighted]:bg-accent-soft data-[disabled]:opacity-50">
             <LogOut size={16} aria-hidden="true" /> Sign out
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -379,7 +379,7 @@ function WorkspaceNavigation({ counts, rail = false, onNavigate, account, collap
       </div>
       <div className={cn(styles.navigationList, "min-h-0 flex-1 overflow-y-auto px-3 py-4")}>
         {navSections.filter(section => !salesMember || section.label === "Workspace").map(section => <section key={section.label} className="mb-5 last:mb-0">
-          {!rail && <h2 className="mb-2 px-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">{section.label}</h2>}
+          {!rail && <h2 className="mb-2 px-2.5 text-caption font-semibold uppercase tracking-[0.14em] text-muted">{section.label}</h2>}
           <ul className={cn("flex flex-col gap-1", styles.navigationItems)}>
         {section.items.filter(item => salesMember ? isSalesWorkspacePath(item.href) : role === "owner" || !isOwnerOnlyWorkspacePath(item.href)).map(item => {
           const active = pathname === item.href || pathname?.startsWith(`${item.href}/`)
@@ -395,7 +395,7 @@ function WorkspaceNavigation({ counts, rail = false, onNavigate, account, collap
                     aria-current={active ? "page" : undefined}
                     onClick={onNavigate}
                     className={cn(
-                      "group relative flex min-h-11 items-center gap-2.5 rounded-control px-2.5 text-sm transition-colors motion-reduce:transition-none",
+                      "group relative flex min-h-11 items-center gap-2.5 rounded-control px-2.5 text-detail transition-colors motion-reduce:transition-none",
                       styles.navigationItem,
                       active
                         ? "font-semibold text-ink"
@@ -410,7 +410,7 @@ function WorkspaceNavigation({ counts, rail = false, onNavigate, account, collap
                         aria-hidden="true"
                         className={cn(
                           styles.label,
-                          "shrink-0 text-[11px] font-medium tabular-nums text-muted",
+                          "shrink-0 text-caption font-medium tabular-nums text-muted",
                         )}
                       >
                         {count}

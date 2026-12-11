@@ -1,0 +1,3205 @@
+{
+  "catalogue": {
+    "status": 200,
+    "path": "/catalogue",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Saved catalogues",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Saved catalogues",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "dashboard": {
+    "status": 200,
+    "path": "/dashboard",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "catalogue-review": {
+    "status": 200,
+    "path": "/catalogue",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Review queue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Review queue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Review queue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Review queue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Review queue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Review queue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Review queue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Review queue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Review queue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Review queue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Review queue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "catalogue-documents": {
+    "status": 200,
+    "path": "/catalogue",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "PDF imports",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "PDF imports",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "PDF imports",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "PDF imports",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "PDF imports",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "PDF imports",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "PDF imports",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "PDF imports",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "PDF imports",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "PDF imports",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "PDF imports",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "catalogue-alias": {
+    "error": "Error: page.evaluate: Execution context was destroyed, most likely because of a navigation"
+  },
+  "product-management": {
+    "status": 200,
+    "path": "/products/manage",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "No matching products",
+            "18px"
+          ],
+          [
+            "No products in this view",
+            "18px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Copy SKU 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Copy SKU 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Copy SKU 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Copy SKU 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Copy SKU 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Copy SKU 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "24px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Copy SKU 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "26px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Copy SKU 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "26px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Copy SKU 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Natural White Oak Wide Panel with Wire-Brushed Matte Finish",
+            "26px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Copy SKU 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "products": {
+    "status": 200,
+    "path": "/products",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Product Catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Product Catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Product Catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Product Catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Product Catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Product Catalogue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Product Catalogue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Product Catalogue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Product Catalogue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Product Catalogue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Product Catalogue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "product-form": {
+    "status": 200,
+    "path": "/products/manage",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Add product",
+            "16px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Add product",
+            "16px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Add product",
+            "16px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Add product",
+            "16px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Add product",
+            "15px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Add product",
+            "15px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Add product",
+            "15px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Add product",
+            "15px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Add product",
+            "15px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Add product",
+            "15px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "catalogue-layouts": {
+    "status": 200,
+    "path": "/catalog/layouts",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Editorial Full Bleed",
+            "24px"
+          ],
+          [
+            "Linear Bronze Railing",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Editorial Full Bleed",
+            "24px"
+          ],
+          [
+            "Linear Bronze Railing",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Editorial Full Bleed",
+            "24px"
+          ],
+          [
+            "Linear Bronze Railing",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Editorial Full Bleed",
+            "24px"
+          ],
+          [
+            "Linear Bronze Railing",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Editorial Full Bleed",
+            "24px"
+          ],
+          [
+            "Linear Bronze Railing",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Editorial Full Bleed",
+            "24px"
+          ],
+          [
+            "Linear Bronze Railing",
+            "36px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Editorial Full Bleed",
+            "24px"
+          ],
+          [
+            "Linear Bronze Railing",
+            "36px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Editorial Full Bleed",
+            "24px"
+          ],
+          [
+            "Linear Bronze Railing",
+            "36px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Editorial Full Bleed",
+            "26px"
+          ],
+          [
+            "Linear Bronze Railing",
+            "40px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Editorial Full Bleed",
+            "26px"
+          ],
+          [
+            "Linear Bronze Railing",
+            "40px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Editorial Full Bleed",
+            "26px"
+          ],
+          [
+            "Linear Bronze Railing",
+            "40px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "catalogue-builder": {
+    "status": 200,
+    "path": "/catalog/create-catalog",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Create catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Create catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Create catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Create catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Create catalogue",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Create catalogue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Create catalogue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Create catalogue",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Create catalogue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Create catalogue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Create catalogue",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "sessions": {
+    "status": 200,
+    "path": "/sessions",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Sessions",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Sessions",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Sessions",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Sessions",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Sessions",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Sessions",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Sessions",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Sessions",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Sessions",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Sessions",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Sessions",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "session-detail": {
+    "status": 200,
+    "path": "/sessions",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Overview 13px",
+          "Selections 13px",
+          "Estimates 13px",
+          "Activity 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Overview 13px",
+          "Selections 13px",
+          "Estimates 13px",
+          "Activity 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Overview 13px",
+          "Selections 13px",
+          "Estimates 13px",
+          "Activity 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Overview 13px",
+          "Selections 13px",
+          "Estimates 13px",
+          "Activity 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Overview 13px",
+          "Selections 13px",
+          "Estimates 13px",
+          "Activity 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Overview 13px",
+          "Selections 13px",
+          "Estimates 13px",
+          "Activity 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Overview 13px",
+          "Selections 13px",
+          "Estimates 13px",
+          "Activity 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Overview 13px",
+          "Selections 13px",
+          "Estimates 13px",
+          "Activity 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Overview 13px",
+          "Selections 13px",
+          "Estimates 13px",
+          "Activity 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Overview 13px",
+          "Selections 13px",
+          "Estimates 13px",
+          "Activity 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Kitchen redesign and finishes consultation",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [
+          "Overview 13px",
+          "Selections 13px",
+          "Estimates 13px",
+          "Activity 13px"
+        ],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "estimates": {
+    "status": 200,
+    "path": "/estimates",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Estimates",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Estimates",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Estimates",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Estimates",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Estimates",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Estimates",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Estimates",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Estimates",
+            "20px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Estimates",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Estimates",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Estimates",
+            "21px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "session-create": {
+    "status": 200,
+    "path": "/sessions/create",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Session data unavailable",
+            "18px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "worksheet": {
+    "status": 200,
+    "path": "/sessions/ff6d7e56-825a-4742-82c4-815b9a497536/estimates/d55e9555-565c-4829-aae4-a02ed1a5c05c",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Estimate EST-27",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [
+          [
+            "Estimate EST-27",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [
+          [
+            "Estimate EST-27",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [
+          [
+            "Estimate EST-27",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [
+          [
+            "Estimate EST-27",
+            "28px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [
+          [
+            "Estimate EST-27",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [
+          [
+            "Estimate EST-27",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [
+          [
+            "Estimate EST-27",
+            "30px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Estimate EST-27",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Estimate EST-27",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ],
+          [
+            "Estimate EST-27",
+            "32px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "settings": {
+    "status": 200,
+    "path": "/settings",
+    "results": [
+      {
+        "width": 320,
+        "doc": 320,
+        "headings": [
+          [
+            "Settings unavailable",
+            "18px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 360,
+        "doc": 360,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 390,
+        "doc": 390,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 430,
+        "doc": 430,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 480,
+        "doc": 480,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 481,
+        "doc": 481,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 768,
+        "doc": 768,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1024,
+        "doc": 1024,
+        "headings": [],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1025,
+        "doc": 1025,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1280,
+        "doc": 1280,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      },
+      {
+        "width": 1440,
+        "doc": 1440,
+        "headings": [
+          [
+            "Workspace",
+            "13px"
+          ],
+          [
+            "Insights",
+            "13px"
+          ],
+          [
+            "Administration",
+            "13px"
+          ]
+        ],
+        "tiny": [],
+        "labels": [],
+        "actions": [],
+        "fields": [],
+        "out": [],
+        "clipped": []
+      }
+    ]
+  },
+  "administration": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "team": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "team-invite": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "analytics": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "projects": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "studio": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "studio-editor": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "onboarding": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "live-customer": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  },
+  "live-comparison": {
+    "error": "TimeoutError: page.goto: Timeout 180000ms exceeded."
+  }
+}

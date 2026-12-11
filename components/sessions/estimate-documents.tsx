@@ -41,7 +41,7 @@ export function EstimateDocuments({ path, vendorId, version, documents, blocked 
   }
 
   return (
-    <section aria-label="Estimate PDFs" className="grid gap-2 text-sm">
+    <section aria-label="Estimate PDFs" className="grid gap-2 text-detail">
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" loading={generating} disabled={!!blocked || generating}
           onClick={() => void generate()}>Generate PDF</Button>

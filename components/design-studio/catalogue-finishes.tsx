@@ -17,7 +17,7 @@ function ProductDetails({ product }: { product: CatalogueProduct }) {
     ["Manufacturer", product.manufacturer],
   ];
   return (
-    <details className="text-xs">
+    <details className="text-caption">
       <summary className="cursor-pointer font-medium">Details for {product.name}</summary>
       {product.description && <p className="mt-2">{product.description}</p>}
       <dl className="mt-2 grid gap-1">
@@ -76,30 +76,30 @@ export function CatalogueFinishes({ surface, selected, pending, onSelect }: {
         <option value="">All compatible categories</option>
         {categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
       </Select>
-      {result?.key !== key && <p role="status" className="text-xs text-muted">Loading catalogue finishes…</p>}
-      {result?.key === key && !page && <div className="grid gap-2 text-xs" role="alert">
+      {result?.key !== key && <p role="status" className="text-caption text-muted">Loading catalogue finishes…</p>}
+      {result?.key === key && !page && <div className="grid gap-2 text-caption" role="alert">
         Catalogue finishes could not be loaded.
         <Button type="button" size="sm" variant="outline" onClick={() => setRetry(retry + 1)}>Retry catalogue</Button>
       </div>}
-      {page && !page.products.length && <p className="text-xs text-muted">No matching catalogue products for this surface.</p>}
+      {page && !page.products.length && <p className="text-caption text-muted">No matching catalogue products for this surface.</p>}
       {page?.products.map((product) => {
         const options = catalogueOptions(product, surface);
         const image = product.assets.find(({ asset_type, url }) =>
           url && (asset_type === "photograph" || asset_type === "material_sample"))?.url ?? options[0]?.material.maps.albedo;
         return (
-          <article key={product.id} className="grid gap-2 rounded-control border border-hairline p-2.5 text-sm">
+          <article key={product.id} className="grid gap-2 rounded-control border border-hairline p-2.5 text-detail">
             <div className="flex gap-2">
               {/* Signed catalogue images are loaded directly from their authorized URLs. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {image && <img src={image} alt={product.name} loading="lazy" className="size-14 shrink-0 rounded border border-hairline object-cover" />}
               <div>
                 <p className="font-semibold">{product.name}</p>
-                <p className="text-xs text-muted">{[product.brand || product.manufacturer, product.collection, product.sku].filter(Boolean).join(" · ")}</p>
-                <p className="text-xs text-muted">{[product.material_type, product.catalogue_attributes?.finish || product.finish_color].filter(Boolean).join(" · ")}</p>
+                <p className="text-caption text-muted">{[product.brand || product.manufacturer, product.collection, product.sku].filter(Boolean).join(" · ")}</p>
+                <p className="text-caption text-muted">{[product.material_type, product.catalogue_attributes?.finish || product.finish_color].filter(Boolean).join(" · ")}</p>
               </div>
             </div>
             <ProductDetails product={product} />
-            {!options.length && <p className="text-xs text-muted">Unavailable in 3D. Requires texture preparation.</p>}
+            {!options.length && <p className="text-caption text-muted">Unavailable in 3D. Requires texture preparation.</p>}
             {options.map(({ reference, material, variant, asset }) => {
               const applied = selected?.materialId === material.id && selected.productId === product.id && selected.variantId === reference.variantId;
               return (
@@ -108,7 +108,7 @@ export function CatalogueFinishes({ surface, selected, pending, onSelect }: {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {image !== material.maps.albedo && <img src={material.maps.albedo} alt="" loading="lazy"
                       className="size-9 shrink-0 rounded border border-hairline object-cover" />}
-                    <details className="min-w-0 text-xs">
+                    <details className="min-w-0 text-caption">
                       <summary className="cursor-pointer">{variant?.label ?? "Material asset"}</summary>
                       <p className="break-all">Asset {asset.id}</p>
                       {asset.asset_metadata.sourceDocumentId && <p className="break-all">Source document {asset.asset_metadata.sourceDocumentId}</p>}

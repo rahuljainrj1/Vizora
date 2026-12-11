@@ -281,7 +281,7 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
             <div className="sticky top-0 z-10 space-y-3 border-b border-hairline bg-surface-soft/95 p-4 backdrop-blur-md">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <p className="text-sm font-semibold text-ink">
+                  <p className="text-detail font-semibold text-ink">
                     {filteredProducts.length} {filteredProducts.length === 1 ? "product" : "products"}
                   </p>
                   {!isOwner ? <Badge variant="outline">Read-only</Badge> : null}
@@ -290,7 +290,7 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
                   <button
                     type="button"
                     onClick={clearFilters}
-                    className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-xs font-semibold text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-action font-semibold text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     <X className="size-3.5" aria-hidden="true" />
                     Clear
@@ -369,17 +369,17 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
-                        <span className="truncate text-xs font-semibold text-muted">
+                        <span className="truncate text-caption font-semibold text-muted">
                           {product.sku}
                         </span>
                         {product.featured ? (
                           <Star className="size-3.5 shrink-0 fill-accent text-accent" aria-label="Featured" />
                         ) : null}
                       </span>
-                      <span className="mt-1 block truncate text-sm font-semibold text-ink">
+                      <span className="mt-1 block truncate text-detail font-semibold text-ink">
                         {product.name}
                       </span>
-                      <span className="mt-1 block truncate text-xs text-muted">
+                      <span className="mt-1 block truncate text-caption text-muted">
                         {product.category?.name ?? "Uncategorized"}
                         {product.options.length ? ` · ${product.options.length} finishes` : ""}
                       </span>
@@ -421,10 +421,10 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
                       </Badge>
                     ) : null}
                   </div>
-                  <h2 className="mt-2 text-2xl font-semibold leading-tight tracking-[-0.025em] text-ink">
+                  <h2 className="mt-2 text-h2 font-semibold leading-tight tracking-[-0.025em] text-ink">
                     {selectedProduct.name}
                   </h2>
-                  <p className="mt-2 text-sm text-muted">
+                  <p className="mt-2 text-detail text-muted">
                     {selectedProduct.category?.name ?? "Uncategorized"}
                   </p>
                 </div>
@@ -459,7 +459,7 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
                     <div className="grid size-full place-items-center text-muted">
                       <div className="text-center">
                         <ImageIcon className="mx-auto size-8" aria-hidden="true" />
-                        <p className="mt-3 text-sm">No product image</p>
+                        <p className="mt-3 text-detail">No product image</p>
                       </div>
                     </div>
                   )}
@@ -493,14 +493,14 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
 
               <section aria-labelledby="product-specifications" className="grid gap-3">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 id="product-specifications" className="text-sm font-semibold text-ink">
+                  <h3 id="product-specifications" className="text-detail font-semibold text-ink">
                     Specifications
                   </h3>
                   <button
                     type="button"
                     disabled={!selectedProduct.sku}
                     onClick={() => { if (selectedProduct.sku) void copy(selectedProduct.sku, selectedProduct.id, "SKU copied"); }}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-xs font-medium text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-action font-medium text-body hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     {copiedKey === selectedProduct.id ? (
                       <Check className="size-3.5 text-success" aria-hidden="true" />
@@ -518,8 +518,8 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
                     ["Updated", formatDate(selectedProduct.updated_at)],
                   ].map(([label, value]) => (
                     <div key={label} className="min-w-0 bg-surface-soft p-3.5">
-                      <dt className="text-xs text-muted">{label}</dt>
-                      <dd className="mt-1 truncate text-sm font-medium text-ink" title={value ?? undefined}>
+                      <dt className="text-caption text-muted">{label}</dt>
+                      <dd className="mt-1 text-detail font-medium text-ink [overflow-wrap:anywhere]" title={value ?? undefined}>
                         {value || "—"}
                       </dd>
                     </div>
@@ -529,8 +529,8 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
 
               {selectedProduct.description ? (
                 <section className="grid gap-2">
-                  <h3 className="text-sm font-semibold text-ink">Description</h3>
-                  <p className="whitespace-pre-line text-sm leading-6 text-body">
+                  <h3 className="text-detail font-semibold text-ink">Description</h3>
+                  <p className="whitespace-pre-line text-detail leading-6 text-body">
                     {selectedProduct.description}
                   </p>
                 </section>
@@ -538,7 +538,7 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
 
               {selectedProduct.tags.length ? (
                 <section className="grid gap-3">
-                  <h3 className="text-sm font-semibold text-ink">Tags</h3>
+                  <h3 className="text-detail font-semibold text-ink">Tags</h3>
                   <div className="flex flex-wrap gap-2">
                     {selectedProduct.tags.map((productTag) => (
                       <Badge key={productTag} variant="outline">
@@ -550,7 +550,7 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
               ) : null}
 
               <section className="grid gap-3">
-                <h3 className="text-sm font-semibold text-ink">Finish options</h3>
+                <h3 className="text-detail font-semibold text-ink">Finish options</h3>
                 {selectedProduct.options.length ? (
                   <div className="grid gap-2 sm:grid-cols-2">
                     {selectedProduct.options.map((option) => {
@@ -575,10 +575,10 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
                             ) : null}
                           </span>
                           <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium text-ink">
+                            <span className="block truncate text-detail font-medium text-ink">
                               {option.label}
                             </span>
-                            <span className="mt-0.5 block truncate text-xs text-muted">
+                            <span className="mt-0.5 block truncate text-caption text-muted">
                               {option.finish_color || "Finish option"}
                             </span>
                           </span>
@@ -587,7 +587,7 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
                     })}
                   </div>
                 ) : (
-                  <p className="rounded-control border border-dashed border-hairline bg-surface-soft p-4 text-sm text-muted">
+                  <p className="rounded-control border border-dashed border-hairline bg-surface-soft p-4 text-detail text-muted">
                     No finish options added for this SKU.
                   </p>
                 )}
@@ -595,7 +595,7 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
 
               {isOwner ? (
                 <footer className="flex flex-col gap-3 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs text-muted">Changes the order used across workspace lists.</p>
+                  <p className="text-caption text-muted">Changes the order used across workspace lists.</p>
                   <div className="flex gap-2">
                     <Button
                       variant="outline"

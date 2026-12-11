@@ -35,27 +35,27 @@ export function ProductOverview({ active, archived, stats, loading, error, retry
 
   return (
     <section aria-labelledby="product-overview-title" className="@container grid gap-4">
-      <h2 id="product-overview-title" className="text-lg font-semibold tracking-tight">Product overview</h2>
+      <h2 id="product-overview-title" className="text-h4 font-semibold tracking-tight">Product overview</h2>
 
       <Card>
         <dl className="grid grid-cols-2 @sm:grid-cols-3">
           {[["Active products", active], ["Archived products", archived]].map(([label, count], index) => (
             <div key={label} className={index ? "min-w-0 border-l border-hairline p-3" : "min-w-0 p-3"}>
-              <dt className="text-xs font-medium text-muted">{label}</dt>
-              <dd className="mt-1 text-xl font-semibold tabular-nums">{typeof count === "number" ? formatCount.format(count) : "—"}</dd>
+              <dt className="text-caption font-medium text-muted">{label}</dt>
+              <dd className="mt-1 text-h3 font-semibold tabular-nums">{typeof count === "number" ? formatCount.format(count) : "—"}</dd>
             </div>
           ))}
           <div className="col-span-2 min-w-0 border-t border-hairline p-3 @sm:col-span-1 @sm:border-t-0 @sm:border-l">
-            <dt className="text-xs font-medium text-muted">Avg. products per catalogue</dt>
-            <dd className="mt-1 text-xl font-semibold tabular-nums">
+            <dt className="text-caption font-medium text-muted">Avg. products per catalogue</dt>
+            <dd className="mt-1 text-h3 font-semibold tabular-nums">
               {typeof stats?.averageProductsPerCatalogue === "number" ? formatAverage.format(stats.averageProductsPerCatalogue) : "—"}
             </dd>
-            {stats && !stats.catalogueCount && <dd className="mt-1 text-xs text-muted">No saved catalogues</dd>}
+            {stats && !stats.catalogueCount && <dd className="mt-1 text-caption text-muted">No saved catalogues</dd>}
           </div>
         </dl>
       </Card>
 
-      {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-danger/20 bg-danger-soft p-3 text-sm text-danger">
+      {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-danger/20 bg-danger-soft p-3 text-detail text-danger">
         <p>Couldn’t refresh SKU statistics.</p><Button size="sm" variant="outline" onClick={retry}>Retry</Button>
       </div>}
       {loading && !stats && <div role="status" className="grid gap-3">
@@ -72,8 +72,8 @@ export function ProductOverview({ active, archived, stats, loading, error, retry
           </CardHeader>
           <CardContent className="grid gap-4 px-3 pb-4 sm:px-5">
             <dl className="grid grid-cols-2 gap-3">
-              <div><dt className="text-xs font-medium text-muted">SKUs added</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{formatCount.format(added)}</dd></div>
-              <div><dt className="text-xs font-medium text-muted">Average per day</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{formatAverage.format(added / stats.daily.length)}</dd></div>
+              <div><dt className="text-caption font-medium text-muted">SKUs added</dt><dd className="mt-1 text-h2 font-semibold tabular-nums">{formatCount.format(added)}</dd></div>
+              <div><dt className="text-caption font-medium text-muted">Average per day</dt><dd className="mt-1 text-h2 font-semibold tabular-nums">{formatAverage.format(added / stats.daily.length)}</dd></div>
             </dl>
             {added > 0 ? (
               <ul aria-label="New SKUs by day" className="flex h-16 items-end gap-px border-b border-hairline sm:gap-1">
@@ -82,7 +82,7 @@ export function ProductOverview({ active, archived, stats, loading, error, retry
                   <span aria-hidden="true" className={day.count > 0 ? "w-full rounded-t-sm bg-accent" : "w-full bg-hairline"} style={{ height: day.count > 0 ? `${64 * day.count / peak}px` : "2px" }} />
                 </li>)}
               </ul>
-            ) : <p className="text-sm text-muted">No SKUs added in this period.</p>}
+            ) : <p className="text-detail text-muted">No SKUs added in this period.</p>}
           </CardContent>
         </Card>
 
@@ -99,7 +99,7 @@ export function ProductOverview({ active, archived, stats, loading, error, retry
           <CardContent className="px-3 pb-4 sm:px-5">
             {breakdown.length ? <ul aria-label={`Active SKUs by ${groupLabel?.toLowerCase()}`} className="space-y-3">
               {breakdown.map(({ label, count }) => <li key={label} className="grid gap-1.5">
-                <div className="flex items-start justify-between gap-2 text-sm">
+                <div className="flex items-start justify-between gap-2 text-detail">
                   <span className="min-w-0 break-words">{label}</span>
                   <span className="shrink-0 font-medium tabular-nums">{formatCount.format(count)}</span>
                 </div>
@@ -107,7 +107,7 @@ export function ProductOverview({ active, archived, stats, loading, error, retry
                   <div className="h-full rounded-full bg-accent" style={{ width: `${100 * count / largestGroup}%` }} />
                 </div>
               </li>)}
-            </ul> : <p className="text-sm text-muted">No active SKUs.</p>}
+            </ul> : <p className="text-detail text-muted">No active SKUs.</p>}
           </CardContent>
         </Card>
       </>}

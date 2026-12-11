@@ -44,8 +44,8 @@ export function SessionEstimates({ sessionId, vendorId }: { sessionId: string; v
 
   return (
     <section aria-label="Estimates" className="grid gap-2">
-      {drafts.isPaused && <p role="status" className="text-sm text-muted">Offline. Reconnect to check the latest estimates.</p>}
-      {drafts.isPending && !drafts.isPaused && <p role="status" className="text-sm text-muted">Loading estimates…</p>}
+      {drafts.isPaused && <p role="status" className="text-detail text-muted">Offline. Reconnect to check the latest estimates.</p>}
+      {drafts.isPending && !drafts.isPaused && <p role="status" className="text-detail text-muted">Loading estimates…</p>}
       {drafts.isError && <ErrorState title="Couldn’t load estimates" description="Try loading the estimate list again." onRetry={() => void drafts.refetch()} />}
       {drafts.data && !drafts.isError && !drafts.isPaused && (
         <div className="flex flex-wrap items-center gap-2">
@@ -60,13 +60,13 @@ export function SessionEstimates({ sessionId, vendorId }: { sessionId: string; v
           </Button>
         </div>
       )}
-      {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
+      {failure && <p role="alert" className="text-detail text-destructive">{failure}</p>}
       {drafts.data?.length === 0 && (
-        <Card className="p-4 text-sm text-muted">No estimates have been created for this session.</Card>
+        <Card className="p-4 text-detail text-muted">No estimates have been created for this session.</Card>
       )}
       {!!drafts.data?.length && (
         <Card className="mt-2 overflow-hidden">
-          <h3 className="border-b border-hairline px-4 py-3 text-sm font-semibold">Estimate revisions</h3>
+          <h3 className="border-b border-hairline px-4 py-3 text-detail font-semibold">Estimate revisions</h3>
           <ul className="divide-y divide-hairline">
             {drafts.data.map((draft, index) => (
               <li key={draft.id}>
@@ -76,20 +76,20 @@ export function SessionEstimates({ sessionId, vendorId }: { sessionId: string; v
                   className="flex items-center gap-3 px-4 py-3 hover:bg-surface-card focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
                 >
                   <div className="grid min-w-0 flex-1 gap-1">
-                    <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                    <span className="flex flex-wrap items-center gap-2 text-detail font-semibold">
                       EST-{draft.estimate_number}
                       {index === 0 && <Badge variant="accent">Latest</Badge>}
                       <Badge variant="outline" className="capitalize">{draft.status}</Badge>
                     </span>
-                    <span className="text-xs text-muted">
+                    <span className="text-caption text-muted">
                       Revision {draft.revision} · <time dateTime={draft.created_at}>
                         {new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(draft.created_at))}
                       </time>
                     </span>
                   </div>
-                  <span className="max-w-[40%] break-words text-right text-sm tabular-nums">
+                  <span className="max-w-[40%] break-words text-right text-detail tabular-nums">
                     {draft.grand_total === null
-                      ? <span className="text-xs text-muted">Total pending</span>
+                      ? <span className="text-caption text-muted">Total pending</span>
                       : `${draft.currency} ${draft.grand_total}`}
                   </span>
                   <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted" />

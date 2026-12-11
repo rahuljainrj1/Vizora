@@ -178,7 +178,7 @@ export default async function LoginPage({ searchParams }: AuthPageProps) {
 
               <WorkspaceAuthForm key={signup ? "signup" : "login"} signup={signup} destination={destination} />
 
-              {!signup && <details className="mt-4 text-sm">
+              {!signup && <details className="mt-4 text-detail">
                 <summary className="cursor-pointer font-medium">Sign in with a team email</summary>
                 <form action="/auth/session" method="post" className="mt-3 grid gap-2">
                   <input type="hidden" name="intent" value="sales-link" />

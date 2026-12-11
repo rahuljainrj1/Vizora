@@ -112,17 +112,30 @@
 
   --vizora-font-body: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --vizora-font-workspace: var(--font-marketing-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --vizora-text-label: 0.6875rem;
+  --vizora-text-display: 2.5rem;
+  --vizora-text-h1: 2rem;
+  --vizora-text-h2: 1.625rem;
+  --vizora-text-h3: 1.3125rem;
+  --vizora-text-h4: 1.125rem;
+  --vizora-text-reading-lg: 1.0625rem;
+  --vizora-text-reading: 0.9375rem;
+  --vizora-text-detail: 0.875rem;
+  --vizora-text-label: 0.875rem;
+  --vizora-text-caption: 0.8125rem;
+  --vizora-text-micro: 0.75rem;
+  --vizora-text-action: 0.875rem;
+  --vizora-text-input-touch: 1rem;
   --vizora-compact-size-desktop: 2.125rem;
-  --vizora-compact-text-desktop: 0.78125rem;
-  --vizora-text-xs: 0.75rem;
-  --vizora-text-sm: 0.875rem;
-  --vizora-text-base: 1rem;
   --vizora-weight-regular: 400;
   --vizora-weight-medium: 500;
   --vizora-weight-semibold: 600;
   --vizora-weight-bold: 700;
-  --vizora-leading-body: 1.45;
+  --vizora-leading-display: 1.2;
+  --vizora-leading-heading: 1.25;
+  --vizora-leading-subheading: 1.3;
+  --vizora-leading-body: 1.5;
+  --vizora-leading-control: 1.4;
+  --vizora-leading-caption: 1.45;
   --vizora-space-1: 0.25rem;
   --vizora-space-2: 0.5rem;
   --vizora-space-3: 0.75rem;
@@ -202,4 +215,24 @@
   --muted: var(--ink-secondary);
   --accent: var(--reference-accent);
   --accent-hover: var(--reference-accent-hover);
+}
+
+/* Root-level type overrides also reach dialogs and other portals. */
+@media (481px <= width < 1025px) {
+  :root {
+    --vizora-text-display: 2.25rem;
+    --vizora-text-h1: 1.875rem;
+    --vizora-text-h2: 1.5rem;
+    --vizora-text-h3: 1.25rem;
+  }
+}
+
+@media (width < 481px) {
+  :root {
+    --vizora-text-display: 2rem;
+    --vizora-text-h1: 1.75rem;
+    --vizora-text-h2: 1.5rem;
+    --vizora-text-h3: 1.25rem;
+    --vizora-text-reading: 1rem;
+  }
 }

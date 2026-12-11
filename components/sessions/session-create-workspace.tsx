@@ -44,7 +44,7 @@ const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
 const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
 const btnChip = buttonVariants({ variant: "chip", size: "chip" });
 const fieldControl =
-  "vizora-control w-full rounded-control border border-[var(--border-input)] bg-[var(--bg-surface)] px-3 desktop:text-[13px] text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] aria-[invalid=true]:border-[var(--status-lost-ink)]";
+  "vizora-control w-full rounded-control border border-[var(--border-input)] bg-[var(--bg-surface)] px-3 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] aria-[invalid=true]:border-[var(--status-lost-ink)]";
 const input = `${fieldControl} min-h-(--vizora-compact-size) desktop:h-9`;
 const card = "vizora-panel";
 const cardShadow = "shadow-[0_4px_16px_rgba(17,17,17,0.03)]";
@@ -70,7 +70,7 @@ function catalogProductIds(catalog: Catalog) {
 function Shell({ children }: { children: ReactNode }) {
   return (
     <div
-      className="flex vizora-workspace-height min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+      className="flex vizora-workspace-height min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]">
       {children}
     </div>
   );
@@ -260,8 +260,8 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
           <div className="mx-auto grid w-full max-w-lg gap-3 p-4 sm:p-6">
             <section className={cn(card, cardShadow, "grid gap-3 p-5")}>
               <p className={sectionLabel}>Internal session</p>
-              <h2 className="break-words text-xl font-semibold leading-tight tracking-[-0.02em] text-[var(--ink-primary)]">{created.session.title}</h2>
-              <p className="text-[13px] text-[var(--ink-secondary)]">Public access is unpublished. You can publish a customer link from session details.</p>
+              <h2 className="break-words text-h3 font-semibold leading-tight tracking-[-0.02em] text-[var(--ink-primary)]">{created.session.title}</h2>
+              <p className="text-caption text-[var(--ink-secondary)]">Public access is unpublished. You can publish a customer link from session details.</p>
             </section>
             <Link href={`/sessions?session=${created.session.id}`} className={btnAccent}>Open session details</Link>
             <button type="button" className={btnSecondary} onClick={resetWorkspace}>Create another session</button>
@@ -299,8 +299,8 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
     <Shell>
       <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 py-5", gutter)}>
         <div>
-          <h2 className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Create session</h2>
-          <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Pick products for a customer and share a session link.</p>
+          <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Create session</h2>
+          <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Pick products for a customer and share a session link.</p>
         </div>
         <Link href="/sessions" className={btnSecondary}>View sessions</Link>
       </header>
@@ -373,7 +373,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
                 <div className="flex items-center gap-2">
                   <h3 id="session-product-heading" className={sectionLabel}>Products</h3>
-                  <span className="inline-flex items-center rounded-3xl bg-[var(--status-neutral-bg)] px-[9px] py-0.5 text-[11px] font-semibold tabular-nums text-[var(--status-neutral-ink)]">
+                  <span className="inline-flex items-center rounded-3xl bg-[var(--status-neutral-bg)] px-[9px] py-0.5 text-caption font-semibold tabular-nums text-[var(--status-neutral-ink)]">
                     {selectedProducts.length} selected
                   </span>
                 </div>
@@ -384,7 +384,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
               </div>
 
               {errors.productIds ? (
-                <p id="session-products-error" role="alert" className="border-b border-[var(--border-rule)] bg-[var(--status-lost-bg)] px-4 py-2 text-xs text-[var(--status-lost-ink)]">{errors.productIds}</p>
+                <p id="session-products-error" role="alert" className="border-b border-[var(--border-rule)] bg-[var(--status-lost-bg)] px-4 py-2 text-caption text-[var(--status-lost-ink)]">{errors.productIds}</p>
               ) : null}
 
               {selectedProducts.length ? (
@@ -393,9 +393,9 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
                     <li key={product.id} className="flex min-w-0 items-center gap-3 border-[var(--border-rule)] px-4 py-2.5 @2xl:border-b @2xl:odd:border-r">
                       <ProductThumb product={product} />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[11px] font-semibold tabular-nums uppercase tracking-[0.08em] text-[var(--ink-muted)]">{product.sku}</p>
-                        <p className="truncate text-[13px] font-semibold text-[var(--ink-primary)]">{product.name}</p>
-                        <p className="truncate text-xs text-[var(--ink-secondary)]">{product.finish_color || product.category?.name || "On request"}</p>
+                        <p className="truncate text-caption font-semibold tabular-nums uppercase tracking-[0.08em] text-[var(--ink-muted)]">{product.sku}</p>
+                        <p className="truncate text-caption font-semibold text-[var(--ink-primary)]">{product.name}</p>
+                        <p className="truncate text-caption text-[var(--ink-secondary)]">{product.finish_color || product.category?.name || "On request"}</p>
                       </div>
                       <button type="button" aria-label={`Remove ${product.name}`} onClick={() => toggleProduct(product.id)}
                         className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring">
@@ -407,8 +407,8 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
               ) : (
                 <div className="px-5 py-10 text-center">
                   <span className="mx-auto mb-3 grid size-10 place-items-center rounded-lg bg-[var(--bg-avatar)] text-[var(--ink-muted)]"><PackageOpen className="size-5" aria-hidden="true" /></span>
-                  <p className="text-[13px] font-semibold text-[var(--ink-primary)]">{data.products.length ? "No products selected" : "No products yet"}</p>
-                  <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
+                  <p className="text-caption font-semibold text-[var(--ink-primary)]">{data.products.length ? "No products selected" : "No products yet"}</p>
+                  <p className="mt-1 text-caption text-[var(--ink-muted)]">
                     {data.products.length ? "Add products to include in this customer session." : "Add products before creating a customer session."}
                   </p>
                   {data.products.length > 0 && <button type="button" className={cn(btnAccent, "mt-4")} onClick={openPicker}><Plus aria-hidden="true" /> Add products</button>}
@@ -425,9 +425,9 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
             <section className={cn(card, cardShadow, "grid min-w-0 gap-3 p-4")}>
               <h3 className={sectionLabel}>Summary</h3>
               <dl className="grid gap-2.5 border-t border-[var(--border-rule)] pt-3">
-                <div className="min-w-0"><dt className="text-[11px] text-[var(--ink-muted)]">Project</dt><dd className="mt-0.5 break-words text-xs font-medium text-[var(--ink-primary)]">{title.trim() || "—"}</dd></div>
-                <div className="min-w-0"><dt className="text-[11px] text-[var(--ink-muted)]">Customer</dt><dd className="mt-0.5 break-words text-xs font-medium text-[var(--ink-primary)]">{customerName.trim() || "—"}</dd></div>
-                <div className="min-w-0"><dt className="text-[11px] text-[var(--ink-muted)]">Products</dt><dd className="mt-0.5 text-xs font-medium tabular-nums text-[var(--ink-primary)]">{selectedProducts.length}</dd></div>
+                <div className="min-w-0"><dt className="text-caption text-[var(--ink-muted)]">Project</dt><dd className="mt-0.5 break-words text-caption font-medium text-[var(--ink-primary)]">{title.trim() || "—"}</dd></div>
+                <div className="min-w-0"><dt className="text-caption text-[var(--ink-muted)]">Customer</dt><dd className="mt-0.5 break-words text-caption font-medium text-[var(--ink-primary)]">{customerName.trim() || "—"}</dd></div>
+                <div className="min-w-0"><dt className="text-caption text-[var(--ink-muted)]">Products</dt><dd className="mt-0.5 text-caption font-medium tabular-nums text-[var(--ink-primary)]">{selectedProducts.length}</dd></div>
               </dl>
               <div className="grid gap-2 border-t border-[var(--border-rule)] pt-3">
                 <button type="submit" value="publish" form="session-create-form" disabled={busy}
@@ -446,7 +446,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
 
       <Sheet open={picking} onOpenChange={setPicking}>
         <SheetContent side="right"
-          className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-[13px] leading-[1.45] text-[var(--ink-dashboard)] sm:w-[min(32rem,90vw)] sm:max-w-none"
+          className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-reading text-[var(--ink-dashboard)] sm:w-[min(32rem,90vw)] sm:max-w-none"
           overlayClassName="bg-[rgba(17,17,17,0.28)]"
           closeClassName="hidden"
           onCloseAutoFocus={event => {
@@ -458,18 +458,18 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
               <button type="button" className={btnSecondary} onClick={() => setPicking(false)}>
                 <ArrowLeft aria-hidden="true" /> Back
               </button>
-              <span className="inline-flex items-center rounded-3xl bg-[var(--status-neutral-bg)] px-[9px] py-0.5 text-[11px] font-semibold tabular-nums text-[var(--status-neutral-ink)]">
+              <span className="inline-flex items-center rounded-3xl bg-[var(--status-neutral-bg)] px-[9px] py-0.5 text-caption font-semibold tabular-nums text-[var(--status-neutral-ink)]">
                 {selectedProducts.length} selected
               </span>
             </div>
-            <SheetTitle className="mt-3 text-base font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Add products</SheetTitle>
-            <SheetDescription className="mt-0.5 text-xs text-[var(--ink-secondary)]">Search the catalogue and select products for this session.</SheetDescription>
+            <SheetTitle className="mt-3 text-reading font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Add products</SheetTitle>
+            <SheetDescription className="mt-0.5 text-caption text-[var(--ink-secondary)]">Search the catalogue and select products for this session.</SheetDescription>
             <div className="mt-3 flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
                 <label htmlFor="session-product-search" className="sr-only">Search products</label>
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
                 <input id="session-product-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search products or SKU" className={cn(fieldControl, "h-[30px] rounded-(--vizora-radius-chip) pl-9 text-xs")} />
+                  placeholder="Search products or SKU" className={cn(fieldControl, "h-[30px] rounded-(--vizora-radius-chip) pl-9 text-caption")} />
               </div>
               {visibleProducts.length > 0 && <button type="button" className={btnChip} onClick={selectVisibleProducts}>Select results</button>}
               <button type="button" className={btnChip} disabled={!selectedIds.length} onClick={clearSelection}>Clear</button>
@@ -500,9 +500,9 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
                           </span>
                         )}
                         <span className="min-w-0">
-                          <span className="block truncate text-[11px] font-semibold tabular-nums uppercase tracking-[0.08em] text-[var(--ink-muted)]">{product.sku}</span>
-                          <span className="mt-0.5 block truncate text-[13px] font-semibold text-[var(--ink-primary)]">{product.name}</span>
-                          <span className="mt-0.5 block truncate text-xs text-[var(--ink-secondary)]">{product.finish_color || product.category?.name || "On request"}</span>
+                          <span className="block truncate text-caption font-semibold tabular-nums uppercase tracking-[0.08em] text-[var(--ink-muted)]">{product.sku}</span>
+                          <span className="mt-0.5 block truncate text-caption font-semibold text-[var(--ink-primary)]">{product.name}</span>
+                          <span className="mt-0.5 block truncate text-caption text-[var(--ink-secondary)]">{product.finish_color || product.category?.name || "On request"}</span>
                         </span>
                         <span aria-hidden="true" className={cn("grid size-8 place-items-center rounded-full border",
                           selected ? "border-[var(--accent-tan)] bg-[var(--accent-tan)] text-white" : "border-[var(--border-input)] text-[var(--ink-muted)]")}>
@@ -515,8 +515,8 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
               </ul>
             ) : (
               <div className="px-5 py-12 text-center">
-                <p className="text-[13px] font-semibold text-[var(--ink-primary)]">{data.products.length ? "No matching products" : "No products yet"}</p>
-                <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
+                <p className="text-caption font-semibold text-[var(--ink-primary)]">{data.products.length ? "No matching products" : "No products yet"}</p>
+                <p className="mt-1 text-caption text-[var(--ink-muted)]">
                   {data.products.length ? "Try a different SKU, product name, category, or tag." : "Add products before creating a customer session."}
                 </p>
                 {query ? <button type="button" className={cn(btnSecondary, "mt-4")} onClick={() => setQuery("")}>Clear search</button> : null}
@@ -554,9 +554,9 @@ function SessionReadyCard({
             <CheckCircle2 className="size-5" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--status-won-ink)]">Session ready</p>
-            <h2 className="mt-1 break-words text-xl font-semibold leading-tight tracking-[-0.02em] text-[var(--ink-primary)]">{created.session.title}</h2>
-            <p className="mt-1 text-[12.5px] text-[var(--ink-secondary)]">Scan, copy, or send the customer link.</p>
+            <p className="text-caption font-semibold uppercase tracking-[0.14em] text-[var(--status-won-ink)]">Session ready</p>
+            <h2 className="mt-1 break-words text-h3 font-semibold leading-tight tracking-[-0.02em] text-[var(--ink-primary)]">{created.session.title}</h2>
+            <p className="mt-1 text-caption text-[var(--ink-secondary)]">Scan, copy, or send the customer link.</p>
           </div>
         </div>
       </div>
@@ -569,7 +569,7 @@ function SessionReadyCard({
         <div>
           <label htmlFor="session-share-url" className="sr-only">Customer session link</label>
           <textarea id="session-share-url" readOnly value={created.url} rows={3}
-            className={cn(fieldControl, "min-h-20 resize-none py-2 text-xs")} />
+            className={cn(fieldControl, "min-h-20 resize-none py-2 text-caption")} />
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           <button type="button" className={btnAccent} onClick={() => void onCopy()}>
@@ -618,12 +618,12 @@ function Field({
 }) {
   return (
     <div className="grid content-start gap-1.5">
-      <label htmlFor={id} className="text-[11px] font-semibold text-[var(--ink-secondary)]">{label}</label>
+      <label htmlFor={id} className="text-label font-semibold text-[var(--ink-secondary)]">{label}</label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="text-xs leading-5 text-[var(--status-lost-ink)]">{error}</p>
+        <p id={`${id}-error`} className="text-caption leading-5 text-[var(--status-lost-ink)]">{error}</p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-xs leading-5 text-[var(--ink-muted)]">{hint}</p>
+        <p id={`${id}-hint`} className="text-caption leading-5 text-[var(--ink-muted)]">{hint}</p>
       ) : null}
     </div>
   );

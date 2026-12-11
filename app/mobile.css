@@ -1,11 +1,10 @@
 @media (width < 1025px) {
   .vizora-responsive {
     --vizora-compact-size: var(--vizora-touch-size);
-    --vizora-compact-text: var(--vizora-text-sm);
     --vizora-metric-columns: 2;
     --vizora-dashboard-overview: minmax(0, 1fr);
     --vizora-dashboard-details: minmax(0, 1fr);
-    --vizora-control-font: var(--vizora-text-base);
+    --vizora-control-font: var(--vizora-text-input-touch);
   }
 
   .vizora-workspace-frame {
@@ -46,7 +45,6 @@
     --vizora-form-columns: 1;
     --vizora-product-columns: 1;
     --vizora-header-gap: var(--vizora-space-2);
-    --vizora-breadcrumb-size: 0.8125rem;
     --vizora-dialog-margin: var(--vizora-space-3);
   }
 
@@ -109,7 +107,7 @@
   .vizora-stack-table .vizora-table-label {
     display: block;
     color: var(--muted);
-    font-size: var(--vizora-text-xs);
+    font-size: var(--vizora-text-label);
     font-weight: var(--vizora-weight-semibold);
   }
 }

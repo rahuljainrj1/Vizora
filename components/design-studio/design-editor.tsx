@@ -24,13 +24,13 @@ import {
 const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
 const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
 const btnChip = buttonVariants({ variant: "chip", size: "chip" });
-const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 desktop:text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] disabled:opacity-50";
+const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] disabled:opacity-50";
 const sectionLabel = "vizora-section-label";
-const fieldLabel = "text-xs font-medium text-[var(--ink-secondary)]";
+const fieldLabel = "text-label font-medium text-[var(--ink-secondary)]";
 
 const KitchenViewport = dynamic(() => import("./kitchen-viewport"), {
   ssr: false,
-  loading: () => <div className="grid h-full place-items-center bg-[#e3ddd2] text-sm text-[var(--ink-primary)]" role="status">Loading 3D preview…</div>,
+  loading: () => <div className="grid h-full place-items-center bg-[#e3ddd2] text-detail text-[var(--ink-primary)]" role="status">Loading 3D preview…</div>,
 });
 
 export function DesignEditor({ workspaceId, id }: { workspaceId: string; id: string }) {
@@ -41,11 +41,11 @@ export function DesignEditor({ workspaceId, id }: { workspaceId: string; id: str
 
   return (
     <section className="grid min-h-[calc(100dvh-var(--vizora-header-inset))] place-content-center gap-1.5 bg-[var(--bg-page)] p-6 text-center text-[var(--ink-dashboard)]">
-      <h1 className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
+      <h1 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
         {loading ? "Loading design…" : "Design unavailable"}
       </h1>
       {!loading && (
-        <p className="text-[12.5px] text-[var(--ink-secondary)]">
+        <p className="text-detail text-[var(--ink-secondary)]">
           {error ? "Browser storage couldn’t be read." : "This design isn’t saved in this browser."}
         </p>
       )}
@@ -111,14 +111,14 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
   }
 
   return (
-    <section className="vizora-reference-controls flex min-h-[calc(100dvh-var(--vizora-header-inset))] flex-col bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)] desktop:h-[calc(100dvh-var(--vizora-header-inset))]">
+    <section className="vizora-reference-controls flex min-h-[calc(100dvh-var(--vizora-header-inset))] flex-col bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)] desktop:h-[calc(100dvh-var(--vizora-header-inset))]">
       <h1 className="sr-only">Kitchen editor</h1>
       <div className="flex min-h-0 flex-1 flex-col desktop:flex-row">
         <section aria-label="Kitchen preview" className="relative flex min-w-0 flex-1 flex-col bg-[#e3ddd2]">
           <div className="relative min-h-[max(19rem,48dvh)] flex-1 desktop:min-h-0">
             <KitchenViewport workspaceId={workspaceId} reset={reset} design={showOriginal && comparison
               ? { ...comparison, layout: design.layout, room: design.room, camera: design.camera, lighting: design.lighting } : design} />
-            {comparison && <span className="absolute left-3 top-3 inline-flex items-center rounded-3xl border border-[var(--border-card)] bg-[var(--bg-surface)] px-[9px] py-0.5 text-[11px] font-semibold text-[var(--ink-secondary)]">
+            {comparison && <span className="absolute left-3 top-3 inline-flex items-center rounded-3xl border border-[var(--border-card)] bg-[var(--bg-surface)] px-[9px] py-0.5 text-caption font-semibold text-[var(--ink-secondary)]">
               {showOriginal ? "Original finishes" : "Current finishes"}
             </span>}
           </div>
@@ -160,11 +160,11 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
           <div className="grid gap-1.5">
             <Label htmlFor="kitchen-name" className={fieldLabel}>Design name</Label>
             <input id="kitchen-name" required maxLength={80} value={design.name} onChange={(event) => updateDesign({ name: event.target.value })}
-              className={cn(fieldPill, "w-full desktop:h-[34px] desktop:text-[13px]")} />
+              className={cn(fieldPill, "w-full desktop:h-[34px]")} />
           </div>
-          {design.room ? <p className="text-xs text-[var(--ink-secondary)]">{photoLayoutLabel} · Approximate dimensions</p> : <div className="grid gap-1.5">
+          {design.room ? <p className="text-detail text-[var(--ink-secondary)]">{photoLayoutLabel} · Approximate dimensions</p> : <div className="grid gap-1.5">
             <Label htmlFor="kitchen-layout" className={fieldLabel}>Layout</Label>
-            <Select id="kitchen-layout" className={cn(fieldPill, "w-full desktop:h-[34px] desktop:text-[13px]")} value={design.layout} onChange={(event) => updateDesign({ layout: designSchema.shape.layout.parse(event.target.value) })}>
+            <Select id="kitchen-layout" className={cn(fieldPill, "w-full desktop:h-[34px]")} value={design.layout} onChange={(event) => updateDesign({ layout: designSchema.shape.layout.parse(event.target.value) })}>
               {Object.entries(layouts).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </Select>
           </div>}
@@ -187,7 +187,7 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
             ) : <fieldset disabled={applying || showOriginal} className="grid gap-1.5">
               <legend className="sr-only">{finishGroups[surface].label} finish</legend>
               {Object.entries(finishGroups[surface].finishes).map(([id, finish]) => (
-                <label key={id} className="flex cursor-pointer items-center gap-2.5 rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-2 text-[13px] transition-colors hover:border-[var(--border-input)] motion-reduce:transition-none has-checked:border-[var(--accent-tan)] has-checked:ring-1 has-checked:ring-[var(--accent-tan)]">
+                <label key={id} className="flex cursor-pointer items-center gap-2.5 rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-2 text-label transition-colors hover:border-[var(--border-input)] motion-reduce:transition-none has-checked:border-[var(--accent-tan)] has-checked:ring-1 has-checked:ring-[var(--accent-tan)]">
                   <input type="radio" name={surface} value={id} checked={!design.catalogue?.[surface] && design[surface] === id} onChange={() => {
                     setDesign((current) => selectFinish(current, surface, id));
                     setFeedback(null);
@@ -200,7 +200,7 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
                     }} />
                   <span className="grid gap-0.5">
                     <span className="font-semibold text-[var(--ink-primary)]">{finish.label}</span>
-                    <span className="text-xs text-[var(--ink-muted)]">{finish.category} · {finish.finish}</span>
+                    <span className="text-caption text-[var(--ink-muted)]">{finish.category} · {finish.finish}</span>
                   </span>
                 </label>
               ))}
@@ -208,7 +208,7 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
           </div>
           <section aria-label="Design selection summary" className="grid gap-3 border-t border-[var(--border-rule)] pt-4">
             <h2 className={sectionLabel}>Selected finishes</h2>
-            <dl className="grid gap-3.5 text-xs">
+            <dl className="grid gap-3.5 text-detail">
               {finishFields.map((field) => {
                 const visibleDesign = showOriginal && comparison ? comparison : design;
                 const selection = visibleDesign.catalogue?.[field];
@@ -216,7 +216,7 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
                 const finishes = finishGroups[field].finishes as Record<string, { label: string }>;
                 return (
                   <div key={field} className="grid gap-1">
-                    <dt className="text-[11px] text-[var(--ink-muted)]">{finishGroups[field].label}</dt>
+                    <dt className="text-caption text-[var(--ink-muted)]">{finishGroups[field].label}</dt>
                     <dd className="flex items-center justify-between gap-2">
                       <span className="min-w-0 break-words font-medium text-[var(--ink-primary)]">{snapshot
                         ? [snapshot.name, snapshot.variant, `SKU ${snapshot.sku}`].filter(Boolean).join(" · ")
@@ -233,10 +233,10 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
               })}
             </dl>
           </section>
-          {applying && <p className="text-xs text-[var(--ink-secondary)]" role="status">Preparing catalogue finish…</p>}
+          {applying && <p className="text-detail text-[var(--ink-secondary)]" role="status">Preparing catalogue finish…</p>}
           {feedback && (
             <p role={feedback.error ? "alert" : "status"}
-              className={cn("rounded-[12px] border px-3.5 py-2.5 text-[13px]",
+              className={cn("rounded-[12px] border px-3.5 py-2.5 text-caption",
                 feedback.error ? "border-[#f0c8c8] bg-[var(--status-lost-bg)] text-[var(--status-lost-ink)]"
                   : "border-[var(--border-card)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]")}>
               {feedback.message}

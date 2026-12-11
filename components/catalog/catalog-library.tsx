@@ -52,11 +52,11 @@ const PdfDownloadButton = dynamic(
 const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
 const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
 const btnChip = buttonVariants({ variant: "chip", size: "chip" });
-const fieldPill = "h-[30px] rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
-const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-[11px] font-semibold whitespace-nowrap";
+const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
+const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-caption font-semibold whitespace-nowrap";
 const card = "vizora-panel";
 const gutter = "vizora-page-gutter";
-const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-[13px] text-[var(--ink-dashboard)]";
+const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-detail text-[var(--ink-dashboard)]";
 const tone = {
   won: "bg-[var(--status-won-bg)] text-[var(--status-won-ink)]",
   neutral: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]",
@@ -91,8 +91,8 @@ export type CatalogLibraryItem = {
 function EmptyCatalogues({ isOwner }: { isOwner: boolean }) {
   return <section aria-labelledby="catalogues-empty-title" className="grid min-h-80 place-content-center px-4 py-10 text-center">
     <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-secondary)]"><BookOpen aria-hidden="true" size={22} /></div>
-    <h2 id="catalogues-empty-title" className="text-xl font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">No saved catalogues yet</h2>
-    <p className="mt-1.5 text-[12.5px] text-[var(--ink-secondary)]">{isOwner ? "Build a catalogue from the products in your library." : "Catalogues created by your workspace owner will appear here."}</p>
+    <h2 id="catalogues-empty-title" className="text-h3 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">No saved catalogues yet</h2>
+    <p className="mt-1.5 text-caption text-[var(--ink-secondary)]">{isOwner ? "Build a catalogue from the products in your library." : "Catalogues created by your workspace owner will appear here."}</p>
     {isOwner && <div className="mt-5 flex justify-center">
       <Link href="/catalog/create-catalog" className={btnAccent}><Plus aria-hidden="true" /> Create catalogue</Link>
     </div>}
@@ -264,11 +264,11 @@ export function CatalogLibrary() {
         />
       ) : (
         <section aria-labelledby="saved-catalogues-heading"
-          className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-[13px] leading-[1.45] text-[var(--ink-dashboard)]">
+          className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]">
           <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 py-5", gutter)}>
             <div>
-              <h2 id="saved-catalogues-heading" className="text-xl leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Saved catalogues</h2>
-              <p className="mt-0.5 text-[12.5px] text-[var(--ink-secondary)]">Curated product selections ready to share with customers.</p>
+              <h2 id="saved-catalogues-heading" className="text-h3 leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Saved catalogues</h2>
+              <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Curated product selections ready to share with customers.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Link href="/catalogue?tab=documents" className={btnSecondary}><FileText aria-hidden="true" /> PDF imports</Link>
@@ -277,8 +277,8 @@ export function CatalogLibrary() {
           </header>
 
           {hasFeedback && <div className={cn("grid shrink-0 gap-2 pb-3", gutter)}>
-            {selectedId && <p role="status" className={cn(card, "px-3.5 py-2.5 text-[13px]")}>This saved catalogue is unavailable.</p>}
-            {loadError && data && <p role="status" className={cn(card, "flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-[13px]")}>
+            {selectedId && <p role="status" className={cn(card, "px-3.5 py-2.5 text-caption")}>This saved catalogue is unavailable.</p>}
+            {loadError && data && <p role="status" className={cn(card, "flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-caption")}>
               Showing the last loaded catalogues.
               <button type="button" className={btnChip} onClick={() => void refetch()}>Retry</button>
             </p>}
@@ -299,7 +299,7 @@ export function CatalogLibrary() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <input type="text" aria-label="Search saved catalogues" maxLength={120} value={query} placeholder="Search catalogues..."
-                        onChange={event => setQuery(event.target.value)} className={cn(fieldPill, "w-[190px]")} />
+                        onChange={event => setQuery(event.target.value)} className={cn(fieldPill, "min-w-0 w-full sm:w-[190px]")} />
                       <OptionSelect label="Sort saved catalogues" className="sm:w-44" value={sortBy} onValueChange={setSortBy} options={sortOptions} />
                       <div role="group" aria-label="Catalogue view" className="flex shrink-0 gap-0.5">
                         {([["list", "List view", List], ["grid", "Grid view", Grid2X2]] as const).map(([value, label, Icon]) =>
@@ -327,7 +327,7 @@ export function CatalogLibrary() {
                     </EmptyState>
                   </div>}
 
-                  {!isLoading && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-rule)] px-4 py-2.5 text-xs text-[var(--ink-muted)]">
+                  {!isLoading && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-rule)] px-4 py-2.5 text-caption text-[var(--ink-muted)]">
                     <span>Showing {filteredItems.length} of {catalogItems.length} catalogues</span>
                     <span>Sorted by {sortLabel.toLowerCase()}</span>
                   </div>}
@@ -347,10 +347,10 @@ export function CatalogLibrary() {
           </DialogHeader>
           <div className="grid gap-5 px-5 pb-6 sm:px-7 sm:pb-7">
             <div className="rounded-control border border-hairline bg-surface-card p-4">
-              <p className="text-xs font-semibold text-muted">Share link</p>
+              <p className="text-caption font-semibold text-muted">Share link</p>
               <a
                 href={shareUrl}
-                className="mt-2 block break-all text-sm leading-6 text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="mt-2 block break-all text-detail leading-6 text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                 target="_blank"
                 rel="noreferrer"
               >
@@ -389,7 +389,7 @@ function CatalogueTable({ items, open }: { items: CatalogLibraryItem[]; open: (h
     <table className="w-full min-w-[640px] border-collapse text-left">
       <thead>
         <tr>{["Catalogue", "Products", "Share links", "Opens", "Updated"].map(heading =>
-          <th key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-[11px] font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
+          <th key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-caption font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
         </tr>
       </thead>
       <tbody>{items.map(item => {
@@ -403,7 +403,7 @@ function CatalogueTable({ items, open }: { items: CatalogLibraryItem[]; open: (h
               <div className="min-w-0">
                 <Link href={href} title={item.coverTitle}
                   className="block text-left font-semibold break-words text-[var(--ink-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring">{item.coverTitle}</Link>
-                <span className="block text-[11.5px] text-[var(--ink-muted)]">{item.catalog.title !== item.coverTitle ? item.catalog.title : "Saved catalogue"}</span>
+                <span className="block text-caption text-[var(--ink-muted)]">{item.catalog.title !== item.coverTitle ? item.catalog.title : "Saved catalogue"}</span>
               </div>
             </div>
           </th>
@@ -426,8 +426,8 @@ function CatalogueGrid({ items }: { items: CatalogLibraryItem[] }) {
         className="group flex h-full w-full flex-col overflow-hidden vizora-panel text-left transition-colors hover:border-[var(--border-input)] focus-visible:outline-2 focus-visible:outline-focus-ring motion-reduce:transition-none">
         <CatalogueImage image={item.thumbnails[0]} className="aspect-[4/3]" />
         <span className="grid flex-1 content-start gap-1 p-3 @lg:p-4">
-          <span className="line-clamp-2 break-words text-[13px] font-semibold leading-snug text-[var(--ink-primary)] group-hover:underline @lg:text-sm" title={item.coverTitle}>{item.coverTitle}</span>
-          <span className="block truncate text-xs text-[var(--ink-secondary)]">{item.products.length} {item.products.length === 1 ? "product" : "products"} · Updated {formatDate(item.catalog.updated_at)}</span>
+          <span className="line-clamp-2 break-words text-caption font-semibold leading-snug text-[var(--ink-primary)] group-hover:underline @lg:text-detail" title={item.coverTitle}>{item.coverTitle}</span>
+          <span className="block truncate text-caption text-[var(--ink-secondary)]">{item.products.length} {item.products.length === 1 ? "product" : "products"} · Updated {formatDate(item.catalog.updated_at)}</span>
           {item.stats.links > 0 && <span className={cn(chip, tone.neutral, "mt-1 w-fit")}>{item.stats.links} {item.stats.links === 1 ? "share link" : "share links"}</span>}
         </span>
       </Link>
@@ -448,9 +448,9 @@ function Metric({
     <div className="min-w-0 rounded-control border border-hairline bg-surface-soft p-2">
       <div className="flex min-w-0 items-start gap-1.5 text-muted [&>svg]:size-4 [&>svg]:shrink-0">
         {icon}
-        <span className="text-xs font-medium">{label}</span>
+        <span className="text-caption font-medium">{label}</span>
       </div>
-      <p className="mt-1 text-lg font-semibold text-ink [overflow-wrap:anywhere]">{value}</p>
+      <p className="mt-1 text-h4 font-semibold text-ink [overflow-wrap:anywhere]">{value}</p>
     </div>
   );
 }
