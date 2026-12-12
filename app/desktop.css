@@ -1,8 +1,6 @@
 @media (width >= 1025px) {
   .vizora-responsive {
     --vizora-compact-size: var(--vizora-compact-size-desktop);
-    --vizora-page-gutter: var(--vizora-space-6);
-    --vizora-section-gap: var(--vizora-space-4);
     --vizora-form-columns: 2;
     --vizora-product-columns: 4;
     --vizora-metric-columns: 4;
@@ -10,6 +8,10 @@
     --vizora-dashboard-overview: minmax(0, 2fr) var(--vizora-dashboard-side-track);
     --vizora-dashboard-sidebar-first: var(--vizora-dashboard-side-track) minmax(0, 2fr);
     --vizora-dashboard-details: minmax(0, 1.55fr) minmax(320px, 1fr);
+  }
+
+  .vizora-selection-grid {
+    --vizora-product-columns: 3;
   }
 
   .vizora-workspace-frame {

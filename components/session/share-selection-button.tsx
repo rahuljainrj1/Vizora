@@ -32,7 +32,7 @@ export function ShareSelectionButton({ path, preview = false }: { path?: string;
       setFeedback("");
     }}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="shrink-0 rounded-md border-hairline-strong px-3">
+        <Button type="button" variant="outline" className="shrink-0 px-3">
           <Share2 size={16} aria-hidden="true" />
           {preview ? "Share for review" : "Share"}
         </Button>
@@ -46,10 +46,9 @@ export function ShareSelectionButton({ path, preview = false }: { path?: string;
               : "Send this link to someone who can help you choose."}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 p-5">
+        <div className="grid gap-3 p-(--vizora-dialog-padding)">
           <Input
             aria-label="Selection link"
-            className="rounded-md border-hairline-strong"
             value={url}
             readOnly
             onFocus={(event) => event.currentTarget.select()}
@@ -62,7 +61,7 @@ export function ShareSelectionButton({ path, preview = false }: { path?: string;
               </Button>
             )}
           </div>
-          <p role="status" className="text-detail text-body">{feedback}</p>
+          <p role="status" className="text-detail text-body empty:sr-only">{feedback}</p>
         </div>
       </DialogContent>
     </Dialog>

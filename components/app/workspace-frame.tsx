@@ -262,10 +262,10 @@ function PageBreadcrumb({ businessName, pathname }: { businessName: string; path
     : pathname?.startsWith("/settings") ? "Settings" : "Workspace";
 
   return (
-    <div className={styles.breadcrumb}>
-      <span>{current}</span><span className={cn(styles.breadcrumbSeparator, "vizora-priority-secondary")} aria-hidden="true">/</span>
+    <nav aria-label="Breadcrumb" className={styles.breadcrumb}>
+      <span aria-current="page">{current}</span><span className={cn(styles.breadcrumbSeparator, "vizora-priority-secondary")} aria-hidden="true">/</span>
       <span className={cn(styles.breadcrumbSub, "vizora-priority-secondary")} title={businessName}>{businessName}</span>
-    </div>
+    </nav>
   );
 }
 

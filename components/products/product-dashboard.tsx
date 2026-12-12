@@ -409,8 +409,8 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
         }
         detail={
           selectedProduct ? (
-            <article className="grid gap-6">
-              <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <article className="grid gap-(--vizora-section-gap)">
+              <header className="vizora-page-heading">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="uppercase-label text-muted">{selectedProduct.sku}</p>

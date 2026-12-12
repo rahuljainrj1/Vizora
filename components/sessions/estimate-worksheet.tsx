@@ -1,5 +1,7 @@
 "use client";
 
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { buttonVariants } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, Ellipsis, Plus, Trash2 } from "lucide-react";
@@ -31,9 +33,7 @@ const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
 const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
 const iconBtn =
   "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4";
-const fieldControl =
-  "vizora-control w-full rounded-control border border-[var(--border-input)] bg-[var(--bg-surface)] px-3 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] disabled:bg-[var(--bg-chip)] disabled:opacity-70";
-const input = `${fieldControl} touch-layout:min-h-(--vizora-touch-size) desktop:h-8`;
+const input = "desktop:min-h-8 desktop:py-1";
 const numericInput = `${input} px-2 text-right tabular-nums`;
 const card = "vizora-panel";
 const sectionLabel = "vizora-section-label";
@@ -334,8 +334,8 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
                     </span>} />
                   <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-rule)] px-4 py-3">
                     <div className="relative min-w-44 flex-1">
-                      <input aria-label="Find a product in your library" type="search" value={search}
-                        className={cn(fieldControl, "h-[30px] rounded-(--vizora-radius-chip)")}
+                      <Input aria-label="Find a product in your library" type="search" value={search}
+                        className={"rounded-(--vizora-radius-chip)"}
                         onChange={(event) => setSearch(event.target.value)} placeholder="Add product by name or SKU" />
                       {search.trim() && (
                         <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-auto rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-1 shadow-[0_12px_32px_rgba(17,17,17,0.08)]">
@@ -400,28 +400,28 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
                                         ]} onValueChange={(variantId) => changeLine(line.id, { variantId, enteredSku: "", unitPrice: "" })} />
                                     )}
                                     {line.variantId && !selectedSku({ ...line, enteredSku: "" }) && (
-                                      <input className={input} aria-label={`SKU for line ${number}`} placeholder="Enter SKU" value={line.enteredSku} maxLength={120}
+                                      <Input className={input} aria-label={`SKU for line ${number}`} placeholder="Enter SKU" value={line.enteredSku} maxLength={120}
                                         onChange={(event) => changeLine(line.id, { enteredSku: event.target.value, unitPrice: "" })} />
                                     )}
                                   </div>
-                                ) : <input className={input} aria-label={`Charge name for line ${number}`} placeholder="Charge name" value={line.name} maxLength={300}
+                                ) : <Input className={input} aria-label={`Charge name for line ${number}`} placeholder="Charge name" value={line.name} maxLength={300}
                                   onChange={(event) => changeLine(line.id, { name: event.target.value })} />}
                               </td>
                               <td className={cell}>
                                 <span className={mobileLabel}>Qty</span>
-                                <input className={numericInput} aria-label={`Quantity for line ${number}`} inputMode="decimal" value={line.quantity}
+                                <Input className={numericInput} aria-label={`Quantity for line ${number}`} inputMode="decimal" value={line.quantity}
                                   onChange={(event) => changeLine(line.id, { quantity: event.target.value })} />
                               </td>
                               <td className={cell}>
                                 <span className={mobileLabel}>Unit</span>
                                 <OptionSelect label={`Unit for line ${number}`} className={selectClass} value={line.unit} options={unitOptions}
                                   disabled={frozen} onValueChange={(unit) => changeLine(line.id, { unit: unit as EstimateLine["unit"] })} />
-                                {line.unit === "Custom" && <input className={cn(input, "mt-1")} aria-label={`Custom unit for line ${number}`}
+                                {line.unit === "Custom" && <Input className={cn(input, "mt-1")} aria-label={`Custom unit for line ${number}`}
                                   value={line.customUnit} maxLength={80} onChange={(event) => changeLine(line.id, { customUnit: event.target.value })} />}
                               </td>
                               <td className={cell}>
                                 <span className={mobileLabel}>Price · {pricing.currency}</span>
-                                <input className={numericInput} aria-label={`Unit price for line ${number}`} inputMode="decimal" value={line.unitPrice}
+                                <Input className={numericInput} aria-label={`Unit price for line ${number}`} inputMode="decimal" value={line.unitPrice}
                                   disabled={needsDetails} placeholder={needsDetails ? "—" : "0.00"}
                                   onChange={(event) => changeLine(line.id, { unitPrice: event.target.value })} />
                               </td>
@@ -439,7 +439,7 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
                                 <td colSpan={6} className="block whitespace-normal p-3 sm:table-cell sm:px-4">
                                   {line.snapshot?.description && <p className="mb-2 text-caption text-[var(--ink-secondary)]">{line.snapshot.description}</p>}
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <input className={cn(input, "min-w-40 flex-1")} aria-label={`Notes for line ${number}`} placeholder="Line notes" value={line.notes} maxLength={4000}
+                                    <Input className={cn(input, "min-w-40 flex-1")} aria-label={`Notes for line ${number}`} placeholder="Line notes" value={line.notes} maxLength={4000}
                                       onChange={(event) => changeLine(line.id, { notes: event.target.value })} />
                                     <button type="button" className={iconBtn} aria-label={`Move line ${number} up`} disabled={!index}
                                       onClick={() => move(index, -1)}><ArrowUp aria-hidden="true" /></button>
@@ -471,10 +471,10 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
                         disabled={frozen} onValueChange={(discountType) => changePricing({ discountType: discountType as Pricing["discountType"] })} />
                     </div>
                     <label className={fieldClass}>Discount ({pricing.discountType === "percent" ? "%" : pricing.currency})
-                      <input className={numericInput} inputMode="decimal" value={pricing.discountValue} onChange={(event) => changePricing({ discountValue: event.target.value })} />
+                      <Input className={numericInput} inputMode="decimal" value={pricing.discountValue} onChange={(event) => changePricing({ discountValue: event.target.value })} />
                     </label>
                     <label className={fieldClass}>Tax rate (%)
-                      <input className={numericInput} inputMode="decimal" value={pricing.taxRate} onChange={(event) => changePricing({ taxRate: event.target.value })} />
+                      <Input className={numericInput} inputMode="decimal" value={pricing.taxRate} onChange={(event) => changePricing({ taxRate: event.target.value })} />
                     </label>
                   </div>
                   {totals.excessiveDiscount && <p role="alert" className="border-t border-[var(--border-rule)] px-4 py-2 text-caption text-[var(--status-lost-ink)]">Discount exceeds the subtotal and charges.</p>}
@@ -504,7 +504,7 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
                         ["customerDecisions", "Unresolved decisions"],
                       ] as const).map(([field, label]) => (
                         <label key={field} className={fieldClass}>Customer-facing {label.toLowerCase()}
-                          <textarea className={cn(fieldControl, "min-h-20 py-2")} value={pricing[field] ?? ""} maxLength={4000}
+                          <Textarea className={"min-h-20 py-2"} value={pricing[field] ?? ""} maxLength={4000}
                             onChange={(event) => changePricing({ [field]: event.target.value })} />
                         </label>
                       ))}
@@ -512,10 +512,10 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
                     <div className="grid gap-3 border-t border-[var(--border-rule)] pt-4">
                       <p className={sectionLabel}>Internal only</p>
                       <label className={fieldClass}>Estimate notes (internal)
-                        <textarea className={cn(fieldControl, "min-h-20 py-2")} value={pricing.notes} maxLength={4000} onChange={(event) => changePricing({ notes: event.target.value })} />
+                        <Textarea className={"min-h-20 py-2"} value={pricing.notes} maxLength={4000} onChange={(event) => changePricing({ notes: event.target.value })} />
                       </label>
                       <label className={fieldClass}>Assumptions (internal)
-                        <textarea className={cn(fieldControl, "min-h-20 py-2")} value={pricing.assumptions} maxLength={4000} onChange={(event) => changePricing({ assumptions: event.target.value })} />
+                        <Textarea className={"min-h-20 py-2"} value={pricing.assumptions} maxLength={4000} onChange={(event) => changePricing({ assumptions: event.target.value })} />
                       </label>
                     </div>
                   </div>

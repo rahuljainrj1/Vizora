@@ -15,7 +15,7 @@ export default defineConfig({
     channel: process.env.STUDIO_BROWSER_CHANNEL ?? "chrome",
     viewport: { width: 1440, height: 960 },
     deviceScaleFactor: 1,
-    trace: "retain-on-failure",
+    screenshot: "only-on-failure", trace: "retain-on-failure",
   },
   webServer: {
     command: `npm run dev:app -- --webpack --hostname 127.0.0.1 --port ${port}`,

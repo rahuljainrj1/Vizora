@@ -75,3 +75,37 @@ Use the shared type roles from [tokens.css](app/tokens.css), exposed as Tailwind
 - Use 400 for reading, 500 for labels or secondary emphasis, and 600 for headings, actions and key values. Reserve 700 for exceptional emphasis. The existing application, workspace and editorial font families carry through the scale.
 - Use readable detail or body text for descriptions, helper copy, form errors and decision-related values. Captions suit table headers and secondary context. The 12px micro role is reserved for nonessential chart ticks and similar peripheral metadata.
 - Marketing display compositions, illustrative mock interfaces and fixed-format PDFs have their own display typography. Use the shared reading and control roles for live marketing copy and actions.
+
+## Spacing and layout density
+
+The shared scale uses 4px steps at the default root font size. Use the corresponding Tailwind spacing utilities for literal values such as `gap-3` or `p-4`. Use semantic variables when an inset or gap changes by viewport or density.
+
+| Token in `tokens.css` | CSS px | Use |
+| --- | ---: | --- |
+| `--vizora-space-1` | 4 | Title and description, label and input, helper and error text |
+| `--vizora-space-2` | 8 | Related controls and inline gaps |
+| `--vizora-space-3` | 12 | Tight cards and dense grids |
+| `--vizora-space-4` | 16 | Standard component spacing |
+| `--vizora-space-5` | 20 | Content grouping |
+| `--vizora-space-6` | 24 | Section spacing |
+| `--vizora-space-8` | 32 | Major section breaks |
+| `--vizora-space-10` | 40 | Large layout separation |
+| `--vizora-space-12` | 48 | Page-level separation |
+| `--vizora-space-16` | 64 | Exceptional separation |
+
+| Default layout | Mobile | Tablet | Desktop |
+| --- | ---: | ---: | ---: |
+| Page gutter | 16 | 20 | 24 |
+| Page top / bottom | 16 / 32 | 20 / 32 | 24 / 40 |
+| Section gap | 20 | 24 | 24 |
+| Grid gap | 12 | 16 | 16 |
+| Card padding | 16 | 16 | 20 |
+| Dialog padding | 16 | 20 | 24 |
+
+- **Comfortable.** Apply `vizora-density-comfortable` to onboarding, selection and primary forms. Sections use 32px and form rows use 20px. On mobile they use 24px and 16px respectively.
+- **Default.** Inherit the page values for the dashboard, catalogue, customer sessions and general workspace screens. Form rows use 16px.
+- **Compact.** Scope `vizora-density-compact` to administration, settings and dense data. It uses 16px section spacing, 12px grid gaps, card insets and form rows, and 4px block padding in desktop table cells. Keep default buttons at least 44px tall and keep the existing larger touch sizes for compact toolbar actions.
+
+Pair `vizora-page` with `vizora-page-flow` on document-style screens. Use `vizora-page-heading` for titles and wrapping actions in full-height workspaces. Keep the same gutter on headers and content. Bound reading and selection surfaces with `--vizora-page-limit`, and use the selection grid for one, two or three columns across the viewport bands. Use container queries inside split panels where the panel width determines fit.
+
+Use the shared card inset for card headers, body and footer. Keep the title and description 4px apart. Forms use one column on mobile and pair related short fields where there is enough room. Dialogs use the shared inset for headers and content and reserve room for the close control. Long editing dialogs and task drawers should keep the action footer visible while the body scrolls. Use full viewport width for detail drawers on mobile and the shared detail width on tablet and desktop. Comparison tables scroll within their named region. Stacked touch data keeps labels with values.

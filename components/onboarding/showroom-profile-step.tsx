@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FormField } from "@/components/ui/form-field";
 import { Label } from "@/components/ui/label";
 import { workspaceFetch } from "@/lib/client-api";
 import type { Vendor } from "@/lib/types";
@@ -91,16 +92,20 @@ export function ShowroomProfileStep({ vendor, busy, onSave }: {
     </div>
 
     <div className="vizora-form-grid">
-      {fields.map(field => <div key={field.name} className={`grid gap-1.5 ${"wide" in field ? "vizora-form-wide" : ""}`}>
-        <Label htmlFor={`setup-${field.name}`}>{field.label}
+      {fields.map(field => <FormField
+        key={field.name}
+        id={`setup-${field.name}`}
+        className={"wide" in field ? "vizora-form-wide" : undefined}
+        label={<>{field.label}
           {field.name === "businessName" && <span className="text-accent"> *</span>}
           {field.name === "website" && <span className="font-normal text-muted"> · Optional</span>}
-        </Label>
+        </>}
+      >
         <Input id={`setup-${field.name}`} name={field.name} defaultValue={values[field.name] ?? ""}
           type={"type" in field ? field.type : "text"} autoComplete={"autoComplete" in field ? field.autoComplete : undefined}
           placeholder={"placeholder" in field ? field.placeholder : undefined} required={"required" in field}
           maxLength={field.name === "address" || field.name === "website" ? 300 : field.name === "email" ? 254 : 120} />
-      </div>)}
+      </FormField>)}
     </div>
     <div className="flex flex-wrap items-center gap-3 border-t border-hairline pt-5">
       <Button variant="ink" type="submit" value="continue" loading={busy} disabled={uploading}>Save and continue</Button>

@@ -1,0 +1,2 @@
+export const formControlClass =
+  "vizora-control min-w-0 w-full rounded-control border border-hairline bg-surface-soft font-normal text-ink shadow-xs outline-none transition-[color,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none hover:border-hairline-strong focus:border-accent focus:ring-2 focus:ring-focus-ring disabled:cursor-not-allowed disabled:bg-surface-card disabled:opacity-60 aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-danger";

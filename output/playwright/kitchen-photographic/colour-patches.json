@@ -1,0 +1,275 @@
+{
+  "sourceDefinition": {
+    "oak": "Whole oak_veneer_01 albedo, linear-light mean",
+    "sage": "Whole Plaster001 albedo, linear-light mean multiplied by linearized #91A489 tint",
+    "gray": "50% encoded sRGB",
+    "tile": "Tiles010 albedo interior crop, x=90 y=61 width=64 height=48, linear-light mean"
+  },
+  "sampling": "Adjacent vertical flat patches at backsplash, 11×11 center average in 8-bit encoded sRGB. Signed shortest HSV hue change. Grey and tile use angular departure from the linear RGB neutral axis.",
+  "results": [
+    {
+      "preset": "daylight",
+      "patch": "oak",
+      "source": [
+        161.70062591387676,
+        126.69802599078518,
+        88.33546422633533
+      ],
+      "rendered": [
+        172.38842975206651,
+        130.25619834710741,
+        82.92561983471063
+      ],
+      "sourceHue": 31.373933525425116,
+      "renderedHue": 31.743187066974485,
+      "delta": 0.3692535415493694,
+      "neutralAxis": null,
+      "center": [
+        274,
+        580
+      ]
+    },
+    {
+      "preset": "daylight",
+      "patch": "sage",
+      "source": [
+        121.3683347957938,
+        135.05530261885943,
+        110.5528066051439
+      ],
+      "rendered": [
+        128.1983471074377,
+        140.88429752066114,
+        108.99999999999989
+      ],
+      "sourceHue": 93.51569035759672,
+      "renderedHue": 83.87247278382631,
+      "delta": -9.643217573770471,
+      "neutralAxis": null,
+      "center": [
+        372,
+        578
+      ]
+    },
+    {
+      "preset": "daylight",
+      "patch": "gray",
+      "source": [
+        127.5,
+        127.5,
+        127.5
+      ],
+      "rendered": [
+        137.04958677685943,
+        134.1404958677689,
+        129.99999999999997
+      ],
+      "sourceHue": null,
+      "renderedHue": 35.24032825322689,
+      "delta": null,
+      "neutralAxis": 2.6808409738907986,
+      "center": [
+        467,
+        575
+      ]
+    },
+    {
+      "preset": "daylight",
+      "patch": "tile",
+      "source": [
+        194.63313592673904,
+        194.63313592673904,
+        194.63313592673904
+      ],
+      "rendered": [
+        216.45454545454498,
+        212.45454545454587,
+        206.9999999999997
+      ],
+      "sourceHue": null,
+      "renderedHue": 34.61538461538976,
+      "delta": null,
+      "neutralAxis": 2.3502412928730414,
+      "center": [
+        560,
+        573
+      ]
+    },
+    {
+      "preset": "showroom",
+      "patch": "oak",
+      "source": [
+        161.70062591387676,
+        126.69802599078518,
+        88.33546422633533
+      ],
+      "rendered": [
+        158.0165289256198,
+        117.776859504132,
+        71.95041322314061
+      ],
+      "sourceHue": 31.373933525425116,
+      "renderedHue": 31.947378528903187,
+      "delta": 0.5734450034781275,
+      "neutralAxis": null,
+      "center": [
+        274,
+        580
+      ]
+    },
+    {
+      "preset": "showroom",
+      "patch": "sage",
+      "source": [
+        121.3683347957938,
+        135.05530261885943,
+        110.5528066051439
+      ],
+      "rendered": [
+        115.79338842975234,
+        127.5702479338839,
+        97.00000000000018
+      ],
+      "sourceHue": 93.51569035759672,
+      "renderedHue": 83.11435523114267,
+      "delta": -10.401335126454114,
+      "neutralAxis": null,
+      "center": [
+        372,
+        578
+      ]
+    },
+    {
+      "preset": "showroom",
+      "patch": "gray",
+      "source": [
+        127.5,
+        127.5,
+        127.5
+      ],
+      "rendered": [
+        123.8842975206613,
+        120.75206611570243,
+        116.57851239669456
+      ],
+      "sourceHue": null,
+      "renderedHue": 34.27601809954524,
+      "delta": null,
+      "neutralAxis": 3.047966265129588,
+      "center": [
+        467,
+        575
+      ]
+    },
+    {
+      "preset": "showroom",
+      "patch": "tile",
+      "source": [
+        194.63313592673904,
+        194.63313592673904,
+        194.63313592673904
+      ],
+      "rendered": [
+        197.8347107438018,
+        193.57024793388402,
+        187.8595041322314
+      ],
+      "sourceHue": null,
+      "renderedHue": 34.349627174811474,
+      "delta": null,
+      "neutralAxis": 2.7031672827478777,
+      "center": [
+        560,
+        573
+      ]
+    },
+    {
+      "preset": "warm",
+      "patch": "oak",
+      "source": [
+        161.70062591387676,
+        126.69802599078518,
+        88.33546422633533
+      ],
+      "rendered": [
+        156.05785123966905,
+        115.421487603306,
+        68.5371900826445
+      ],
+      "sourceHue": 31.373933525425116,
+      "renderedHue": 32.141643059490434,
+      "delta": 0.7677095340652613,
+      "neutralAxis": null,
+      "center": [
+        274,
+        580
+      ]
+    },
+    {
+      "preset": "warm",
+      "patch": "sage",
+      "source": [
+        121.3683347957938,
+        135.05530261885943,
+        110.5528066051439
+      ],
+      "rendered": [
+        114.09090909090938,
+        124.74380165289281,
+        93.2396694214876
+      ],
+      "sourceHue": 93.51569035759672,
+      "renderedHue": 80.28856243441737,
+      "delta": -13.227127923179296,
+      "neutralAxis": null,
+      "center": [
+        372,
+        578
+      ]
+    },
+    {
+      "preset": "warm",
+      "patch": "gray",
+      "source": [
+        127.5,
+        127.5,
+        127.5
+      ],
+      "rendered": [
+        121.90909090909099,
+        117.85123966942126,
+        112.36363636363639
+      ],
+      "sourceHue": null,
+      "renderedHue": 34.4935064935047,
+      "delta": null,
+      "neutralAxis": 4.065939625778289,
+      "center": [
+        467,
+        575
+      ]
+    },
+    {
+      "preset": "warm",
+      "patch": "tile",
+      "source": [
+        194.63313592673904,
+        194.63313592673904,
+        194.63313592673904
+      ],
+      "rendered": [
+        194.6363636363639,
+        189.18181818181822,
+        181.7272727272727
+      ],
+      "sourceHue": null,
+      "renderedHue": 34.647887323943166,
+      "delta": null,
+      "neutralAxis": 3.5719129889381422,
+      "center": [
+        560,
+        573
+      ]
+    }
+  ]
+}

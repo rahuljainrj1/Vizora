@@ -10,6 +10,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "catalogue:worker": "node --env-file-if-exists=.env.local scripts/catalogue-worker.mjs",
+    "test:studio:unit": "playwright test --config playwright.studio-unit.config.ts",
     "test:studio": "playwright test --config playwright.studio.config.ts",
     "test:catalogue": "node --test tests/catalogue.test.mjs",
     "test:catalogue:e2e": "playwright test --config playwright.catalogue.config.ts",

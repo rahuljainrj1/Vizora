@@ -16,6 +16,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
@@ -70,8 +71,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       <div
-        aria-live="polite"
-        aria-relevant="additions"
         className="pointer-events-none fixed inset-x-4 bottom-4 z-(--vizora-layer-toast) flex flex-col items-end gap-2 pb-(--vizora-safe-bottom) sm:left-auto sm:right-5 sm:bottom-5 sm:w-[min(380px,calc(100vw-2.5rem))]"
       >
         {toasts.map((toast) => (
@@ -108,7 +107,7 @@ function ToastItem({
     <div
       role={toast.tone === "error" ? "alert" : "status"}
       className={cn(
-        "pointer-events-auto flex w-full items-start gap-3 rounded-panel border bg-surface-soft p-4 text-ink shadow-overlay animate-[ui-toast-in_180ms_ease-out]",
+        "pointer-events-auto flex w-full items-start gap-3 rounded-panel border bg-surface-soft p-4 text-ink shadow-overlay animate-[ui-toast-in_180ms_ease-out] motion-reduce:animate-none [overflow-wrap:anywhere]",
         toast.tone === "success" && "border-success/25",
         toast.tone === "error" && "border-danger/30",
         toast.tone === "info" && "border-hairline",
@@ -137,14 +136,16 @@ function ToastItem({
           {toast.action.label}
         </Link>}
       </div>
-      <button
+      <Button
         type="button"
+        size="icon"
+        variant="ghost"
         aria-label="Dismiss notification"
         onClick={() => onDismiss(toast.id)}
-        className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-surface-card hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        className="-mr-2 -mt-2"
       >
         <X className="size-4" aria-hidden="true" />
-      </button>
+      </Button>
     </div>
   );
 }

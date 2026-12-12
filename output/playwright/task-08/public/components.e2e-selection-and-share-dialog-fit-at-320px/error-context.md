@@ -1,0 +1,199 @@
+# Page snapshot
+
+```yaml
+- generic:
+  - banner:
+    - generic:
+      - link:
+        - /url: /
+        - text: Vizora
+      - generic:
+        - link:
+          - /url: /login?mode=signup
+          - text: Start free
+        - button:
+          - img
+  - paragraph:
+    - generic: Sample selection · Changes stay in this preview
+  - main:
+    - generic:
+      - generic:
+        - generic:
+          - generic:
+            - generic: O
+            - generic:
+              - paragraph: Oak & Stone Showroom
+              - generic:
+                - generic: Showroom selection
+                - generic: ·
+                - generic: Shared session
+          - button [expanded]:
+            - img
+            - text: Share
+        - generic:
+          - generic:
+            - heading [level=1]: Westwood kitchen
+            - paragraph: Selection for Jamie Morgan
+          - generic:
+            - generic: 3 products
+            - generic: 1 shortlisted
+    - region:
+      - generic:
+        - generic:
+          - paragraph: Your design selections
+          - paragraph: Explore options, save favourites and review your final choices.
+        - generic:
+          - button [pressed]:
+            - text: All products
+            - generic: "3"
+          - button:
+            - img
+            - text: Shortlist
+            - generic: "1"
+      - generic:
+        - generic:
+          - generic:
+            - button [pressed]:
+              - text: Cabinet door finishes
+              - generic: 1/3
+          - article:
+            - generic:
+              - generic:
+                - img
+              - generic:
+                - generic: Cabinet door finishes
+                - generic:
+                  - img
+                  - text: Shortlisted
+              - button:
+                - img
+              - generic:
+                - paragraph: Currently viewing
+                - heading [level=2]: Natural Oak Shaker
+                - paragraph: White oak · Natural matte
+            - generic:
+              - generic:
+                - generic:
+                  - paragraph: Product details
+                  - heading [level=3]: Natural Oak Shaker
+                  - paragraph: "SKU: CAB-101"
+                - generic:
+                  - img
+                  - text: Discussed
+              - generic:
+                - generic:
+                  - term: Material
+                  - definition: White oak
+                - generic:
+                  - term: Finish
+                  - definition: Natural matte
+                - generic:
+                  - term: Category
+                  - definition: Cabinet door finishes
+              - paragraph: A recessed-panel door with visible oak grain.
+              - generic:
+                - button [pressed]:
+                  - img
+                  - text: Added to shortlist
+                - button:
+                  - img
+                  - text: Compare
+              - generic:
+                - text: Your decision
+                - combobox
+          - generic:
+            - generic:
+              - generic:
+                - heading [level=3]: Explore options
+                - paragraph: Select a product to view its details.
+              - generic: 3 options
+            - list:
+              - listitem:
+                - button [pressed]:
+                  - generic:
+                    - generic:
+                      - img
+                      - generic: Shortlisted
+                    - generic: Viewing
+                  - generic:
+                    - generic: Natural Oak Shaker
+                    - generic: Natural matte
+              - listitem:
+                - button:
+                  - generic:
+                    - generic: Olive Shaker
+                    - generic: Satin olive
+              - listitem:
+                - button:
+                  - generic:
+                    - generic: Walnut Slab
+                    - generic: Warm satin
+          - generic:
+            - generic:
+              - generic:
+                - img
+              - generic:
+                - heading [level=3]: Discuss this selection
+                - paragraph: Share questions or notes about Natural Oak Shaker.
+            - generic:
+              - button [pressed]:
+                - img
+                - text: Marked as discussed
+              - generic:
+                - textbox:
+                  - /placeholder: Write a question or note for the showroom…
+                - button [disabled]:
+                  - img
+                  - text: Add note
+        - complementary:
+          - generic:
+            - generic:
+              - generic:
+                - generic:
+                  - paragraph: Your selections
+                  - heading [level=2]: Decision summary
+                - generic: "1"
+              - generic:
+                - generic:
+                  - generic: Categories covered
+                  - generic: 1 / 1
+                - progressbar
+            - generic:
+              - generic:
+                - generic:
+                  - heading [level=3]: Cabinet door finishes
+                  - generic: 1 selected
+                - list:
+                  - listitem:
+                    - button:
+                      - generic:
+                        - generic: Natural Oak Shaker
+                        - generic: Selected
+            - generic:
+              - generic:
+                - generic: Products selected
+                - generic: 1 / 3
+    - generic:
+      - generic:
+        - generic:
+          - paragraph: Compare your options
+          - status: Select 2–3 products to compare.
+        - button [disabled]:
+          - img
+          - text: Compare
+  - button "Open Next.js Dev Tools" [ref=e6] [cursor=pointer]:
+    - img [ref=e7]
+  - alert
+  - dialog "Share selection":
+    - generic:
+      - heading "Share selection" [level=2]
+      - paragraph: Send this link to someone who can help you choose.
+    - generic:
+      - textbox "Selection link" [active]: http://127.0.0.1:3377/demo/selection
+      - generic:
+        - button "Copy link"
+      - status
+    - button "Close":
+      - img
+      - generic: Close
+```

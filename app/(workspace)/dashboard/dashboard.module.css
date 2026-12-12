@@ -11,20 +11,20 @@
 .actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .periodButton,.newButton { min-height:38px; height:38px; border-radius:var(--vizora-radius-pill); padding:0 15px; font-size: var(--vizora-text-detail); }
 .newButton { background:var(--btn-dark); border-color:var(--btn-dark); }
-.metrics { display:grid; grid-template-columns:repeat(var(--vizora-metric-columns, 2),minmax(0,1fr)); gap:12px; }
-.metricCard { min-width:0; display:flex; flex-direction:column; gap:7px; padding:16px 18px; border-radius:var(--radius-panel); }
+.metrics { display:grid; grid-template-columns:repeat(var(--vizora-metric-columns, 2),minmax(0,1fr)); gap:var(--vizora-space-3); }
+.metricCard { min-width:0; display:flex; flex-direction:column; gap:var(--vizora-space-2); padding:var(--vizora-card-padding); border-radius:var(--radius-panel); }
 .metricLabel { color:var(--ink-secondary); font-size: var(--vizora-text-detail); font-weight: var(--vizora-weight-medium); }
 .metricValue { margin-top:3px; color:var(--ink-primary); font-size:var(--vizora-text-h2); font-weight: var(--vizora-weight-semibold); letter-spacing:-.02em; line-height:var(--vizora-leading-heading); font-variant-numeric:tabular-nums; }
 .metricContext { color:var(--ink-secondary); font-size: var(--vizora-text-caption); }
 
 .chartCard { background:var(--bg-chart); }
-.cardHeader { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px 18px 10px; }
+.cardHeader { display:flex; align-items:center; justify-content:space-between; gap:var(--vizora-space-3); flex-wrap:wrap; padding:var(--vizora-card-padding); padding-block-end:var(--vizora-space-3); }
 .cardTitle { font-size: var(--vizora-text-h4); line-height:var(--vizora-leading-subheading); letter-spacing:-.01em; }
 .cardDescription { font-size: var(--vizora-text-detail); line-height:var(--vizora-leading-body); }
 .periods { display:flex; gap:3px; padding:3px; border-radius:var(--vizora-radius-chip); background:var(--bg-chip); }
 .period,.periodActive { padding:5px 11px; border-radius:var(--vizora-radius-chip); font-size: var(--vizora-text-action); line-height:var(--vizora-leading-control); color:var(--ink-secondary); }
 .periodActive { color:white; background:var(--btn-dark); }
-.chartContent { padding:8px 18px 18px; }
+.chartContent { padding:var(--vizora-space-2) var(--vizora-card-padding) var(--vizora-card-padding); }
 .chartSummary { display:flex; align-items:baseline; gap:8px; margin-bottom:12px; color:var(--ink-secondary); font-size: var(--vizora-text-detail); }
 .chartSummary strong { color:var(--ink-primary); font-size: var(--vizora-text-h2); line-height:var(--vizora-leading-heading); }
 .legend { margin-left:auto; display:flex; gap:14px; color:var(--ink-secondary); font-size: var(--vizora-text-caption); }
@@ -49,7 +49,7 @@
 
 .lowerStack { display:grid; gap:16px; }
 .lowerCard { min-width:0; overflow:hidden; }
-.lowerHeader { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 18px; border-bottom:1px solid var(--border-rule); }
+.lowerHeader { display:flex; align-items:center; justify-content:space-between; gap:var(--vizora-space-3); padding:var(--vizora-space-3) var(--vizora-card-padding); border-bottom:1px solid var(--border-rule); }
 .lowerHeader h3 { font-size: var(--vizora-text-h4); }
 .count { display:inline-grid; min-width:22px; height:22px; place-items:center; padding-inline:6px; border-radius:11px; background:var(--status-neutral-bg); color:var(--ink-secondary); font-size: var(--vizora-text-caption); font-weight: var(--vizora-weight-semibold); }
 .sessionList,.compactList { list-style:none; }
@@ -65,7 +65,7 @@
 .compactRow { display:flex; min-height:56px; align-items:center; gap:9px; padding:8px 12px; color:var(--ink-secondary); font-size: var(--vizora-text-caption); }
 .compactRow>span:first-child { flex:1; }
 .compactRow :global([data-slot="badge"]) { flex-shrink:0; font-size: var(--vizora-text-caption); }
-.lowerEmpty { padding:16px 18px; color:var(--ink-secondary); font-size: var(--vizora-text-detail); }
+.lowerEmpty { padding:var(--vizora-space-4) var(--vizora-card-padding); color:var(--ink-secondary); font-size: var(--vizora-text-detail); }
 .overview,
 .lowerSections {
   display: grid;
@@ -97,14 +97,14 @@
 }
 @container (width < 481px) {
   .metrics { gap:8px; }
-  .metricCard { padding:13px 12px; }
+  .metricCard { padding:var(--vizora-space-3); }
   .metricValue { overflow-wrap:anywhere; }
   .chart { gap:2px; }
   .chart small { transform:rotate(-35deg); transform-origin:top left; }
   .chart li:nth-child(even) small { visibility:hidden; }
   .chartSummary { flex-wrap:wrap; }
   .legend { gap:8px; flex-wrap:wrap; }
-  .cardHeader,.chartContent,.lowerHeader { padding-inline:14px; }
+  .cardHeader,.chartContent,.lowerHeader { padding-inline:var(--vizora-space-3); }
   .sessionRow {
     grid-template-areas: "customer state arrow" "views updated updated";
     grid-template-columns: minmax(0, 1fr) auto 1rem;

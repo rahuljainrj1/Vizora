@@ -9,22 +9,12 @@ import {
   LoaderCircle,
   RefreshCw,
 } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export function Skeleton({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "relative block overflow-hidden rounded-md bg-surface-elevated",
-        "after:absolute after:inset-0 after:-translate-x-full after:animate-[ui-shimmer_1.6s_infinite] after:bg-gradient-to-r after:from-transparent after:via-surface-soft/70 after:to-transparent motion-reduce:after:animate-none",
-        className,
-      )}
-    />
-  );
-}
+export { Skeleton };
 
 export function LoadingSpinner({ className }: { className?: string }) {
   return (

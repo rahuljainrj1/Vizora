@@ -1,0 +1,52 @@
+# Page snapshot
+
+```yaml
+- generic:
+  - main:
+    - generic:
+      - button: Remove item
+      - button: Save draft
+      - button: More actions
+    - generic:
+      - generic: Project name
+      - textbox
+      - paragraph: Use the customer’s project name.
+      - alert: Enter a project name.
+    - generic:
+      - generic: Delivery date
+      - textbox
+    - generic:
+      - checkbox
+      - switch
+      - group:
+        - generic: Finish
+        - generic:
+          - radio [checked]
+          - text: Matte
+        - generic:
+          - radio
+          - text: Satin
+    - combobox:
+      - generic: In stock
+      - img
+    - generic:
+      - tablist:
+        - tab [selected]: Details
+        - tab: Notes
+      - tabpanel: Product details
+    - navigation "Result pages":
+      - generic:
+        - button [disabled]: Previous
+        - generic: Page 1
+        - button: Next
+  - button "Open Next.js Dev Tools" [ref=e6] [cursor=pointer]:
+    - img [ref=e7]
+  - alert
+  - alertdialog "Remove item?" [ref=e11]:
+    - generic [ref=e12]:
+      - heading "Remove item?" [level=2] [ref=e13]
+      - paragraph [ref=e14]: The item will be removed from this selection.
+    - generic [ref=e15]:
+      - button "Cancel" [active] [ref=e16]
+      - button "Remove" [ref=e17]
+```

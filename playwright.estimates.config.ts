@@ -8,9 +8,9 @@ export default defineConfig({
   workers: 1,
   timeout: 180_000,
   expect: { timeout: 45_000 },
-  use: { baseURL, channel: process.env.ESTIMATE_TEST_BROWSER_CHANNEL || undefined, trace: "retain-on-failure" },
+  use: { baseURL, channel: process.env.ESTIMATE_TEST_BROWSER_CHANNEL || undefined, screenshot: "only-on-failure", trace: "retain-on-failure" },
   webServer: {
-    command: "npm run dev:app -- --hostname 127.0.0.1 --port 3361",
+    command: "node scripts/check-browser-test-db.mjs ESTIMATE_TEST && npm run dev:app -- --hostname 127.0.0.1 --port 3361",
     url: baseURL + "/login",
     env: {
       VIZORA_ESTIMATES_TEST: "1",

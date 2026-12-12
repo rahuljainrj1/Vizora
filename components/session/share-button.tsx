@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { Share2 } from "lucide-react";
 
 export function ShareButton() {
@@ -13,13 +14,13 @@ export function ShareButton() {
   }
 
   return (
-    <button
+    <Button
       type="button"
-      className="inline-flex h-12 items-center justify-center gap-2 border border-hairline px-4 text-action font-bold uppercase tracking-[1.5px] text-ink"
+      variant="outline"
       onClick={() => void share()}
     >
-      <Share2 className="h-4 w-4" />
+      <Share2 className="size-4" aria-hidden="true" />
       Share
-    </button>
+    </Button>
   );
 }

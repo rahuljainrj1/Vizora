@@ -1,5 +1,7 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Table, TableCell } from "@/components/ui/table";
 import Link from "next/link";
 import {
@@ -19,6 +21,7 @@ import { useCopyToClipboard, useToast } from "@/components/app/toast";
 import {
   EmptyState,
   ErrorState,
+  InlineAlert,
   WorkspaceLoading,
 } from "@/components/app/workspace-feedback";
 import {
@@ -28,13 +31,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SessionActivity } from "@/components/sessions/session-activity";
 import { Button, buttonVariants, FilterPill } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -55,22 +52,15 @@ import type {
 
 const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
 const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
-const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
-const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-caption font-semibold whitespace-nowrap";
 const sectionLabel = "vizora-section-label";
 const card = "vizora-panel";
 const gutter = "vizora-page-gutter";
-const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-detail text-[var(--ink-dashboard)]";
+const cell = "border-b border-[var(--border-rule)] px-(--vizora-table-cell-inline) py-(--vizora-table-cell-block) align-middle text-detail text-[var(--ink-dashboard)]";
 
-const tone = {
-  won: "bg-[var(--status-won-bg)] text-[var(--status-won-ink)]",
-  neutral: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]",
+const availability = {
+  active: { label: "Active", variant: "success" },
+  archived: { label: "Archived", variant: "default" },
 } as const;
-
-const availability: Record<string, { label: string; className: string }> = {
-  active: { label: "Active", className: tone.won },
-  archived: { label: "Archived", className: tone.neutral },
-};
 
 const statusOptions = [
   { value: "all", label: "All" },
@@ -79,14 +69,13 @@ const statusOptions = [
 ];
 
 function EmptySessions() {
-  return <section aria-labelledby="sessions-empty-title" className="grid min-h-80 place-content-center px-4 py-10 text-center">
-    <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-secondary)]"><Users aria-hidden="true" size={22} /></div>
-    <h2 id="sessions-empty-title" className="text-h3 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">No sessions yet</h2>
-    <p className="mt-1.5 text-caption text-[var(--ink-secondary)]">Create a session to share a product selection with a customer.</p>
-    <div className="mt-5 flex justify-center">
-      <Link href="/sessions/create" className={btnAccent}><Plus aria-hidden="true" /> New Session</Link>
-    </div>
-  </section>;
+  return <EmptyState
+    className="mx-(--vizora-page-gutter)"
+    icon={<Users aria-hidden="true" size={22} />}
+    title="No sessions yet"
+    description="Create a session to share a product selection with a customer."
+    action={<Button asChild variant="warm" size="compact"><Link href="/sessions/create"><Plus aria-hidden="true" /> New Session</Link></Button>}
+  />;
 }
 
 export function SessionsDashboard({ appUrl, initialStatus = "active", initialSessionId }: {
@@ -112,6 +101,8 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   const [selectedId, setSelectedId] = useState<string | null>(initialSessionId ?? null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<CustomerSessionSummary | null>(null);
+  const sessionActions = useRef<HTMLButtonElement>(null);
+  const restoreActionFocus = () => (sessionActions.current ?? searchRef.current)?.focus();
   const [archiveTarget, setArchiveTarget] =
     useState<CustomerSessionSummary | null>(null);
 
@@ -250,7 +241,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   return (
     <section aria-labelledby="customer-sessions-heading"
       className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]">
-      <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 py-5", gutter)}>
+      <header className={cn("vizora-page-heading shrink-0 py-(--vizora-page-top)", gutter)}>
         <div>
           <h2 id="customer-sessions-heading" className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
             Sessions
@@ -282,8 +273,8 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                     <FilterPill key={option.value} active={status === option.value} onClick={() => setStatus(option.value)}>{option.label}</FilterPill>
                   ))}
                 </div>
-                <input ref={searchRef} type="text" aria-label="Filter sessions" maxLength={120} value={query} placeholder="Filter sessions..."
-                  onChange={(event) => setQuery(event.target.value)} className={cn(fieldPill, "min-w-0 w-full sm:w-[190px]")} />
+                <Input ref={searchRef} type="search" aria-label="Filter sessions" maxLength={120} value={query} placeholder="Filter sessions..."
+                  onChange={(event) => setQuery(event.target.value)} className={"sm:w-[190px]"} />
               </div>
               <p className="sr-only" aria-live="polite">{filteredSessions.length} {filteredSessions.length === 1 ? "session" : "sessions"}</p>
 
@@ -295,7 +286,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
               </div> : <Table stackOnTouch aria-label="Customer sessions" className="w-full desktop:min-w-[820px] border-collapse text-left">
                   <thead role="rowgroup">
                     <tr role="row">{["Session / Project", "Customer", "Salesperson", "Selections", "Estimate", "Status", "Updated"].map((heading) =>
-                      <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-3.5 py-[9px] text-caption font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
+                      <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-(--vizora-table-cell-inline) py-2 text-caption font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
                     </tr>
                   </thead>
                   <tbody role="rowgroup">
@@ -308,14 +299,14 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                           active && "bg-[var(--bg-row-selected)]")}>
                         <th role="rowheader" scope="row" className={cn(cell, "font-normal")}>
                           <button type="button" aria-expanded={active} onClick={() => openSession(session.id)}
-                            className="block text-left font-semibold break-words text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring">{session.title}</button>
+                            className="block text-left font-semibold break-words touch-layout:min-h-11 text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring">{session.title}</button>
                           <span className="block text-caption text-[var(--ink-muted)]">{session.id.slice(0, 8)}</span>
                         </th>
                         <TableCell label="Customer" className={cell}>{session.customer_name || "—"}</TableCell>
                         <TableCell label="Salesperson" className={cell}>{session.assigned_salesperson || "—"}</TableCell>
                         <TableCell label="Selections" className={cn(cell, "tabular-nums")}>{session.products.length} {session.products.length === 1 ? "item" : "items"}</TableCell>
                         <TableCell label="Estimate" className={cn(cell, "text-[var(--ink-muted)]")}>—</TableCell>
-                        <TableCell label="Status" className={cell}><span className={cn(chip, state.className)}>{state.label}</span></TableCell>
+                        <TableCell label="Status" className={cell}><Badge size="compact" variant={state.variant}>{state.label}</Badge></TableCell>
                         <TableCell label="Updated" className={cn(cell, "whitespace-nowrap text-[var(--ink-secondary)]")}>{formatDate(session.updated_at)}</TableCell>
                       </tr>;
                     })}
@@ -333,7 +324,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
       <Sheet open={Boolean(selectedSession)} onOpenChange={(open) => { if (!open) closeDetails(); }}>
         {/* The Sheet is portaled outside the root above, so it needs the tokens itself. */}
         <SheetContent side="right"
-          className="vizora-reference-controls flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-[var(--ink-dashboard)] sm:w-[min(35rem,90vw)] sm:max-w-none"
+          className="vizora-reference-controls flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-[var(--ink-dashboard)] min-[481px]:w-[min(var(--vizora-detail-drawer-max),90vw)] sm:max-w-none"
           overlayClassName="bg-[rgba(17,17,17,0.28)]"
           closeClassName="hidden"
           onCloseAutoFocus={(event) => {
@@ -351,6 +342,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
           </div>
           {selectedSession && <SessionDetail
             key={selectedSession.id}
+            actionsRef={sessionActions}
             session={selectedSession}
             url={sessionUrl(selectedSession)}
             busyAction={busyAction}
@@ -366,69 +358,31 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
         </SheetContent>
       </Sheet>
 
-      <Dialog open={Boolean(revokeTarget)} onOpenChange={(open) => { if (!open && !busyAction) setRevokeTarget(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Revoke customer link?</DialogTitle>
-            <DialogDescription>
-              This link will stop working permanently. Staff can still access the session and publish a new link.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" disabled={Boolean(busyAction)} onClick={() => setRevokeTarget(null)}>Cancel</Button>
-            <Button variant="danger" loading={Boolean(busyAction)} onClick={() => {
-              if (revokeTarget) void changePublicAccess(revokeTarget, "revoke");
-            }}>Revoke link</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
+      <ConfirmDialog
+        open={Boolean(revokeTarget)}
+        title="Revoke customer link?"
+        description="This link will stop working permanently. Staff can still access the session and publish a new link."
+        confirmLabel="Revoke link"
+        busy={Boolean(busyAction)}
+        restoreFocus={restoreActionFocus}
+        onCancel={() => setRevokeTarget(null)}
+        onConfirm={() => { if (revokeTarget) void changePublicAccess(revokeTarget, "revoke"); }}
+      />
+      <ConfirmDialog
         open={Boolean(archiveTarget)}
-        onOpenChange={(open) => {
-          if (!open && !busyAction) setArchiveTarget(null);
-        }}
+        title="Archive this session?"
+        description={archiveTarget
+          ? `“${archiveTarget.title}” will move to the archived list. Its products, shortlist, notes, and activity will be preserved.`
+          : "The session will move to your archived list."}
+        cancelLabel="Keep active"
+        confirmLabel="Archive session"
+        busy={Boolean(busyAction)}
+        restoreFocus={restoreActionFocus}
+        onCancel={() => setArchiveTarget(null)}
+        onConfirm={() => { if (archiveTarget) void updateStatus(archiveTarget, "archived"); }}
       >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Archive this session?</DialogTitle>
-            <DialogDescription>
-              {archiveTarget
-                ? `“${archiveTarget.title}” will move to the archived list. Its products, shortlist, notes, and activity will be preserved.`
-                : "The session will move to your archived list."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex items-start gap-3 rounded-control border border-warning/20 bg-warning-soft px-4 py-3 text-detail leading-6 text-warning">
-            <Archive className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            You can reopen the session later from the Archived filter.
-          </div>
-          <div className="flex flex-col-reverse gap-3 border-t border-hairline p-5 sm:flex-row sm:justify-end sm:px-6">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={Boolean(busyAction)}
-              onClick={() => setArchiveTarget(null)}
-            >
-              Keep active
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              loading={
-                archiveTarget
-                  ? busyAction === `${archiveTarget.id}:archived`
-                  : false
-              }
-              onClick={() => {
-                if (archiveTarget) void updateStatus(archiveTarget, "archived");
-              }}
-            >
-              <Archive className="size-4" aria-hidden="true" />
-              Archive session
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+        <InlineAlert tone="warning">You can reopen the session later from the Archived filter.</InlineAlert>
+      </ConfirmDialog>
     </section>
   );
 }
@@ -441,6 +395,7 @@ function SessionDetail({
   onCopy,
   onPublish,
   onUnpublish,
+  actionsRef,
   onRevoke,
   onDuplicate,
   onArchive,
@@ -453,6 +408,7 @@ function SessionDetail({
   onCopy: () => void;
   onPublish: () => void;
   onUnpublish: () => void;
+  actionsRef: React.Ref<HTMLButtonElement>;
   onRevoke: () => void;
   onDuplicate: () => void;
   onArchive: () => void;
@@ -472,7 +428,7 @@ function SessionDetail({
     ["Latest estimate", "View estimates"],
   ];
   const tabTrigger = "-mb-px rounded-none border-b-2 border-transparent px-0 py-2 text-label font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] data-[state=active]:border-[var(--accent-tan)] data-[state=active]:text-[var(--ink-primary)]";
-  const panel = "flex-1 overflow-y-auto p-5";
+  const panel = "flex-1 overflow-y-auto px-(--vizora-page-gutter) py-4";
 
   return (
     <article className="flex min-h-0 flex-1 flex-col">
@@ -483,13 +439,13 @@ function SessionDetail({
               <p className="text-caption font-semibold uppercase tracking-[0.14em] text-[var(--ink-muted)]">Session preview</p>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <h2 className="min-w-0 break-words text-h3 font-semibold leading-tight tracking-[-0.025em] text-[var(--ink-primary)]">{session.title}</h2>
-                <span className={cn(chip, state.className)}>{state.label}</span>
+                <Badge size="compact" variant={state.variant}>{state.label}</Badge>
               </div>
               <p className="mt-1 text-caption text-[var(--ink-secondary)]">{session.customer_name || "Customer"}{session.assigned_salesperson ? ` · ${session.assigned_salesperson}` : ""}</p>
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="More session actions" className="size-8 min-h-8 shrink-0 border-transparent bg-transparent" loading={isBusy}>
+                <Button ref={actionsRef} variant="ghost" size="icon" aria-label="More session actions" loading={isBusy}>
                   <MoreHorizontal className="size-4" aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>

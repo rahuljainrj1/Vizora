@@ -19,8 +19,9 @@ for (const profile of [
       isMobile: profile.isMobile,
       hasTouch: profile.hasTouch,
     });
+    const page = await context.newPage();
+    let canvasReadyMs: number | undefined;
     try {
-      const page = await context.newPage();
       await page.addInitScript(() => {
         const requestFrame = window.requestAnimationFrame.bind(window);
         window.studioFrameTimes = [];
@@ -29,9 +30,10 @@ for (const profile of [
           callback(time);
         });
       });
-      await page.goto("/studio-test");
+      await page.goto("/studio-test", { waitUntil: "domcontentloaded" });
       const canvas = page.getByRole("img", { name: "Interactive 3D kitchen" });
       await expect(canvas).toHaveAttribute("data-render-state", "ready");
+      canvasReadyMs = await page.evaluate(() => performance.now());
       const bounds = await canvas.boundingBox();
       if (!bounds) throw new Error("No rendered kitchen viewport");
       const x = bounds.x + bounds.width / 2;
@@ -72,7 +74,39 @@ for (const profile of [
       console.log(JSON.stringify(result));
       await info.attach("orbit-metrics", { body: JSON.stringify(result, null, 2), contentType: "application/json" });
     } finally {
-      await context.close();
+      try {
+        const timing = await page.evaluate(() => {
+          const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+          const assets = (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+            .filter((resource) => /\/(materials|environments)\//.test(new URL(resource.name).pathname))
+            .map((resource) => ({
+              path: new URL(resource.name).pathname,
+              startMs: Math.round(resource.startTime),
+              endMs: Math.round(resource.responseEnd),
+              bytes: resource.transferSize,
+            }));
+          return {
+            documentResponseMs: navigation?.responseStart,
+            documentReadyMs: navigation?.domContentLoadedEventEnd,
+            canvasState: document.querySelector("canvas")?.dataset.renderState,
+            assets,
+          };
+        });
+        await info.attach("canvas-startup", {
+          body: JSON.stringify({ ...timing, canvasReadyMs }, null, 2),
+          contentType: "application/json",
+        });
+        console.log(JSON.stringify({
+          profile: profile.name,
+          canvasReadyMs,
+          canvasState: timing.canvasState,
+          documentResponseMs: timing.documentResponseMs,
+          assets: timing.assets.length,
+          lastAssetEndMs: Math.max(0, ...timing.assets.map(({ endMs }) => endMs)),
+        }));
+      } finally {
+        await context.close();
+      }
     }
   });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Radio } from "@/components/ui/radio";
 import { buttonVariants, FilterPill } from "@/components/ui/button";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
@@ -188,10 +189,10 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
               <legend className="sr-only">{finishGroups[surface].label} finish</legend>
               {Object.entries(finishGroups[surface].finishes).map(([id, finish]) => (
                 <label key={id} className="flex cursor-pointer items-center gap-2.5 rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-2 text-label transition-colors hover:border-[var(--border-input)] motion-reduce:transition-none has-checked:border-[var(--accent-tan)] has-checked:ring-1 has-checked:ring-[var(--accent-tan)]">
-                  <input type="radio" name={surface} value={id} checked={!design.catalogue?.[surface] && design[surface] === id} onChange={() => {
+                  <Radio name={surface} value={id} checked={!design.catalogue?.[surface] && design[surface] === id} onChange={() => {
                     setDesign((current) => selectFinish(current, surface, id));
                     setFeedback(null);
-                  }} className="accent-[var(--accent-tan)]" />
+                  }} />
                   <span aria-hidden="true" className="size-11 shrink-0 rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)] bg-cover bg-center"
                     style={{
                       backgroundImage: `url("${finish.maps.albedo}")`,

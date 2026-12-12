@@ -32,8 +32,8 @@ export default async function TeamPage() {
 
   return (
     <WorkspacePage title="Team">
-      <div className="vizora-page grid gap-(--vizora-section-gap) py-6">
-        <header className="flex flex-wrap items-end justify-between gap-3">
+      <div className="vizora-page vizora-page-flow vizora-density-compact">
+        <header className="vizora-page-heading">
          
           <div>
         <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Team</h2>
@@ -52,16 +52,16 @@ export default async function TeamPage() {
                 </thead>
                 <tbody role="rowgroup" className="divide-y divide-hairline">
                   {members.map(([name, stats]) => <tr role="row" key={name} className="hover:bg-surface-card">
-                    <TableCell label="Member" className="px-4 py-3.5 sm:px-5">
+                    <TableCell label="Member">
                       <div className="flex items-center gap-3">
                         <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-card text-caption font-semibold text-muted ring-1 ring-hairline">{initials(name)}</span>
                         <span className="min-w-0 truncate font-semibold">{name}</span>
                       </div>
                     </TableCell>
-                    <TableCell label="Role" className="px-4 py-3.5 sm:px-5"><Badge variant="outline">Salesperson</Badge></TableCell>
-                    <TableCell label="Active sessions" className="px-4 py-3.5 tabular-nums sm:px-5">{stats.active}</TableCell>
-                    <TableCell label="Showroom" className="px-4 py-3.5 text-muted sm:px-5">{vendor.business_name}</TableCell>
-                    <TableCell label="Status" className="px-4 py-3.5 sm:px-5"><Badge variant={stats.active > 0 ? "accent" : "outline"}>{stats.active > 0 ? "Active" : "Idle"}</Badge></TableCell>
+                    <TableCell label="Role"><Badge variant="outline">Salesperson</Badge></TableCell>
+                    <TableCell label="Active sessions" className="tabular-nums">{stats.active}</TableCell>
+                    <TableCell label="Showroom" className="text-muted">{vendor.business_name}</TableCell>
+                    <TableCell label="Status"><Badge variant={stats.active > 0 ? "accent" : "outline"}>{stats.active > 0 ? "Active" : "Idle"}</Badge></TableCell>
                   </tr>)}
                   {!members.length && <tr role="row"><td role="cell" colSpan={columns.length} className="px-5 py-12 text-center">
                     <p className="text-detail font-medium text-ink">No team members yet</p>

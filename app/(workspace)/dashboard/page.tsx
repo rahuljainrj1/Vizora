@@ -33,12 +33,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const recentSessions = recentSessionsData ?? [];
   if (onboarding && !sessionsError && !recentSessions.length) {
     return <WorkspacePage title="Dashboard">
-      <div className="mx-auto grid w-full max-w-4xl gap-5 px-4 py-8 sm:px-8 sm:py-12">
+      <div className="vizora-page vizora-page-flow [--vizora-page-limit:var(--vizora-reading-max)]">
         <div>
           <h2 className="text-h1 font-semibold tracking-tight">Welcome to {context.vendor.business_name}</h2>
           <p className="mt-2 text-detail text-body">Start a customer session to create and share your first product selection.</p>
         </div>
-        <Card className="grid gap-4 p-5 sm:p-6">
+        <Card className="grid gap-4 p-(--vizora-card-padding)">
           <div><CardTitle>Your first customer visit</CardTitle><CardDescription className="mt-1">Add the customer’s details and choose products for their selection.</CardDescription></div>
           <div className="flex flex-wrap gap-3">
             <Button asChild><Link href="/sessions/create">Add my first customer <ArrowRight size={16} aria-hidden /></Link></Button>
@@ -110,7 +110,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Card className={styles.lowerCard}>
             <CardHeader className={styles.lowerHeader}>
               <div className="flex min-w-0 items-center gap-2"><CardTitle>Attention Required</CardTitle>{urgentFollowUps.length > 0 && <span className={styles.count}>{count.format(urgentFollowUps.length)}</span>}</div>
-              <Button asChild size="sm" variant="ghost" className="shrink-0 px-2"><Link href={sessionsHref}>All sessions <ArrowUpRight size={14} aria-hidden="true" /></Link></Button>
+              <Button asChild size="sm" variant="link" className="shrink-0 px-2"><Link href={sessionsHref}>All sessions <ArrowUpRight size={14} aria-hidden="true" /></Link></Button>
             </CardHeader>
             {urgentFollowUps.length ? <ul className={styles.compactList}>{urgentFollowUps.map(({ session, status, priority }) => <li key={session.id}><Link className={`${styles.compactRow} ${focusClass}`} href={`${sessionsHref}&session=${session.id}`}><span><strong>{session.customer_name || session.title}</strong><small>{status}</small></span><Badge variant={priority === 0 ? "accent" : "outline"}>{priority === 0 ? "Note" : "Shortlisted"}</Badge><ArrowRight size={14} aria-hidden="true" /></Link></li>)}</ul> : <CardContent className={styles.lowerEmpty}>{insights ? "No customer signals need attention." : "Follow-up activity is unavailable."}</CardContent>}
           </Card>
@@ -120,7 +120,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Card className={styles.lowerCard}>
             <CardHeader className={styles.lowerHeader}>
               <div className="flex items-center gap-2"><CardTitle>Recent Sessions</CardTitle>{recentSessions.length > 0 && <span className={styles.count}>{count.format(recentSessions.length)}</span>}</div>
-              <Button asChild size="sm" variant="ghost" className="px-2"><Link href={sessionsHref}>View all <ArrowUpRight size={14} aria-hidden="true" /></Link></Button>
+              <Button asChild size="sm" variant="link" className="px-2"><Link href={sessionsHref}>View all <ArrowUpRight size={14} aria-hidden="true" /></Link></Button>
             </CardHeader>
             {recentSessions.length ? <ul className={styles.sessionList}>
               {recentSessions.map(session => <li key={session.id}>

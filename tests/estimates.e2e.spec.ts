@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
+import { newOnboarding } from "../lib/onboarding/model";
+import { responsiveProfiles } from "./responsive-profiles";
 import { test, expect, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -925,5 +927,123 @@ fixture("staff can revoke and replace public links independently of internal acc
   } finally {
     await anonymous.close();
     await other.close();
+  }
+});
+
+fixture("creates a customer visit and archives it without losing its products", async ({ page, showroom }) => {
+  await login(page, showroom.owner, "/sessions/create");
+  await page.getByLabel("Project name").fill("QA kitchen consultation");
+  await page.getByLabel("Customer", { exact: true }).fill("QA customer");
+  await page.getByRole("button", { name: "Add products", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Add products" });
+  await picker.getByRole("button", { name: /CAB-BASE.*Cabinet/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await page.getByRole("button", { name: "Create internal session" }).click();
+  await expect(page.getByText("Public access is unpublished.", { exact: false })).toBeVisible();
+
+  const session = checked(await showroom.admin.from("sessions")
+    .select("id, customer_name").eq("vendor_id", showroom.vendorId).eq("title", "QA kitchen consultation").single());
+  expect(session.customer_name).toBe("QA customer");
+  await page.goto(`/sessions?session=${session.id}`);
+  await page.getByRole("button", { name: "More session actions" }).click();
+  await page.getByRole("menuitem", { name: "Archive session" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Archive this session?" });
+  await expect(confirm.getByRole("button", { name: "Keep active" })).toBeFocused();
+  await confirm.getByRole("button", { name: "Archive session" }).click();
+  await expect(confirm).toBeHidden();
+  const relations = checked(await showroom.admin.from("sessions")
+    .select("status, session_products(product_id)").eq("id", session.id).single());
+  expect(relations.status).toBe("archived");
+  expect(relations.session_products).toEqual([{ product_id: showroom.cabinet }]);
+});
+
+fixture("resumes onboarding, saves showroom details and signs out of the workspace", async ({ page, showroom }) => {
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login(?:\?|$)/);
+  await login(page, showroom.owner, "/dashboard");
+  await page.goto("/onboarding");
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  checked(await showroom.admin.from("vendors").update({ onboarding: newOnboarding() }).eq("id", showroom.vendorId).select("id"));
+  await page.goto("/onboarding");
+  await page.getByLabel(/Showroom \/ business name/).fill("QA showroom profile");
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page).toHaveURL(/step=catalogue/);
+  const profile = checked(await showroom.admin.from("vendors")
+    .select("business_name, onboarding").eq("id", showroom.vendorId).single());
+  expect(profile.business_name).toBe("QA showroom profile");
+  expect(profile.onboarding.steps.profile.status).toBe("completed");
+  await page.goto("/onboarding");
+  await expect(page.getByText(/catalogue/i).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Account menu" }).filter({ visible: true }).last().click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login(?:\?|$)/);
+  expect((await page.request.get("/api/bootstrap")).status()).toBe(401);
+});
+
+fixture("captures authenticated routes across the viewport matrix", async ({ page, context, showroom }, info) => {
+  await login(page, showroom.owner, "/dashboard");
+  const estimate = await page.request.post(`/api/sessions/${showroom.sessionId}/estimates`, { data: { revision: 1 } });
+  expect(estimate.ok()).toBeTruthy();
+  const { data } = await estimate.json();
+  const routes = [
+    { slug: "dashboard", path: "/dashboard", ready: () => page.getByText("Session activity", { exact: true }).first() },
+    { slug: "catalogue", path: "/catalogue", ready: () => page.getByRole("searchbox", { name: "Search products" }) },
+    { slug: "sessions", path: "/sessions", ready: () => page.getByRole("searchbox", { name: "Filter sessions" }) },
+    { slug: "session-creation", path: "/sessions/create", ready: () => page.getByLabel("Project name") },
+    { slug: "estimate-worksheet", path: `/sessions/${showroom.sessionId}/estimates/${data.id}`, ready: () => page.getByTestId("estimate-total") },
+    { slug: "design-studio", path: "/design-studio", ready: () => page.getByRole("heading", { name: "Design Studio" }).first() },
+    { slug: "settings", path: "/settings", ready: () => page.getByRole("heading", { name: "Settings", exact: true }).first() },
+  ];
+
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", {
+    offline: false, latency: 80, downloadThroughput: 10_000_000 / 8, uploadThroughput: 2_000_000 / 8,
+  });
+
+  for (const { slug, path, ready } of routes) {
+    await page.goto(path, { waitUntil: "domcontentloaded" });
+    await expect(ready()).toBeVisible();
+    const timing = await page.evaluate(() => {
+      const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+      return {
+        responseMs: Math.round(navigation.responseStart),
+        usableMs: Math.round(performance.now()),
+      };
+    });
+    await info.attach(`${slug}-timing`, { body: JSON.stringify(timing), contentType: "application/json" });
+    console.log(JSON.stringify({ surface: slug, ...timing }));
+    for (const { width, height } of responsiveProfiles) {
+      await page.setViewportSize({ width, height });
+      await page.screenshot({ path: info.outputPath(`${slug}-${width}.png`), animations: "disabled" });
+      await expect.poll(
+        () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+        { message: `${slug} at ${width}px has document-level overflow` },
+      ).toBe(0);
+    }
+    if (slug === "catalogue") {
+      await page.getByRole("button", { name: "Add product", exact: true }).click();
+      const editor = page.getByRole("dialog");
+      await expect(editor).toBeVisible();
+      for (const { width, height } of responsiveProfiles) {
+        await page.setViewportSize({ width, height });
+        await page.screenshot({ path: info.outputPath(`product-editor-${width}.png`), animations: "disabled" });
+        const bounds = await editor.boundingBox();
+        expect(bounds!.width + bounds!.x).toBeLessThanOrEqual(width);
+      }
+    }
+  }
+
+  checked(await showroom.admin.from("vendors").update({ onboarding: newOnboarding() }).eq("id", showroom.vendorId).select("id"));
+  await page.goto("/onboarding");
+  await expect(page.getByLabel(/Showroom \/ business name/)).toBeVisible();
+  for (const { width, height } of responsiveProfiles) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: info.outputPath(`onboarding-${width}.png`), animations: "disabled" });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   }
 });

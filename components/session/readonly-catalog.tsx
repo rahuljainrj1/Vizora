@@ -17,7 +17,7 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
   const phoneDigits = vendor.phone?.replace(/\D/g, "");
 
   return (
-    <main className="customer-selection min-h-svh bg-canvas pb-[calc(6rem+var(--vizora-safe-bottom))] text-ink">
+    <main className="customer-selection vizora-density-comfortable min-h-svh bg-canvas pb-[calc(var(--vizora-space-16)+var(--vizora-safe-bottom))] text-ink [--vizora-page-limit:var(--vizora-selection-max)]">
       <SessionTracker sessionId={session.id} />
       <section className="border-b border-hairline bg-surface-soft">
         {heroImage ? (
@@ -25,10 +25,10 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
             decoding="async"
             src={heroImage.public_url}
             alt={heroImage.alt_text ?? catalog.title}
-            className="aspect-[4/5] w-full object-cover sm:aspect-[16/10]"
+            className="mx-auto aspect-[4/5] w-full max-w-(--vizora-selection-max) object-cover min-[481px]:aspect-[16/10]"
           />
         ) : null}
-        <div className="vizora-page py-6">
+        <div className="vizora-page py-(--vizora-page-top)">
           <div className="flex items-start justify-between gap-4">
             {vendor.logo_url ? (
               <img
@@ -43,12 +43,12 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
             )}
             <div className="vizora-stripe mt-1 h-1 w-32" />
           </div>
-          <div className="mt-8">
-            <p className="uppercase-label mb-3 text-body">{vendor.business_name}</p>
+          <div className="mt-(--vizora-section-gap)">
+            <p className="uppercase-label mb-1 text-body">{vendor.business_name}</p>
             <h1 className="break-words text-h1 font-bold uppercase">
               {catalog.cover_title ?? catalog.title}
             </h1>
-            <p className="mt-5 max-w-md text-reading leading-7 text-body">
+            <p className="mt-3 max-w-md text-reading leading-7 text-body">
               {description}
             </p>
           </div>
@@ -57,9 +57,9 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
 
       <SessionActivityDisclosure showroom={vendor.business_name} />
 
-      <section className="vizora-page grid gap-8 py-10">
+      <section className="vizora-page vizora-page-flow">
         {grouped.map((group) => (
-          <div key={group.name} className="grid gap-5">
+          <div key={group.name} className="grid gap-(--vizora-grid-gap)">
             <div>
               <p className="uppercase-label text-muted">Category</p>
               <h2 className="mt-2 text-h1 font-bold uppercase">{group.name}</h2>
@@ -75,32 +75,34 @@ export function ReadonlyCatalog({ bundle }: { bundle: SessionBundle }) {
         ))}
       </section>
 
-      <section className="vizora-page border-y border-hairline bg-surface-soft py-8">
-        <p className="uppercase-label text-muted">Contact</p>
-        <h2 className="mt-2 text-h1 font-bold uppercase">{vendor.business_name}</h2>
-        <div className="mt-5 grid gap-3 text-body">
-          {vendor.phone ? (
-            <a href={`tel:${vendor.phone}`} className="flex items-center gap-3">
-              <Phone className="h-4 w-4 text-ink" />
-              {vendor.phone}
-            </a>
-          ) : null}
-          {vendor.email ? (
-            <a href={`mailto:${vendor.email}`} className="flex items-center gap-3">
-              <Mail className="h-4 w-4 text-ink" />
-              {vendor.email}
-            </a>
-          ) : null}
-          {vendor.address ? (
-            <p className="flex items-start gap-3">
-              <MapPin className="mt-1 h-4 w-4 shrink-0 text-ink" />
-              {vendor.address}
-            </p>
-          ) : null}
+      <section className="border-y border-hairline bg-surface-soft">
+        <div className="vizora-page py-(--vizora-page-top)">
+          <p className="uppercase-label text-muted">Contact</p>
+          <h2 className="mt-2 text-h1 font-bold uppercase">{vendor.business_name}</h2>
+          <div className="mt-5 grid gap-3 text-body">
+            {vendor.phone ? (
+              <a href={`tel:${vendor.phone}`} className="flex items-center gap-3">
+                <Phone className="h-4 w-4 text-ink" />
+                {vendor.phone}
+              </a>
+            ) : null}
+            {vendor.email ? (
+              <a href={`mailto:${vendor.email}`} className="flex items-center gap-3">
+                <Mail className="h-4 w-4 text-ink" />
+                {vendor.email}
+              </a>
+            ) : null}
+            {vendor.address ? (
+              <p className="flex items-start gap-3">
+                <MapPin className="mt-1 h-4 w-4 shrink-0 text-ink" />
+                {vendor.address}
+              </p>
+            ) : null}
+          </div>
         </div>
       </section>
 
-      <div className="vizora-action-bar fixed inset-x-0 border-t border-hairline bg-canvas/95 backdrop-blur">
+      <div className="vizora-action-bar fixed inset-x-0 px-0 border-t border-hairline bg-canvas/95 backdrop-blur">
         <div className="vizora-page grid grid-cols-2 gap-3">
           {phoneDigits ? (
             <a
@@ -148,7 +150,7 @@ function ProductArticle({
 
   if (layout === "compact") {
     return (
-      <article className="grid grid-cols-[96px_1fr] gap-4 border-b border-hairline pb-6 last:border-b-0">
+      <article className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 border-b border-hairline pb-6 last:border-b-0">
         {image ? (
           <img loading="lazy" decoding="async"
             src={image.public_url}

@@ -50,7 +50,7 @@ function formatTotal(amount: string | null, code: string) {
   }
 }
 
-const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-detail text-[var(--ink-dashboard)]";
+const cell = "border-b border-[var(--border-rule)] px-(--vizora-table-cell-inline) py-(--vizora-table-cell-block) align-middle text-detail text-[var(--ink-dashboard)]";
 
 export function EstimatesDashboard({ estimates }: { estimates: WorkspaceEstimateItem[] }) {
   const router = useRouter();
@@ -69,7 +69,7 @@ export function EstimatesDashboard({ estimates }: { estimates: WorkspaceEstimate
     <div
       className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]"
     >
-      <header className="flex shrink-0 flex-wrap items-end justify-between gap-4 vizora-page-gutter py-5">
+      <header className="vizora-page-heading shrink-0 vizora-page-gutter py-(--vizora-page-top)">
         <div>
           <h2 className="text-h3 leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Estimates</h2>
           <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Versioned quotes linked to customer sessions.</p>
@@ -81,8 +81,8 @@ export function EstimatesDashboard({ estimates }: { estimates: WorkspaceEstimate
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="@container min-w-0 vizora-page-gutter pb-9">
-          <section aria-label="Estimate history" className="overflow-hidden vizora-panel">
+        <div className="@container min-w-0 vizora-page-gutter pb-(--vizora-page-bottom)">
+          <section aria-label="Estimate history" className="overflow-hidden vizora-panel vizora-density-compact">
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
               <div role="group" aria-label="Estimate status" className="flex flex-wrap items-center gap-1.5">
                 {filters.map(item => (

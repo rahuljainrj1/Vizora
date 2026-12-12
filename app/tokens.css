@@ -143,13 +143,17 @@
   --vizora-space-5: 1.25rem;
   --vizora-space-6: 1.5rem;
   --vizora-space-8: 2rem;
-  --vizora-space-9: 2.25rem;
+  --vizora-space-10: 2.5rem;
+  --vizora-space-12: 3rem;
+  --vizora-space-16: 4rem;
   --vizora-radius-pill: 1.875rem;
   --vizora-radius-chip: 1.25rem;
   --vizora-worksheet-max: 90rem;
   --vizora-page-max: 100rem;
   --vizora-dashboard-max: 87.5rem;
   --vizora-reading-max: 48rem;
+  --vizora-selection-max: 64rem;
+  --vizora-detail-drawer-max: 36rem;
   --vizora-dialog-max: var(--vizora-reading-max);
   --vizora-header-size: 3.75rem;
   --vizora-sidebar-size: 14.75rem;
@@ -234,5 +238,23 @@
     --vizora-text-h2: 1.5rem;
     --vizora-text-h3: 1.25rem;
     --vizora-text-reading: 1rem;
+  }
+}
+
+/* Responsive defaults share the components layer with the viewport overrides. */
+@layer components {
+  :root {
+    --vizora-page-gutter: var(--vizora-space-6);
+    --vizora-page-top: var(--vizora-space-6);
+    --vizora-page-bottom: var(--vizora-space-10);
+    --vizora-section-gap: var(--vizora-space-6);
+    --vizora-grid-gap: var(--vizora-space-4);
+    --vizora-card-padding: var(--vizora-space-5);
+    --vizora-field-gap: var(--vizora-space-4);
+    --vizora-dialog-padding: var(--vizora-space-6);
+    --vizora-dialog-margin: var(--vizora-space-4);
+    --vizora-table-cell-inline: var(--vizora-space-3);
+    --vizora-table-cell-block: var(--vizora-space-2);
+    --vizora-selection-action-clearance: var(--vizora-space-16);
   }
 }

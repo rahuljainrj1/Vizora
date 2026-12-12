@@ -42,8 +42,8 @@ export default async function DemoSelectionPage({
     <>
       <MarketingHeader action={action} />
       {onboarding === "1" && <BackToSetup step="demo" label="Return to showroom setup" />}
-      <p className="border-b border-hairline bg-surface-soft px-4 py-2 text-detail text-body">
-        Sample selection · Changes stay in this preview
+      <p className="border-b border-hairline bg-surface-soft py-2 text-detail text-body">
+        <span className="vizora-page block [--vizora-page-limit:var(--vizora-selection-max)]">Sample selection · Changes stay in this preview</span>
       </p>
       <CollaborativeSessionView key={demoPath} bundle={bundle} demoPath={demoPath} setupDemo={onboarding === "1"} />
     </>

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen daylight comparisons</title>
+<style>
+:root{color-scheme:light;background:#f8f6f2;color:#29241e;font:16px/1.5 system-ui}
+body{max-width:1440px;margin:auto;padding:clamp(16px,4vw,50px)} h1,h2,h3{line-height:1.2}
+section{border-top:1px solid #dedad3;margin-top:28px;padding-block:15px} a{color:#654522}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid #dedad3;white-space:nowrap}.scroll{overflow:auto}.swatch{display:inline-block;width:1em;height:1em;border:1px solid #302d27;vertical-align:-.12em;margin-right:.4em}nav{display:flex;flex-wrap:wrap;gap:8px 16px}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+figure{margin:0}img{width:100%;height:auto;display:block;background:#e9e5dc}figcaption{padding-top:6px}
+</style>
+<h1>Kitchen daylight comparisons</h1>
+<p>Desktop comparisons are native 1600 × 1194 px canvas crops. Tablet comparisons are native 1440 × 960 px canvas crops. Open an image for its full size. The paired captures use daylight and the main view except for the honed worktop close-up. Phase-by-phase catalogue captures use the repository’s veneer fixture. The verification below uses the actual Studio Test database finishes.</p>
+<p>The reference photos show the intended floor lighting, ceiling tone and oak finish. Use the linked original-size frames to compare the render with those references. <a href="https://andymacpherson.studio/projects/phoenixhouse">Phoenix House photography by Andy Macpherson</a> · <a href="https://www.houzz.com/magazine/houzz-tour-midcentury-modern-home-revived-roots-intact-stsetivw-vs~163847607">Light-oak reference from Gast Architects</a></p>
+<ul>
+<li>At least one RGB channel at 250 or higher in 0.0004% of pixels in each original final desktop fixture daylight crop. The first ceiling pass had 0%.</li>
+<li>An earlier floor card measured sRGB (173.0, 172.0, 171.0), 0.60° from neutral. The wall-facing patch measurements below use a different placement. Exact grey has undefined hue. <a href="10-grain-corner-main-calibration.png">Grey-card capture</a></li>
+<li>Cabinet geometry occupies 44.1% of the full frame. The cabinet run including worktop and backsplash occupies 59.7%. Both are below the requested 70%. This framing retains the ceiling line, window and a strip of floor. <a href="10-grain-corner-main-mask.png">Cabinet coverage mask</a> · <a href="10-grain-corner-main-run-mask.png">Full run mask</a></li>
+<li>All 35 corner cabinet meshes sampled distinct offsets. Metric UV edge-length change stayed within 0.0000005 m.</li>
+<li>Chrome compiled both GTAO and SMAA at 1025 and 1600 px with a fine pointer. Neither shader ran below 1025 px or on the 1440 px coarse-pointer fixture. No WebGL draws occurred once the views settled.</li>
+</ul>
+
+<nav aria-label="Verification"><a href="#colour-audit">Colour patches</a><a href="#database-audit">Database finishes</a><a href="#tablet-audit">1440 px tablet crops</a></nav>
+<section id="colour-audit"><h2>Colour patches</h2>
+<p>Four adjacent vertical patches at backsplash height, left to right: oak_veneer_01, Soft sage, 50% sRGB grey and white subway tile. Oak uses the whole albedo’s linear-light mean. Sage uses the Plaster001 albedo mean multiplied by the linearized #91A489 tint. White tile uses a 64 × 48 px interior sample of Tiles010 albedo at (90, 61). The flat patches use the same room lights, exposure and tone mapping as the final renderer.</p>
+<p>Each rendered value averages the centre 11 × 11 pixels of its patch. Δ hue is the signed shortest HSV hue change. Exact grey and the sampled tile are achromatic in the source, so their hue shift is undefined. The last column reports the rendered linear RGB angle from the neutral axis for those two patches.</p>
+<p><strong>Daylight and showroom target met for the measured oak and neutral patches.</strong> Oak shifts by +0.37° and +0.57°. Grey is 2.68° and 3.05° off neutral. White tile is 2.35° and 2.70° off neutral. Sage shifts by −9.64° and −10.40° in those presets.</p>
+<div class="scroll"><table><thead><tr><th scope="col">Preset</th><th scope="col">Patch</th><th scope="col">Source sRGB</th><th scope="col">Rendered sRGB</th><th scope="col">Δ hue</th><th scope="col">Off neutral</th></tr></thead><tbody>
+<tr><td>Daylight</td><td>Oak veneer</td><td><span class="swatch" aria-hidden="true" style="background:rgb(162,127,88)"></span>161.7, 126.7, 88.3</td><td><span class="swatch" aria-hidden="true" style="background:rgb(172,130,83)"></span>172.4, 130.3, 82.9</td><td>+0.37°</td><td>—</td></tr>
+<tr><td>Daylight</td><td>Soft sage</td><td><span class="swatch" aria-hidden="true" style="background:rgb(121,135,111)"></span>121.4, 135.1, 110.6</td><td><span class="swatch" aria-hidden="true" style="background:rgb(128,141,109)"></span>128.2, 140.9, 109.0</td><td>-9.64°</td><td>—</td></tr>
+<tr><td>Daylight</td><td>50% grey</td><td><span class="swatch" aria-hidden="true" style="background:rgb(128,128,128)"></span>127.5, 127.5, 127.5</td><td><span class="swatch" aria-hidden="true" style="background:rgb(137,134,130)"></span>137.0, 134.1, 130.0</td><td>—</td><td>2.68°</td></tr>
+<tr><td>Daylight</td><td>White tile</td><td><span class="swatch" aria-hidden="true" style="background:rgb(195,195,195)"></span>194.6, 194.6, 194.6</td><td><span class="swatch" aria-hidden="true" style="background:rgb(216,212,207)"></span>216.5, 212.5, 207.0</td><td>—</td><td>2.35°</td></tr>
+<tr><td>Showroom</td><td>Oak veneer</td><td><span class="swatch" aria-hidden="true" style="background:rgb(162,127,88)"></span>161.7, 126.7, 88.3</td><td><span class="swatch" aria-hidden="true" style="background:rgb(158,118,72)"></span>158.0, 117.8, 72.0</td><td>+0.57°</td><td>—</td></tr>
+<tr><td>Showroom</td><td>Soft sage</td><td><span class="swatch" aria-hidden="true" style="background:rgb(121,135,111)"></span>121.4, 135.1, 110.6</td><td><span class="swatch" aria-hidden="true" style="background:rgb(116,128,97)"></span>115.8, 127.6, 97.0</td><td>-10.40°</td><td>—</td></tr>
+<tr><td>Showroom</td><td>50% grey</td><td><span class="swatch" aria-hidden="true" style="background:rgb(128,128,128)"></span>127.5, 127.5, 127.5</td><td><span class="swatch" aria-hidden="true" style="background:rgb(124,121,117)"></span>123.9, 120.8, 116.6</td><td>—</td><td>3.05°</td></tr>
+<tr><td>Showroom</td><td>White tile</td><td><span class="swatch" aria-hidden="true" style="background:rgb(195,195,195)"></span>194.6, 194.6, 194.6</td><td><span class="swatch" aria-hidden="true" style="background:rgb(198,194,188)"></span>197.8, 193.6, 187.9</td><td>—</td><td>2.70°</td></tr>
+<tr><td>Warm</td><td>Oak veneer</td><td><span class="swatch" aria-hidden="true" style="background:rgb(162,127,88)"></span>161.7, 126.7, 88.3</td><td><span class="swatch" aria-hidden="true" style="background:rgb(156,115,69)"></span>156.1, 115.4, 68.5</td><td>+0.77°</td><td>—</td></tr>
+<tr><td>Warm</td><td>Soft sage</td><td><span class="swatch" aria-hidden="true" style="background:rgb(121,135,111)"></span>121.4, 135.1, 110.6</td><td><span class="swatch" aria-hidden="true" style="background:rgb(114,125,93)"></span>114.1, 124.7, 93.2</td><td>-13.23°</td><td>—</td></tr>
+<tr><td>Warm</td><td>50% grey</td><td><span class="swatch" aria-hidden="true" style="background:rgb(128,128,128)"></span>127.5, 127.5, 127.5</td><td><span class="swatch" aria-hidden="true" style="background:rgb(122,118,112)"></span>121.9, 117.9, 112.4</td><td>—</td><td>4.07°</td></tr>
+<tr><td>Warm</td><td>White tile</td><td><span class="swatch" aria-hidden="true" style="background:rgb(195,195,195)"></span>194.6, 194.6, 194.6</td><td><span class="swatch" aria-hidden="true" style="background:rgb(195,189,182)"></span>194.6, 189.2, 181.7</td><td>—</td><td>3.57°</td></tr>
+</tbody></table></div><p><a href="colour-patches.json">Download measurements and sample coordinates</a></p>
+<div class="pair">
+<figure><a href="patches-daylight.png"><img src="patches-daylight.png" loading="lazy" width="1600" height="1194" alt="Daylight"></a><figcaption>Daylight · 1600 × 1194</figcaption></figure>
+<figure><a href="patches-showroom.png"><img src="patches-showroom.png" loading="lazy" width="1600" height="1194" alt="Showroom"></a><figcaption>Showroom · 1600 × 1194</figcaption></figure>
+<figure><a href="patches-warm.png"><img src="patches-warm.png" loading="lazy" width="1600" height="1194" alt="Warm"></a><figcaption>Warm · 1600 × 1194</figcaption></figure>
+</div></section>
+<section id="database-audit"><h2>Real database finishes</h2>
+<p>All renders in this section use the active Studio Test products Natural Oak Veneer, White Marble (Polished), and White Subway Tile. Vizora’s catalogue resolver accepted the database texture metadata and the local capture harness loaded the linked storage maps. Oak and subway tile loaded albedo, normal, roughness and AO. Marble loaded albedo, normal and roughness. This checks the actual finish assets and renderer, with no signed-in picker interaction.</p>
+<p>For the final desktop frames, pixels with any sRGB channel at 250 or higher account for 0.0004% in daylight and 0% in showroom and warm.</p>
+<h3>Daylight</h3><div class="pair">
+<figure><a href="database-daylight-before.png"><img src="database-daylight-before.png" loading="lazy" width="1600" height="1194" alt="Daylight before"></a><figcaption>Daylight before · 1600 × 1194</figcaption></figure>
+<figure><a href="database-daylight-after.png"><img src="database-daylight-after.png" loading="lazy" width="1600" height="1194" alt="Daylight after"></a><figcaption>Daylight after · 1600 × 1194</figcaption></figure>
+</div>
+<h3>Showroom</h3><div class="pair">
+<figure><a href="database-showroom-before.png"><img src="database-showroom-before.png" loading="lazy" width="1600" height="1194" alt="Showroom before"></a><figcaption>Showroom before · 1600 × 1194</figcaption></figure>
+<figure><a href="database-showroom-after.png"><img src="database-showroom-after.png" loading="lazy" width="1600" height="1194" alt="Showroom after"></a><figcaption>Showroom after · 1600 × 1194</figcaption></figure>
+</div>
+<h3>Warm</h3><div class="pair">
+<figure><a href="database-warm-before.png"><img src="database-warm-before.png" loading="lazy" width="1600" height="1194" alt="Warm before"></a><figcaption>Warm before · 1600 × 1194</figcaption></figure>
+<figure><a href="database-warm-after.png"><img src="database-warm-after.png" loading="lazy" width="1600" height="1194" alt="Warm after"></a><figcaption>Warm after · 1600 × 1194</figcaption></figure>
+</div>
+</section>
+<section id="tablet-audit"><h2>Coarse-pointer tablet</h2>
+<p>Chrome touch emulation at 1440 × 960 px and device scale 1 reported a coarse pointer. GTAO and SMAA were off before and after. The same corner model and Main / Daylight preset were used in each pair. The final demo crop reveals less of the left wall and foreground floor and shows a lighter ceiling. Bright pixels rose from 0.108% to 0.262% in that pair, both below 2%.</p>
+<p><strong>GPU</strong> · Browser diagnostics reported <code>ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)</code> for every new patch, tablet and database crop. These were hardware-rendered. Earlier phase PNGs do not contain per-image renderer diagnostics.</p>
+<h3>Demo oak</h3><div class="pair">
+<figure><a href="tablet-1440-before.png"><img src="tablet-1440-before.png" loading="lazy" width="1440" height="960" alt="Demo oak before"></a><figcaption>Demo oak before · 1440 × 960</figcaption></figure>
+<figure><a href="tablet-1440-after.png"><img src="tablet-1440-after.png" loading="lazy" width="1440" height="960" alt="Demo oak after"></a><figcaption>Demo oak after · 1440 × 960</figcaption></figure>
+</div>
+<h3>Database oak, marble and subway tile</h3><div class="pair">
+<figure><a href="database-tablet-1440-before.png"><img src="database-tablet-1440-before.png" loading="lazy" width="1440" height="960" alt="Database oak, marble and subway tile before"></a><figcaption>Database oak, marble and subway tile before · 1440 × 960</figcaption></figure>
+<figure><a href="database-tablet-1440-after.png"><img src="database-tablet-1440-after.png" loading="lazy" width="1440" height="960" alt="Database oak, marble and subway tile after"></a><figcaption>Database oak, marble and subway tile after · 1440 × 960</figcaption></figure>
+</div>
+</section>
+<nav aria-label="Comparison steps"><a href="#step-1">1. Direct sun</a><a href="#step-2">2. Veneer variation</a><a href="#step-3">3. Floor and worktop</a><a href="#step-4">4. Lens</a><a href="#step-5">5. Ceiling and walls</a><a href="#step-6">6. Desktop GTAO and SMAA</a><a href="#step-7">7. Render photo proposal</a><a href="#step-8">8. Three-quarter framing</a><a href="#step-9">9. Room tone</a><a href="#step-10">10. Vertical grain</a></nav>
+<section id="step-1"><h2>1. Direct sun <code>9ff4729</code></h2>
+<h3>Corner</h3><div class="pair">
+<figure><a href="00-before-corner-main.png"><img src="00-before-corner-main.png" loading="lazy" width="1600" height="1194" alt="Corner, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="01-sun-corner-main.png"><img src="01-sun-corner-main.png" loading="lazy" width="1600" height="1194" alt="Corner, after"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Island</h3><div class="pair">
+<figure><a href="00-before-island-main.png"><img src="00-before-island-main.png" loading="lazy" width="1600" height="1194" alt="Island, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="01-sun-island-main.png"><img src="01-sun-island-main.png" loading="lazy" width="1600" height="1194" alt="Island, after"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+<section id="step-2"><h2>2. Veneer variation <code>8ad238e</code></h2>
+<h3>Oak</h3><div class="pair">
+<figure><a href="01-sun-corner-main.png"><img src="01-sun-corner-main.png" loading="lazy" width="1600" height="1194" alt="Oak, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="02-variation-corner-main.png"><img src="02-variation-corner-main.png" loading="lazy" width="1600" height="1194" alt="Oak, after"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+<section id="step-3"><h2>3. Floor and worktop <code>ebf03e6</code></h2>
+<h3>Timber floor</h3><div class="pair">
+<figure><a href="02-variation-corner-main.png"><img src="02-variation-corner-main.png" loading="lazy" width="1600" height="1194" alt="Timber floor, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="03-surfaces-corner-main.png"><img src="03-surfaces-corner-main.png" loading="lazy" width="1600" height="1194" alt="Timber floor, after"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Honed worktop</h3><div class="pair">
+<figure><a href="02-variation-island-worktop.png"><img src="02-variation-island-worktop.png" loading="lazy" width="1600" height="1194" alt="Honed worktop, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="03-surfaces-island-worktop.png"><img src="03-surfaces-island-worktop.png" loading="lazy" width="1600" height="1194" alt="Honed worktop, after"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+<section id="step-4"><h2>4. Lens <code>f3329e3</code></h2>
+<h3>Corner main</h3><div class="pair">
+<figure><a href="03-surfaces-corner-main.png"><img src="03-surfaces-corner-main.png" loading="lazy" width="1600" height="1194" alt="Corner main, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="04-lens-corner-main.png"><img src="04-lens-corner-main.png" loading="lazy" width="1600" height="1194" alt="Corner main, after"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+<section id="step-5"><h2>5. Ceiling and walls <code>6e6faa4</code></h2>
+<h3>Corner main</h3><div class="pair">
+<figure><a href="04-lens-corner-main.png"><img src="04-lens-corner-main.png" loading="lazy" width="1600" height="1194" alt="Corner main, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="05-tone-corner-main-demo.png"><img src="05-tone-corner-main-demo.png" loading="lazy" width="1600" height="1194" alt="Corner main, after"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+<section id="step-6"><h2>6. Desktop GTAO and SMAA <code>a650feb</code></h2>
+<h3>Corner main</h3><div class="pair">
+<figure><a href="05-tone-corner-main-demo.png"><img src="05-tone-corner-main-demo.png" loading="lazy" width="1600" height="1194" alt="Corner main, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="06-desktop-corner-main-demo.png"><img src="06-desktop-corner-main-demo.png" loading="lazy" width="1600" height="1194" alt="Corner main, after"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+<section id="step-7"><h2>7. Render photo proposal <code>78c5d53</code></h2>
+<p>Documentation only. <a href="../../../docs/design-studio/render-photo-proposal.md">Read the implementation proposal and budgets</a>.</p>
+</section>
+<section id="step-8"><h2>8. Three-quarter framing <code>1ecedc4</code></h2>
+<h3>Demo oak</h3><div class="pair">
+<figure><a href="06-desktop-corner-main-demo.png"><img src="06-desktop-corner-main-demo.png" loading="lazy" width="1600" height="1194" alt="Demo oak, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="08-framing-corner-main-demo.png"><img src="08-framing-corner-main-demo.png" loading="lazy" width="1600" height="1194" alt="Demo oak, after"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Catalogue veneer fixture</h3><div class="pair">
+<figure><a href="06-desktop-corner-main-catalogue.png"><img src="06-desktop-corner-main-catalogue.png" loading="lazy" width="1600" height="1194" alt="Catalogue veneer fixture, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="08-framing-corner-main-catalogue.png"><img src="08-framing-corner-main-catalogue.png" loading="lazy" width="1600" height="1194" alt="Catalogue veneer fixture, after"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+<section id="step-9"><h2>9. Room tone <code>edb6cac</code></h2>
+<h3>Demo oak</h3><div class="pair">
+<figure><a href="08-framing-corner-main-demo.png"><img src="08-framing-corner-main-demo.png" loading="lazy" width="1600" height="1194" alt="Demo oak, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="09-room-tone-corner-main-demo.png"><img src="09-room-tone-corner-main-demo.png" loading="lazy" width="1600" height="1194" alt="Demo oak, after"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Catalogue veneer fixture</h3><div class="pair">
+<figure><a href="08-framing-corner-main-catalogue.png"><img src="08-framing-corner-main-catalogue.png" loading="lazy" width="1600" height="1194" alt="Catalogue veneer fixture, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="09-room-tone-corner-main-catalogue.png"><img src="09-room-tone-corner-main-catalogue.png" loading="lazy" width="1600" height="1194" alt="Catalogue veneer fixture, after"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+<section id="step-10"><h2>10. Vertical grain <code>88a0211</code></h2>
+<h3>Demo oak</h3><div class="pair">
+<figure><a href="09-room-tone-corner-main-demo.png"><img src="09-room-tone-corner-main-demo.png" loading="lazy" width="1600" height="1194" alt="Demo oak, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="10-grain-corner-main-demo.png"><img src="10-grain-corner-main-demo.png" loading="lazy" width="1600" height="1194" alt="Demo oak, after"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Catalogue veneer fixture</h3><div class="pair">
+<figure><a href="09-room-tone-corner-main-catalogue.png"><img src="09-room-tone-corner-main-catalogue.png" loading="lazy" width="1600" height="1194" alt="Catalogue veneer fixture, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="10-grain-corner-main-catalogue.png"><img src="10-grain-corner-main-catalogue.png" loading="lazy" width="1600" height="1194" alt="Catalogue veneer fixture, after"></a><figcaption>After</figcaption></figure>
+</div>
+<h3>Cross-grain diagnostic</h3><div class="pair">
+<figure><a href="09-room-tone-corner-main-charcoal.png"><img src="09-room-tone-corner-main-charcoal.png" loading="lazy" width="1600" height="1194" alt="Cross-grain diagnostic, before"></a><figcaption>Before</figcaption></figure>
+<figure><a href="10-grain-corner-main-charcoal.png"><img src="10-grain-corner-main-charcoal.png" loading="lazy" width="1600" height="1194" alt="Cross-grain diagnostic, after"></a><figcaption>After</figcaption></figure>
+</div>
+</section>
+</html>

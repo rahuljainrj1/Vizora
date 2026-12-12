@@ -59,13 +59,13 @@ const setupHref = (step: SetupStep) => `/onboarding?step=${step}`;
 function Progress({ state, step }: { state: Onboarding; step: SetupStep }) {
   const completed = setupSteps.filter(key => state.steps[key].status === "completed").length;
   const resolved = setupSteps.filter(key => ["completed", "skipped"].includes(state.steps[key].status)).length;
-  return <Card className="bg-surface-card"><aside className="p-4 desktop:p-[18px]">
-    <div className="mb-6 flex items-center gap-2.5 text-reading font-semibold tracking-tight text-[var(--brand-wordmark)] desktop:mb-8">
+  return <Card className="bg-surface-card"><aside className="p-(--vizora-card-padding)">
+    <div className="mb-4 flex items-center gap-2 text-reading font-semibold tracking-tight text-[var(--brand-wordmark)] desktop:mb-8">
       <Image src="/brand/vizora-app-icon.svg" alt="" width={28} height={28} /> Vizora
     </div>
     <h1 className="max-w-[15ch] text-h1 font-semibold tracking-[-0.045em]">Let’s set up your showroom.</h1>
-    <p className="mt-2.5 max-w-[32ch] text-detail leading-relaxed text-body">A few steps to prepare your product catalogue and start creating customer selections.</p>
-    <div className="mt-6 grid gap-2.5 desktop:mt-8">
+    <p className="mt-2 max-w-[32ch] text-detail leading-relaxed text-body">A few steps to prepare your product catalogue and start creating customer selections.</p>
+    <div className="mt-4 grid gap-2 desktop:mt-8">
       <div className="flex items-center justify-between gap-2 text-caption font-medium text-body">
         <span>Setup progress</span><span>{completed > 0 ? `${completed} of ${setupSteps.length} complete` : "No steps completed"}</span>
       </div>
@@ -74,8 +74,8 @@ function Progress({ state, step }: { state: Onboarding; step: SetupStep }) {
         <div className="h-full rounded-full bg-accent" style={{ width: `${resolved / setupSteps.length * 100}%` }} />
       </div>
     </div>
-    <nav aria-label="Showroom setup" className="mt-5 desktop:mt-7">
-      <ol className="grid gap-1 sm:grid-cols-2 desktop:grid-cols-1">
+    <nav aria-label="Showroom setup" className="mt-3 desktop:mt-6">
+      <ol className="grid gap-1 min-[481px]:grid-cols-2 desktop:grid-cols-1">
         {setupSteps.map((key, index) => {
           const status = state.steps[key].status;
           const current = step === key;
@@ -86,11 +86,11 @@ function Progress({ state, step }: { state: Onboarding; step: SetupStep }) {
             </span>
             <span className="min-w-0">
               <span className="block text-detail font-semibold leading-tight">{steps[key].label}</span>
-              <span className="mt-1 block text-caption leading-tight text-muted">{status === "skipped" ? "Skipped" : steps[key].guidance}</span>
+              <span className={status === "skipped" ? "mt-1 block text-caption text-muted" : "sr-only min-[481px]:not-sr-only min-[481px]:mt-1 min-[481px]:block text-caption leading-tight text-muted"}>{status === "skipped" ? "Skipped" : steps[key].guidance}</span>
               {status === "completed" && <span className="sr-only">Completed</span>}
             </span>
           </>;
-          const className = `flex min-h-13 items-center gap-3 rounded-control border px-2.5 py-2 ${current ? "border-hairline bg-surface-elevated text-ink" : locked ? "border-transparent text-muted" : "border-transparent text-body hover:bg-surface-elevated"}`;
+          const className = `flex min-h-11 items-center gap-3 rounded-control border px-3 py-1 min-[481px]:py-2 ${current ? "border-hairline bg-surface-elevated text-ink" : locked ? "border-transparent text-muted" : "border-transparent text-body hover:bg-surface-elevated"}`;
           return <li key={key}>
             {locked ? <span aria-disabled="true" className={className}>{content}</span> :
               <Link aria-current={current ? "step" : undefined} href={setupHref(key)} className={className}>{content}</Link>}
@@ -144,10 +144,10 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations }: {
     </div>
   );
 
-  return <div className="vizora-page vizora-dashboard-page grid-cols-1 items-start desktop:grid-cols-(--vizora-dashboard-sidebar-first)">
+  return <div className="vizora-page vizora-density-comfortable vizora-dashboard-page grid-cols-1 items-start desktop:grid-cols-(--vizora-dashboard-sidebar-first)">
       <Progress state={state} step={step} />
       <Card className="min-w-0">
-      <section aria-labelledby="setup-heading" className="grid min-w-0 gap-(--vizora-section-gap) p-4 desktop:p-[18px]">
+      <section aria-labelledby="setup-heading" className="grid min-w-0 gap-(--vizora-section-gap) p-(--vizora-card-padding)">
           <header className="grid gap-2">
             <div className="flex min-h-7 items-center justify-between gap-3">
               <p className="text-caption font-medium text-muted">Step {index + 1} of {setupSteps.length}</p>
@@ -161,12 +161,12 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations }: {
             save({ action: "profile", profile }, exit ? "/sessions" : setupHref("catalogue"))} />}
           {step === "catalogue" && <>
             <div className="vizora-form-grid">
-              <Card className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-3 p-4 desktop:p-[18px]">
+              <Card className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-3 p-(--vizora-card-padding)">
                 <FileText size={21} className="text-accent" aria-hidden />
                 <div><h3 className="font-semibold">Upload a PDF</h3><p className="mt-1 text-detail leading-relaxed text-body">Import a supplier catalogue, correct extracted details and publish the products you approve.</p></div>
                 <Button variant="outline" className="whitespace-normal" disabled={busy} onClick={() => void save({ action: "start", step }, "/catalogue?tab=documents&setup=1&upload=1")}>Upload catalogue <ArrowRight size={15} aria-hidden /></Button>
               </Card>
-              <Card className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-3 p-4 desktop:p-[18px]">
+              <Card className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-3 p-(--vizora-card-padding)">
                 <PackagePlus size={21} className="text-accent" aria-hidden />
                 <div><h3 className="font-semibold">Add products manually</h3><p className="mt-1 text-detail leading-relaxed text-body">Add a product with its SKU, category, photos, material and finish.</p></div>
                 <Button variant="outline" className="whitespace-normal" disabled={busy} onClick={() => void save({ action: "start", step }, "/products/manage?add=1&setup=1")}>Add a product <ArrowRight size={15} aria-hidden /></Button>

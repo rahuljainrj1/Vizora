@@ -1,0 +1,67 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { OptionSelect } from "@/components/ui/option-select";
+import { Pagination } from "@/components/ui/pagination";
+import { Radio } from "@/components/ui/radio";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+export function ComponentFixture() {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [selection, setSelection] = useState("stock");
+
+  return (
+    <main className="vizora-page grid min-w-0 content-start gap-3">
+      <div className="flex flex-wrap gap-2">
+        <Button ref={trigger} type="button" onClick={() => setOpen(true)}>Remove item</Button>
+        <Button type="button" loading={busy} onClick={() => setBusy(true)}>Save draft</Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button variant="outline">More actions</Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem>Duplicate item</DropdownMenuItem>
+            <DropdownMenuItem>Download this item for the customer’s product selection</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <ConfirmDialog open={open} title="Remove item?" description="The item will be removed from this selection."
+        confirmLabel="Remove" onCancel={() => setOpen(false)} onConfirm={() => setAttempted(true)}
+        error={attempted ? "The item could not be removed." : undefined} restoreFocus={() => trigger.current?.focus()} />
+      <FormField id="project" label="Project name" hint="Use the customer’s project name." error="Enter a project name.">
+        <Input id="project" aria-invalid="true" aria-describedby="project-hint project-error" />
+      </FormField>
+      <FormField id="delivery" label="Delivery date"><Input id="delivery" type="date" /></FormField>
+      <div className="flex flex-wrap items-center gap-2">
+        <Checkbox aria-label="Include notes" />
+        <Switch aria-label="Featured product" />
+        <fieldset className="flex gap-2">
+          <legend>Finish</legend>
+          <label className="vizora-touch inline-flex items-center gap-2"><Radio name="finish" defaultChecked /> Matte</label>
+          <label className="vizora-touch inline-flex items-center gap-2"><Radio name="finish" /> Satin</label>
+        </fieldset>
+      </div>
+      <OptionSelect label="Availability" value={selection} onValueChange={setSelection} options={[
+        { value: "stock", label: "In stock" }, { value: "order", label: "On order" },
+      ]} />
+      <Tabs defaultValue="details">
+        <TabsList aria-label="Product information">
+          <TabsTrigger value="details">Details</TabsTrigger>
+          <TabsTrigger value="notes">Notes</TabsTrigger>
+        </TabsList>
+        <TabsContent value="details">Product details</TabsContent>
+        <TabsContent value="notes">Product notes</TabsContent>
+      </Tabs>
+      <Pagination label="Result pages" offset={offset} pageSize={10} total={20} onPageChange={setOffset} />
+    </main>
+  );
+}

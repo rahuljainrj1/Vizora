@@ -312,9 +312,9 @@ function CatalogBuilderWorkspace({
   );
 
   return (
-    <div className="vizora-page vizora-workspace-height overflow-hidden bg-canvas py-3">
+    <div className="vizora-page vizora-workspace-height vizora-density-comfortable overflow-hidden bg-canvas py-3">
       <div className="@container flex h-full min-h-0 min-w-0 flex-col gap-3">
-        <header className="flex shrink-0 flex-wrap items-end justify-between gap-3">
+        <header className="vizora-page-heading shrink-0">
           <div>
             <Link href="/catalogue" className="inline-flex min-h-11 items-center gap-2 text-detail font-medium text-body hover:text-ink focus-visible:outline-2 focus-visible:outline-focus-ring">
               <ArrowLeft size={16} aria-hidden="true" /> Saved catalogues
@@ -342,7 +342,7 @@ function CatalogBuilderWorkspace({
           count={selectedProducts.length}
         />
 
-        <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-4 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]">
+        <div className="grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] gap-(--vizora-grid-gap) @4xl:grid-cols-[minmax(0,1.6fr)_minmax(19rem,1fr)]">
           <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
             <header className="shrink-0 border-b border-hairline px-4 py-3 sm:px-6">
               <h3 id="catalogue-step-title" className="text-h3 font-semibold tracking-tight text-ink">{currentStep.title}</h3>

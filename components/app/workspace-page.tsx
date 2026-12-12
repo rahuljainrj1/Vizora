@@ -7,8 +7,8 @@ export function WorkspacePage({ children, title, showHeader = false }: {
   showHeader?: boolean;
 }) {
   return showHeader ? (
-    <div className="vizora-page py-6">
-      <WorkspacePageHeader title={title} className="mb-4 pb-3" />
+    <div className="vizora-page pt-(--vizora-page-top) pb-(--vizora-page-bottom)">
+      <WorkspacePageHeader title={title} />
       {children}
     </div>
   ) : (

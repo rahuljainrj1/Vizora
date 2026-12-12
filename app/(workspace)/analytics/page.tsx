@@ -33,8 +33,8 @@ export default async function AnalyticsPage() {
 
   return (
     <WorkspacePage title="Analytics">
-      <div className="vizora-page grid gap-(--vizora-section-gap) py-6">
-        <header className="flex flex-wrap items-end justify-between gap-3">
+      <div className="vizora-page vizora-page-flow">
+        <header className="vizora-page-heading">
 
           <div>
             <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Analytics</h2>

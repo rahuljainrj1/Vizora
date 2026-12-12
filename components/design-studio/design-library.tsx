@@ -115,7 +115,7 @@ export function CreateDesign({ workspaceId }: { workspaceId: string }) {
           <DialogTitle>Create Design</DialogTitle>
           <DialogDescription>Upload kitchen photos to generate an estimated 3D layout, or start from a preset.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={create} className="grid gap-4 p-5 sm:p-6">
+        <form onSubmit={create} className="grid gap-(--vizora-field-gap) p-(--vizora-dialog-padding)">
           <div className="grid gap-2">
             <Label htmlFor="design-name">Design name</Label>
             <Input id="design-name" name="name" disabled={generating} required maxLength={80} placeholder="e.g. Kitchen with oak island" />
@@ -177,7 +177,7 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
   return (
     <div
       className="min-h-[calc(100dvh-var(--vizora-header-inset))] bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]">
-      <header className="flex flex-wrap items-end justify-between gap-4 vizora-page-gutter py-5">
+      <header className="vizora-page-heading vizora-page-gutter py-(--vizora-page-top)">
         <div>
           <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{heading}</h2>
           <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Explore and refine saved kitchen concepts.</p>
@@ -189,7 +189,7 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
         Browser storage couldn’t be read. Sample designs are still available.
       </p> : null}
 
-      <div className="@container min-w-0 vizora-page-gutter pb-9">
+      <div className="@container min-w-0 vizora-page-gutter pb-(--vizora-page-bottom)">
         <section aria-label="Saved kitchen designs" className="overflow-hidden vizora-panel">
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
             <span className="text-caption tabular-nums text-[var(--ink-muted)]" aria-live="polite">
@@ -217,7 +217,7 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
             </p>
             {designs.length > 0 && query && <button type="button" className={cn(btnSecondary, "mt-4")} onClick={() => setQuery("")}>Clear search</button>}
           </div> : layout === "grid" ? (
-            <ul className="grid grid-cols-2 gap-3 p-4 @lg:gap-4 @3xl:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-(--vizora-grid-gap) p-4 @md:grid-cols-2 @3xl:grid-cols-3">
               {matches.map(design => {
                 const active = design.id === selected?.id;
                 return <li key={design.id} className="min-w-0">
@@ -266,7 +266,7 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
 
       <Sheet open={Boolean(selected)} onOpenChange={open => { if (!open) setSelectedId(null); }}>
         <SheetContent side="right"
-          className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 sm:w-[min(36rem,90vw)] sm:max-w-none"
+          className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 min-[481px]:w-[min(var(--vizora-detail-drawer-max),90vw)] sm:max-w-none"
           overlayClassName="bg-[rgba(17,17,17,0.28)]"
           closeClassName="hidden"
           onCloseAutoFocus={event => {

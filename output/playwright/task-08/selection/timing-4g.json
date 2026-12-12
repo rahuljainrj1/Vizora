@@ -1,0 +1,17 @@
+{
+  "responseMs": 6570,
+  "domReadyMs": 11542,
+  "shareUsableMs": 24170,
+  "images": [
+    {
+      "path": "/showroom/olive.webp",
+      "endMs": 14024,
+      "bytes": 3192
+    },
+    {
+      "path": "/showroom/walnut.webp",
+      "endMs": 14041,
+      "bytes": 29686
+    }
+  ]
+}

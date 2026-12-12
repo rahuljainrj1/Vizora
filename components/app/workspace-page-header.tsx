@@ -38,7 +38,7 @@ export function WorkspacePageHeader({
         </Link>
       ) : null}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+      <div className="vizora-page-heading">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="min-w-0 text-balance break-words text-h1 font-semibold tracking-[-0.02em] text-ink">
@@ -57,7 +57,7 @@ export function WorkspacePageHeader({
         </div>
 
         {actions ? (
-          <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          <div className="flex flex-wrap items-center gap-2">
             {actions}
           </div>
         ) : null}

@@ -23,7 +23,7 @@ import { WorkspaceSplitView } from "@/components/app/workspace-split-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/client-api";
 import { compressImage } from "@/lib/image-compression";
@@ -193,7 +193,7 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
   const selectedSection = sections.find((section) => section.id === activeSection)!;
 
   return (
-    <div className="vizora-page grid gap-(--vizora-section-gap) py-5">
+    <div className="vizora-page vizora-page-flow vizora-density-compact">
     <header className="grid gap-1">
       <p className="text-caption font-semibold uppercase tracking-[0.14em] text-accent">Administration</p>
       <h2 className="text-h1 font-semibold tracking-tight">Showroom settings</h2>
@@ -250,7 +250,7 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
         </div>
       }
       detail={
-        <form onSubmit={form.handleSubmit(save)} noValidate className="grid min-h-full gap-6">
+        <form onSubmit={form.handleSubmit(save)} noValidate className="grid min-h-full content-start gap-(--vizora-section-gap)">
           <header className="grid gap-2">
             <p className="text-caption font-semibold uppercase tracking-[0.12em] text-muted">
               Workspace settings
@@ -465,7 +465,7 @@ function SettingsGroup({
   children: ReactNode;
 }) {
   return (
-    <section className="grid gap-5 rounded-panel border border-hairline bg-surface-soft p-5 sm:p-6">
+    <section className="grid gap-(--vizora-field-gap) rounded-panel border border-hairline bg-surface-soft p-(--vizora-card-padding)">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-control border border-hairline bg-surface-card text-muted [&>svg]:size-5">
           {icon}
@@ -495,7 +495,7 @@ function Field({
 }) {
   const fieldId = useId();
   const errorId = `${fieldId}-error`;
-  const descriptionId = `${fieldId}-description`;
+  const descriptionId = `${fieldId}-hint`;
   const childProps = isValidElement(children)
     ? (children.props as Record<string, unknown>)
     : {};
@@ -515,22 +515,11 @@ function Field({
     : children;
 
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={fieldId}>
-        {label}
-        {required ? <span className="ml-1 text-danger">*</span> : null}
-      </Label>
+    <FormField
+      id={fieldId} hint={description} error={error}
+      label={<>{label}{required && <span className="ml-1 text-danger">*</span>}</>}
+    >
       {control}
-      {description ? (
-        <p id={descriptionId} className="text-caption leading-5 text-muted">
-          {description}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={errorId} role="alert" className="text-detail text-danger">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    </FormField>
   );
 }

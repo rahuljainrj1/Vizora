@@ -2,6 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element */
 
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { FormField } from "@/components/ui/form-field";
 import { buttonVariants } from "@/components/ui/button";
 import Link from "next/link";
 import {
@@ -43,9 +47,6 @@ const compactButton = buttonVariants({ variant: "ghost", size: "compact" });
 const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
 const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
 const btnChip = buttonVariants({ variant: "chip", size: "chip" });
-const fieldControl =
-  "vizora-control w-full rounded-control border border-[var(--border-input)] bg-[var(--bg-surface)] px-3 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] aria-[invalid=true]:border-[var(--status-lost-ink)]";
-const input = `${fieldControl} min-h-(--vizora-compact-size) desktop:h-9`;
 const card = "vizora-panel";
 const cardShadow = "shadow-[0_4px_16px_rgba(17,17,17,0.03)]";
 const sectionLabel = "vizora-section-label";
@@ -297,7 +298,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
 
   return (
     <Shell>
-      <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 py-5", gutter)}>
+      <header className={cn("vizora-page-heading shrink-0 py-(--vizora-page-top)", gutter)}>
         <div>
           <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Create session</h2>
           <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Pick products for a customer and share a session link.</p>
@@ -306,7 +307,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className={cn("@container grid items-start gap-3 pb-9 desktop:grid-cols-[minmax(0,1fr)_19rem]", gutter)}>
+        <div className={cn("@container vizora-density-comfortable grid items-start gap-(--vizora-grid-gap) pb-(--vizora-page-bottom) desktop:grid-cols-[minmax(0,1fr)_19rem]", gutter)}>
           {actionError ? (
             <div className="md:col-span-2">
               {isSessionSchemaMissing(actionError) ? (
@@ -319,14 +320,13 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
             </div>
           ) : null}
 
-          <form id="session-create-form" className="grid min-w-0 gap-3" noValidate onSubmit={createSession}>
+          <form id="session-create-form" className="grid min-w-0 gap-(--vizora-field-gap)" noValidate onSubmit={createSession}>
             <section aria-labelledby="session-details-heading" className={cn(card, "p-4")}>
               <h3 id="session-details-heading" className={cn(sectionLabel, "mb-3")}>Session details</h3>
               <div className="vizora-form-grid">
-                <Field id="session-title" label="Project name" error={errors.title}>
-                  <input
+                <FormField id="session-title" label="Project name" error={errors.title}>
+                  <Input
                     id="session-title"
-                    className={input}
                     value={title}
                     onChange={(event) => {
                       setTitle(event.target.value);
@@ -337,26 +337,26 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
                     aria-describedby={errors.title ? "session-title-error" : undefined}
                     placeholder="e.g. Mehta residence"
                   />
-                </Field>
-                <Field id="session-customer" label="Customer">
-                  <input id="session-customer" className={input} value={customerName}
+                </FormField>
+                <FormField id="session-customer" label="Customer">
+                  <Input id="session-customer" value={customerName}
                     onChange={(event) => setCustomerName(event.target.value)} placeholder="e.g. Mehta family" />
-                </Field>
-                <Field id="session-customer-email" label="Customer email">
-                  <input id="session-customer-email" className={input} type="email" autoComplete="email" value={customerEmail}
+                </FormField>
+                <FormField id="session-customer-email" label="Customer email">
+                  <Input id="session-customer-email" type="email" autoComplete="email" value={customerEmail}
                     onChange={event => setCustomerEmail(event.target.value)} placeholder="name@example.com" />
-                </Field>
-                <Field id="session-customer-phone" label="Customer phone">
-                  <input id="session-customer-phone" className={input} type="tel" autoComplete="tel" value={customerPhone}
+                </FormField>
+                <FormField id="session-customer-phone" label="Customer phone">
+                  <Input id="session-customer-phone" type="tel" autoComplete="tel" value={customerPhone}
                     onChange={event => setCustomerPhone(event.target.value)} placeholder="Phone number" />
-                </Field>
-                <Field id="session-salesperson" label="Assigned salesperson">
-                  <input id="session-salesperson" className={input} autoComplete="name" value={assignedSalesperson}
+                </FormField>
+                <FormField id="session-salesperson" label="Assigned salesperson">
+                  <Input id="session-salesperson" autoComplete="name" value={assignedSalesperson}
                     onChange={event => setAssignedSalesperson(event.target.value)} placeholder="Staff member" />
-                </Field>
-                <Field id="session-catalog" label="Start from catalog"
+                </FormField>
+                <FormField id="session-catalog" label="Start from catalog"
                   hint="Choosing a catalog replaces the current title and product selection.">
-                  <select id="session-catalog" className={input} value={catalogId}
+                  <Select id="session-catalog" value={catalogId}
                     onChange={(event) => applyCatalog(event.target.value)} aria-describedby="session-catalog-hint">
                     <option value="">No catalog selected</option>
                     {data.catalogs.map((catalog) => (
@@ -364,8 +364,8 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
                         {catalog.cover_title || catalog.title}
                       </option>
                     ))}
-                  </select>
-                </Field>
+                  </Select>
+                </FormField>
               </div>
             </section>
 
@@ -446,7 +446,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
 
       <Sheet open={picking} onOpenChange={setPicking}>
         <SheetContent side="right"
-          className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-reading text-[var(--ink-dashboard)] sm:w-[min(32rem,90vw)] sm:max-w-none"
+          className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-reading text-[var(--ink-dashboard)] min-[481px]:w-[min(var(--vizora-detail-drawer-max),90vw)] sm:max-w-none"
           overlayClassName="bg-[rgba(17,17,17,0.28)]"
           closeClassName="hidden"
           onCloseAutoFocus={event => {
@@ -464,12 +464,12 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
             </div>
             <SheetTitle className="mt-3 text-reading font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Add products</SheetTitle>
             <SheetDescription className="mt-0.5 text-caption text-[var(--ink-secondary)]">Search the catalogue and select products for this session.</SheetDescription>
-            <div className="mt-3 flex items-center gap-2">
-              <div className="relative min-w-0 flex-1">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1 basis-40">
                 <label htmlFor="session-product-search" className="sr-only">Search products</label>
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
-                <input id="session-product-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search products or SKU" className={cn(fieldControl, "h-[30px] rounded-(--vizora-radius-chip) pl-9 text-caption")} />
+                <Input id="session-product-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search products or SKU" className={"rounded-(--vizora-radius-chip) pl-9"} />
               </div>
               {visibleProducts.length > 0 && <button type="button" className={btnChip} onClick={selectVisibleProducts}>Select results</button>}
               <button type="button" className={btnChip} disabled={!selectedIds.length} onClick={clearSelection}>Clear</button>
@@ -568,8 +568,8 @@ function SessionReadyCard({
         </div>
         <div>
           <label htmlFor="session-share-url" className="sr-only">Customer session link</label>
-          <textarea id="session-share-url" readOnly value={created.url} rows={3}
-            className={cn(fieldControl, "min-h-20 resize-none py-2 text-caption")} />
+          <Textarea id="session-share-url" readOnly value={created.url} rows={3}
+            className={"min-h-20 resize-none"} />
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           <button type="button" className={btnAccent} onClick={() => void onCopy()}>
@@ -601,30 +601,4 @@ function ProductThumb({ product }: { product: ProductWithImages }) {
     );
   }
   return <img src={image.public_url} alt="" loading="lazy" className="size-11 shrink-0 rounded-lg border border-[var(--border-card)] object-cover" />;
-}
-
-function Field({
-  id,
-  label,
-  hint,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid content-start gap-1.5">
-      <label htmlFor={id} className="text-label font-semibold text-[var(--ink-secondary)]">{label}</label>
-      {children}
-      {error ? (
-        <p id={`${id}-error`} className="text-caption leading-5 text-[var(--status-lost-ink)]">{error}</p>
-      ) : hint ? (
-        <p id={`${id}-hint`} className="text-caption leading-5 text-[var(--ink-muted)]">{hint}</p>
-      ) : null}
-    </div>
-  );
 }

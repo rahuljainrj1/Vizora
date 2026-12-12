@@ -89,7 +89,7 @@ export type CatalogLibraryItem = {
 };
 
 function EmptyCatalogues({ isOwner }: { isOwner: boolean }) {
-  return <section aria-labelledby="catalogues-empty-title" className="grid min-h-80 place-content-center px-4 py-10 text-center">
+  return <section aria-labelledby="catalogues-empty-title" className="grid place-content-center px-4 py-(--vizora-page-bottom) text-center">
     <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-secondary)]"><BookOpen aria-hidden="true" size={22} /></div>
     <h2 id="catalogues-empty-title" className="text-h3 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">No saved catalogues yet</h2>
     <p className="mt-1.5 text-caption text-[var(--ink-secondary)]">{isOwner ? "Build a catalogue from the products in your library." : "Catalogues created by your workspace owner will appear here."}</p>
@@ -265,7 +265,7 @@ export function CatalogLibrary() {
       ) : (
         <section aria-labelledby="saved-catalogues-heading"
           className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]">
-          <header className={cn("flex shrink-0 flex-wrap items-end justify-between gap-4 py-5", gutter)}>
+          <header className={cn("vizora-page-heading shrink-0 py-(--vizora-page-top)", gutter)}>
             <div>
               <h2 id="saved-catalogues-heading" className="text-h3 leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Saved catalogues</h2>
               <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Curated product selections ready to share with customers.</p>
@@ -420,7 +420,7 @@ function CatalogueTable({ items, open }: { items: CatalogLibraryItem[]; open: (h
 }
 
 function CatalogueGrid({ items }: { items: CatalogLibraryItem[] }) {
-  return <ul className="grid grid-cols-2 gap-3 p-4 @lg:gap-4 @3xl:grid-cols-3">
+  return <ul className="grid grid-cols-1 gap-(--vizora-grid-gap) p-4 @md:grid-cols-2 @3xl:grid-cols-3">
     {items.map(item => <li key={item.catalog.id} className="min-w-0">
       <Link href={`/catalogue?catalog=${item.catalog.id}`}
         className="group flex h-full w-full flex-col overflow-hidden vizora-panel text-left transition-colors hover:border-[var(--border-input)] focus-visible:outline-2 focus-visible:outline-focus-ring motion-reduce:transition-none">

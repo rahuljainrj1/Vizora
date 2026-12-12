@@ -4,6 +4,11 @@
     --vizora-metric-columns: 2;
     --vizora-dashboard-overview: minmax(0, 1fr);
     --vizora-dashboard-details: minmax(0, 1fr);
+    --vizora-page-top: var(--vizora-space-5);
+    --vizora-page-bottom: var(--vizora-space-8);
+    --vizora-card-padding: var(--vizora-space-4);
+    --vizora-dialog-padding: var(--vizora-space-5);
+    --vizora-selection-action-clearance: calc(var(--vizora-space-12) + var(--vizora-space-12));
     --vizora-control-font: var(--vizora-text-input-touch);
   }
 
@@ -32,7 +37,6 @@
 @media (481px <= width < 1025px) {
   .vizora-responsive {
     --vizora-page-gutter: var(--vizora-space-5);
-    --vizora-section-gap: var(--vizora-space-4);
     --vizora-form-columns: 2;
     --vizora-product-columns: 2;
   }
@@ -40,12 +44,16 @@
 
 @media (width < 481px) {
   .vizora-responsive {
-    --vizora-page-gutter: 0.875rem;
-    --vizora-section-gap: 0.875rem;
+    --vizora-page-gutter: var(--vizora-space-4);
+    --vizora-page-top: var(--vizora-space-4);
+    --vizora-section-gap: var(--vizora-space-5);
+    --vizora-grid-gap: var(--vizora-space-3);
+    --vizora-dialog-padding: var(--vizora-space-4);
     --vizora-form-columns: 1;
     --vizora-product-columns: 1;
     --vizora-header-gap: var(--vizora-space-2);
     --vizora-dialog-margin: var(--vizora-space-3);
+    --vizora-selection-action-clearance: calc(var(--vizora-space-16) + var(--vizora-space-12) + var(--vizora-space-2));
   }
 
   .vizora-compact-action-label {

@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { FormField } from "@/components/ui/form-field";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
@@ -225,10 +226,10 @@ export function ProductFormDialog({
       }}
     >
       <DialogContent
-        className="flex max-w-4xl flex-col gap-0 overflow-hidden rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-0 text-reading text-[var(--ink-dashboard)] shadow-[0_20px_50px_rgba(17,17,17,0.14)] max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0"
+        className="vizora-density-comfortable flex max-w-4xl flex-col gap-0 overflow-hidden rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-0 text-reading text-[var(--ink-dashboard)] shadow-[0_20px_50px_rgba(17,17,17,0.14)] vizora-dialog-full-mobile"
         onCloseAutoFocus={onCloseAutoFocus}
       >
-        <DialogHeader className="shrink-0 gap-1 px-6 pt-5 pb-4 text-left">
+        <DialogHeader className="shrink-0 text-left">
           <DialogTitle className="text-h3 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{product ? "Edit product" : "Add product"}</DialogTitle>
           <DialogDescription className="text-caption text-[var(--ink-secondary)]">{product ? product.name : "Product name and SKU are required."}</DialogDescription>
         </DialogHeader>
@@ -240,12 +241,12 @@ export function ProductFormDialog({
           <div className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <div className="grid @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
               {/* Primary column: identity first, appearance second, optional last. */}
-              <div className="grid min-w-0 content-start gap-7 px-6 pt-2 pb-6">
+              <div className="grid min-w-0 content-start gap-(--vizora-section-gap) px-(--vizora-dialog-padding) py-(--vizora-dialog-padding)">
                 <Group title="Product">
                   <Field label="Product name" error={form.formState.errors.name?.message}>
                     <Input {...form.register("name")} required placeholder="e.g. Fluted stone panel" className={nameInputClass} />
                   </Field>
-                  <div className="grid gap-3.5 md:grid-cols-2">
+                  <div className="vizora-form-grid [--vizora-form-columns:1] @xl:[--vizora-form-columns:2]">
                     <Field label="SKU" error={form.formState.errors.sku?.message}>
                       <Input {...form.register("sku")} required={!product} placeholder="e.g. STONE-042" autoComplete="off" className={inputClass} />
                     </Field>
@@ -267,7 +268,7 @@ export function ProductFormDialog({
                 </Group>
 
                 <Group title="Material & colour">
-                  <div className="grid gap-3.5 md:grid-cols-2">
+                  <div className="vizora-form-grid [--vizora-form-columns:1] @xl:[--vizora-form-columns:2]">
                     <Field label="Material">
                       <Input {...form.register("materialType")} placeholder="Veneer, stone, metal" className={inputClass} />
                     </Field>
@@ -407,7 +408,7 @@ export function ProductFormDialog({
               </div>
 
               {/* Secondary column: a tinted pane replaces the card border. */}
-              <aside aria-label="Photos" className="grid min-w-0 content-start gap-4 bg-[var(--bg-kpi)] px-6 pt-5 pb-6 @3xl:pt-2">
+              <aside aria-label="Photos" className="grid min-w-0 content-start gap-4 bg-[var(--bg-kpi)] p-(--vizora-dialog-padding)">
                 <h3 className="text-caption font-semibold text-[var(--ink-primary)]">Photos</h3>
                 <label
                   htmlFor={uploadId}
@@ -491,8 +492,8 @@ export function ProductFormDialog({
             </div>
           </div>
 
-          {error && <p role="alert" className="mx-6 my-2 shrink-0 rounded-[9px] bg-[var(--status-lost-bg)] p-3 text-caption font-medium text-[var(--status-lost-ink)]">{error}</p>}
-          <footer className="grid shrink-0 grid-cols-[auto_1fr] gap-2 border-t border-[var(--border-rule)] bg-[var(--bg-sidebar)] px-6 pt-3 vizora-form-footer sm:flex sm:justify-end">
+          {error && <p role="alert" className="mx-(--vizora-dialog-padding) my-2 shrink-0 rounded-[9px] bg-[var(--status-lost-bg)] p-3 text-caption font-medium text-[var(--status-lost-ink)]">{error}</p>}
+          <footer className="grid shrink-0 grid-cols-[auto_1fr] gap-2 border-t border-[var(--border-rule)] bg-[var(--bg-sidebar)] px-(--vizora-dialog-padding) pt-3 vizora-form-footer sm:flex sm:justify-end">
             <button
               type="button"
               className={btnSecondary}
@@ -513,7 +514,7 @@ export function ProductFormDialog({
 
 // A group is a heading plus spacing. No box, no rule: proximity does the grouping.
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="grid min-w-0 gap-3.5">
+  return <section className="grid min-w-0 gap-(--vizora-field-gap)">
     <h3 className="text-caption font-semibold text-[var(--ink-primary)]">{title}</h3>
     {children}
   </section>;
@@ -559,15 +560,7 @@ function Field({
     : children;
 
   return (
-    <div className="grid gap-[5px]">
-      <Label htmlFor={fieldId} className="text-label font-medium text-[var(--ink-secondary)]">{label}</Label>
-      {control}
-      {error ? (
-        <span id={errorId} role="alert" className="text-caption text-[var(--status-lost-ink)]">
-          {error}
-        </span>
-      ) : null}
-    </div>
+    <FormField id={fieldId} label={label} error={error}>{control}</FormField>
   );
 }
 
@@ -602,7 +595,7 @@ function CategoryPicker({
   const canAdd = Boolean(query.trim()) && !exactMatch;
 
   return (
-    <div className="grid gap-[5px]">
+    <div className="grid gap-1">
       <Label htmlFor={triggerId} className="text-label font-medium text-[var(--ink-secondary)]">Category</Label>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
