@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { BoxGeometry, Texture, TextureLoader } from "three";
+import { BoxGeometry, Raycaster, Texture, TextureLoader, Vector3 } from "three";
 import { catalogueOptions } from "../lib/product-assets/catalogue-materials";
 import { cabinetFinishes, materialAssetSchema, supportsSurface, worktopFinishes } from "../lib/product-assets/materials";
 import { fitPhotoRoom, photoRoomSchema } from "../lib/kitchen-rendering/photo-layout";
@@ -21,6 +21,27 @@ test("material validation, metric scale and compatible surfaces", () => {
   expect(vertices.map((i) => uv.getX(i)).sort()).toEqual([-1, -1, 1, 1]);
   expect(vertices.map((i) => uv.getY(i)).sort()).toEqual([-1.5, -1.5, 1.5, 1.5]);
   box.dispose();
+});
+
+test("the corner layout has one configurable slab with sink and hob cutouts", () => {
+  const kitchen = buildKitchen("corner");
+  try {
+    kitchen.root.updateMatrixWorld(true);
+    const [slab] = kitchen.surfaces.worktop;
+    expect(kitchen.surfaces.worktop).toHaveLength(1);
+    const down = new Vector3(0, -1, 0);
+    const hits = (x, z) => new Raycaster(new Vector3(x, 2, z), down).intersectObject(slab);
+    expect(hits(0.06, -1.72)).toHaveLength(0);
+    expect(hits(1.235, 0.20)).toHaveLength(0);
+    for (const [x, z] of [[-1.3, -1.7], [1.34, 1.5]]) {
+      const [hit] = hits(x, z);
+      expect(hit.point.y).toBeCloseTo(0.925);
+      expect(hit.uv.x).toBeCloseTo(x);
+      expect(hit.uv.y).toBeCloseTo(-z);
+    }
+  } finally {
+    kitchen.dispose();
+  }
 });
 
 test("catalogue approval and variant identity survive persistence and independent assignment", () => {

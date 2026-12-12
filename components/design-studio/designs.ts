@@ -101,6 +101,7 @@ export const defaultFinishes = {
 } as const;
 
 export const sampleDesigns = [
+  { id: "oak-corner", name: "Oak Corner Kitchen", layout: "corner", cabinet: "oak", worktop: "quartz", floor: "timber" },
   { id: "sage-corner", name: "Sage Corner Kitchen", layout: "corner", cabinet: "sage", worktop: "quartz", floor: "limestone" },
   { id: "oak-island", name: "Oak Island Kitchen", layout: "island", cabinet: "oak", worktop: "quartz", floor: "limestone" },
   { id: "charcoal-wall", name: "Charcoal Single Wall", layout: "straight", cabinet: "charcoal", worktop: "walnut", floor: "timber" },
