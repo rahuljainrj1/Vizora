@@ -198,4 +198,5 @@ export type CollaborativeSessionBundle = SharedCatalogProducts & {
   discussedProductIds: string[];
   decisionsByProduct?: Record<string, import("./estimates/selection").CustomerDecision>;
   notesByProduct: Record<string, string[]>;
+  viewerCount?: number;
 };

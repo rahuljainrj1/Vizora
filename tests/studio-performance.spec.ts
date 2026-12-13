@@ -20,6 +20,7 @@ for (const profile of [
       hasTouch: profile.hasTouch,
     });
     const page = await context.newPage();
+    let rendererBundleReadyMs: number | undefined;
     let canvasReadyMs: number | undefined;
     try {
       await page.addInitScript(() => {
@@ -30,7 +31,18 @@ for (const profile of [
           callback(time);
         });
       });
-      await page.goto("/studio-test", { waitUntil: "domcontentloaded" });
+      // The fixture runs on Next's Webpack dev server, which compiles this lazy chunk on demand.
+      // Track that phase separately so the canvas readiness assertion measures renderer startup.
+      const [compiled] = await Promise.all([
+        page.waitForResponse((response) => {
+          const path = new URL(response.url()).pathname;
+          return path.startsWith("/_next/static/") && path.includes("kitchen-viewport") && path.endsWith(".js");
+        }),
+        page.goto("/studio-test", { waitUntil: "domcontentloaded" }),
+      ]);
+      expect(compiled.ok(), "The development renderer bundle must compile successfully").toBe(true);
+      expect(await compiled.finished(), "The development renderer bundle must finish downloading").toBeNull();
+      rendererBundleReadyMs = await page.evaluate(() => performance.now());
       const canvas = page.getByRole("img", { name: "Interactive 3D kitchen" });
       await expect(canvas).toHaveAttribute("data-render-state", "ready");
       canvasReadyMs = await page.evaluate(() => performance.now());
@@ -77,8 +89,7 @@ for (const profile of [
       try {
         const timing = await page.evaluate(() => {
           const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-          const assets = (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
-            .filter((resource) => /\/(materials|environments)\//.test(new URL(resource.name).pathname))
+          const resources = (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
             .map((resource) => ({
               path: new URL(resource.name).pathname,
               startMs: Math.round(resource.startTime),
@@ -89,21 +100,27 @@ for (const profile of [
             documentResponseMs: navigation?.responseStart,
             documentReadyMs: navigation?.domContentLoadedEventEnd,
             canvasState: document.querySelector("canvas")?.dataset.renderState,
-            assets,
+            assets: resources.filter(({ path }) => /\/(materials|environments)\//.test(path)),
+            scripts: resources.filter(({ path }) => path.startsWith("/_next/static/") && path.endsWith(".js")),
           };
         });
         await info.attach("canvas-startup", {
-          body: JSON.stringify({ ...timing, canvasReadyMs }, null, 2),
+          body: JSON.stringify({ ...timing, rendererBundleReadyMs, canvasReadyMs }, null, 2),
           contentType: "application/json",
         });
         console.log(JSON.stringify({
           profile: profile.name,
+          rendererBundleReadyMs,
           canvasReadyMs,
+          rendererStartupMs: canvasReadyMs !== undefined && rendererBundleReadyMs !== undefined
+            ? Math.max(0, canvasReadyMs - rendererBundleReadyMs) : undefined,
           canvasState: timing.canvasState,
           documentResponseMs: timing.documentResponseMs,
           assets: timing.assets.length,
           lastAssetEndMs: Math.max(0, ...timing.assets.map(({ endMs }) => endMs)),
         }));
+      } catch (error) {
+        console.warn("Canvas startup diagnostics were unavailable:", error instanceof Error ? error.message : String(error));
       } finally {
         await context.close();
       }

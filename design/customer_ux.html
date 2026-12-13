@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vizora — Design Studio · Henderson Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Grounds */
+      --bg-page: #fafafa;
+      --bg-surface: #ffffff;
+      --bg-stone: #eeeae6;
+      --bg-session: #fdfcfb;
+      --bg-estimate: #211322;
+      --bg-estimate-card: #f8f7f7;
+      --bg-btn-subtle: #f5f4f2;
+
+      /* Surfaces */
+      --surface-swatch: #f7f7f7;
+      --surface-chip: #f8f8f8;
+      --surface-empty: #e6e6e6;
+
+      /* Ink */
+      --ink-primary: #292826;
+      --ink-active: #000000;
+      --ink-body: #777777;
+      --ink-muted: #999999;
+      --ink-spec: #aaaaaa;
+
+      /* Rules & Borders */
+      --border-rule: #e5e5e5;
+      --border-row: #eeeeee;
+      --border-card: #dddddd;
+
+      /* Accent & States */
+      --accent-slate: #576784;
+      --accent-btn: #5c6c88;
+      --accent-btn-hover: #4d5c76;
+      --accent-dot: #5d6d8a;
+      --state-active-bg: #eaf5e9;
+      --state-active-ink: #4c8255;
+      --state-check: #347d3c;
+
+      /* Shadows */
+      --shadow-panel: 0 15px 25px rgba(0, 0, 0, 0.06);
+      --shadow-chip: 0 10px 15px rgba(0, 0, 0, 0.07);
+      --shadow-photo: 0 15px 20px rgba(0, 0, 0, 0.07);
+
+      /* Radii */
+      --radius-pill: 30px;
+      --radius-badge: 20px;
+      --radius-panel: 10px;
+      --radius-thumb: 8px;
+      --radius-avatar: 9px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+    }
+
+    /* Top Application Bar */
+    .topbar {
+      height: 64px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-rule);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      text-decoration: none;
+      color: var(--ink-primary);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -1px;
+    }
+
+    .topbar-divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border-rule);
+    }
+
+    .session-crumb {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .session-name {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      letter-spacing: -0.2px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: var(--radius-badge);
+      background: var(--state-active-bg);
+      color: var(--state-active-ink);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 16px;
+    }
+
+    .topbar-nav {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      height: 100%;
+    }
+
+    .nav-tab {
+      height: 100%;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--ink-muted);
+      position: relative;
+      transition: color 150ms ease;
+    }
+
+    .nav-tab:hover {
+      color: var(--ink-primary);
+    }
+
+    .nav-tab.is-active {
+      color: var(--ink-active);
+      font-weight: 500;
+    }
+
+    .nav-tab.is-active::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--ink-active);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .avatar-stack {
+      display: flex;
+      align-items: center;
+    }
+
+    .avatar-stack img {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-avatar);
+      object-fit: cover;
+      border: 2px solid var(--bg-surface);
+      margin-left: -7px;
+      background: #f1f1f1;
+    }
+
+    .avatar-stack img:first-child {
+      margin-left: 0;
+    }
+
+    .btn-subtle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: var(--radius-panel);
+      background: var(--bg-btn-subtle);
+      color: var(--ink-primary);
+      font-size: 13px;
+      font-weight: 500;
+      transition: background 150ms ease;
+    }
+
+    .btn-subtle:hover {
+      background: #eceae7;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 18px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-btn);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background 150ms ease, transform 120ms ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-btn-hover);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-dark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      background: var(--ink-primary);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background 150ms ease, transform 120ms ease;
+    }
+
+    .btn-dark:hover {
+      background: #171615;
+    }
+
+    /* Main Workspace Container */
+    .workspace {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 22px 28px 28px;
+    }
+
+    .view-panel {
+      display: none;
+    }
+
+    .view-panel.is-active {
+      display: block;
+    }
+
+    /* Design Studio Grid */
+    .studio-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 400px;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* Left Column: Visualisation & Saved Configurations */
+    .stage-column {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .stage-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .config-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .config-pill {
+      padding: 6px 14px;
+      border-radius: var(--radius-badge);
+      border: 1px solid var(--border-rule);
+      background: var(--bg-surface);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-body);
+      transition: border-color 150ms ease, color 150ms ease;
+    }
+
+    .config-pill:hover {
+      border-color: #bbbbbb;
+      color: var(--ink-primary);
+    }
+
+    .config-pill.is-active {
+      border-color: var(--ink-active);
+      color: var(--ink-active);
+      background: var(--bg-surface);
+    }
+
+    .stage-meta {
+      font-size: 13px;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stage-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-rule);
+      border-radius: var(--radius-panel);
+      padding: 16px;
+      box-shadow: var(--shadow-panel);
+      position: relative;
+    }
+
+    .stage-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9.2;
+      border-radius: var(--radius-thumb);
+      overflow: hidden;
+      background: var(--bg-stone);
+    }
+
+    .stage-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: filter 300ms ease, transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+      animation: stageReveal 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes stageReveal {
+      from {
+        opacity: 0;
+        transform: scale(1.03);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .stage-badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-rule);
+      border-radius: var(--radius-badge);
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stage-badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-dot);
+    }
+
+    /* Floating Material Chip (from Juice-1 hero) */
+    .material-chip {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      background: var(--surface-chip);
+      border: 1px solid var(--border-rule);
+      border-radius: var(--radius-panel);
+      box-shadow: var(--shadow-chip);
+      padding: 10px 14px 10px 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 210px;
+      animation: chipSlide 450ms 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes chipSlide {
+      from {
+        opacity: 0;
+        transform: translateX(-12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    .chip-swatch {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-thumb);
+      background: var(--surface-swatch);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border-row);
+    }
+
+    .chip-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #c9c6c1;
+    }
+
+    .chip-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      line-height: 1.25;
+    }
+
+    .chip-sub {
+      font-size: 12px;
+      color: var(--ink-body);
+      margin-top: 2px;
+    }
+
+    /* Saved Configurations Strip */
+    .saved-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .option-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-rule);
+      border-radius: var(--radius-panel);
+      padding: 12px;
+      text-align: left;
+      transition: border-color 180ms ease;
+    }
+
+    .option-card:hover {
+      border-color: #999999;
+    }
+
+    .option-card.is-selected {
+      border: 2px solid var(--ink-active);
+      padding: 11px;
+    }
+
+    .option-thumb-wrap {
+      width: 100%;
+      aspect-ratio: 23 / 14;
+      border-radius: var(--radius-thumb);
+      overflow: hidden;
+      margin-bottom: 10px;
+      background: var(--bg-stone);
+    }
+
+    .option-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 250ms ease;
+    }
+
+    .option-card:hover .option-thumb-wrap img {
+      transform: scale(1.03);
+    }
+
+    .option-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .option-spec {
+      font-size: 12px;
+      color: var(--ink-spec);
+      margin-top: 2px;
+    }
+
+    .option-price {
+      font-size: 13px;
+      color: var(--ink-body);
+      margin-top: 4px;
+      font-weight: 500;
+    }
+
+    /* Right Column: Inspector & Summary */
+    .inspector-column {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .inspector-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-rule);
+      border-radius: var(--radius-panel);
+      padding: 20px;
+      box-shadow: var(--shadow-panel);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      letter-spacing: -0.2px;
+    }
+
+    .panel-meta {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Category Element Tabs */
+    .element-tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border-row);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+
+    .element-tab {
+      padding: 6px 11px;
+      border-radius: var(--radius-thumb);
+      font-size: 13px;
+      color: var(--ink-body);
+      transition: background 150ms ease, color 150ms ease;
+    }
+
+    .element-tab:hover {
+      background: var(--surface-swatch);
+      color: var(--ink-primary);
+    }
+
+    .element-tab.is-active {
+      background: var(--bg-btn-subtle);
+      color: var(--ink-active);
+      font-weight: 500;
+    }
+
+    /* Swatch Grid (matching Juice-1 Finish Inspector) */
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .swatch-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      text-align: center;
+    }
+
+    .swatch-tile {
+      width: 100%;
+      height: 62px;
+      border-radius: var(--radius-thumb);
+      background: var(--surface-swatch);
+      border: 1px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: border-color 150ms ease;
+    }
+
+    .swatch-btn:hover .swatch-tile {
+      border-color: #cccccc;
+    }
+
+    .swatch-btn.is-active .swatch-tile {
+      border-color: var(--ink-active);
+    }
+
+    .swatch-btn.is-active .swatch-tile::after {
+      content: '';
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-dot);
+    }
+
+    .swatch-dot {
+      width: 27px;
+      height: 27px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    .swatch-label {
+      font-size: 13px;
+      color: var(--ink-body);
+    }
+
+    .swatch-btn.is-active .swatch-label {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    /* Finish Thumbnail Strip */
+    .finish-thumbs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-row);
+    }
+
+    .finish-thumb-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .finish-thumb {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-thumb);
+      overflow: hidden;
+      border: 1px solid var(--border-rule);
+      padding: 0;
+    }
+
+    .finish-thumb.is-active {
+      border: 1px solid var(--ink-active);
+      box-shadow: inset 0 0 0 2px #ffffff;
+    }
+
+    .finish-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Selection Summary Card */
+    .summary-card {
+      background: var(--bg-session);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-panel);
+      padding: 20px;
+    }
+
+    .summary-list {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+    }
+
+    .summary-list tr {
+      border-bottom: 1px solid var(--border-row);
+    }
+
+    .summary-list td {
+      padding: 9px 0;
+      font-size: 13px;
+    }
+
+    .summary-cat {
+      color: var(--ink-muted);
+      width: 86px;
+    }
+
+    .summary-val {
+      color: var(--ink-primary);
+      font-weight: 500;
+    }
+
+    .summary-price {
+      text-align: right;
+      color: var(--ink-body);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary-total {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0 16px;
+    }
+
+    .summary-total-label {
+      font-size: 13px;
+      color: var(--ink-body);
+    }
+
+    .summary-total-val {
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--ink-primary);
+      letter-spacing: -0.4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary-actions {
+      display: grid;
+      grid-template-columns: 1fr 1.5fr;
+      gap: 10px;
+    }
+
+    /* Secondary Views (Selections, Compare, Estimates) */
+    .secondary-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .secondary-title {
+      font-size: 22px;
+      font-weight: 500;
+      letter-spacing: -0.6px;
+    }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+
+    .product-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-rule);
+      border-radius: var(--radius-panel);
+      padding: 14px;
+    }
+
+    .product-card img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      border-radius: var(--radius-thumb);
+      margin-bottom: 12px;
+      display: block;
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+    }
+
+    .compare-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-rule);
+      border-radius: var(--radius-panel);
+      padding: 18px;
+      position: relative;
+    }
+
+    .compare-card.is-preferred {
+      border: 2px solid var(--ink-active);
+    }
+
+    .compare-check {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--state-check);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .compare-card img {
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      object-fit: cover;
+      border-radius: var(--radius-thumb);
+      margin-bottom: 12px;
+    }
+
+    .compare-specs {
+      margin-top: 12px;
+      border-top: 1px solid var(--border-row);
+    }
+
+    .compare-spec-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-row);
+      font-size: 13px;
+    }
+
+    .estimate-shell {
+      background: var(--bg-estimate);
+      border-radius: var(--radius-panel);
+      padding: 36px;
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 40px;
+      align-items: center;
+      color: #ffffff;
+    }
+
+    .estimate-paper {
+      background: var(--bg-estimate-card);
+      color: var(--ink-primary);
+      border-radius: var(--radius-panel);
+      padding: 28px;
+    }
+
+    .estimate-paper-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 20px;
+    }
+
+    .estimate-paper-top img {
+      width: 140px;
+      height: 94px;
+      object-fit: cover;
+      border-radius: var(--radius-thumb);
+      background: #62516d;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 28px;
+      background: var(--ink-primary);
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: var(--radius-panel);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-panel);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+      z-index: 50;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 1120px) {
+      .studio-grid {
+        grid-template-columns: 1fr;
+      }
+      .saved-strip, .catalog-grid, .compare-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .estimate-shell {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .topbar {
+        padding: 0 16px;
+      }
+      .topbar-nav {
+        display: none;
+      }
+      .workspace {
+        padding: 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stage-image, .material-chip {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Application Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <a href="#studio" class="brand" aria-label="Vizora Home">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 5c4 2 6 5 7 7-1 2-3 5-7 7" />
+          <path d="M19 5c-4 2-6 5-7 7 1 2 3 5 7 7" />
+        </svg>
+        <span>Vizora</span>
+      </a>
+      <span class="topbar-divider" aria-hidden="true"></span>
+      <div class="session-crumb">
+        <span class="session-name">Henderson Kitchen</span>
+        <span class="status-pill">Active</span>
+      </div>
+    </div>
+
+    <nav class="topbar-nav" aria-label="Workspace">
+      <button class="nav-tab is-active" data-view="studio">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 3v18" />
+          <path d="M12 8h5" />
+          <path d="M12 12h7" />
+          <path d="M12 16h5" />
+        </svg>
+        Design Studio
+      </button>
+      <button class="nav-tab" data-view="selections">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+        </svg>
+        My Selections
+      </button>
+      <button class="nav-tab" data-view="compare">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="7" height="16" rx="1" />
+          <rect x="14" y="4" width="7" height="16" rx="1" />
+        </svg>
+        Compare
+      </button>
+      <button class="nav-tab" data-view="estimates">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 3h9l4 4v14H6z" />
+          <line x1="9" y1="12" x2="15" y2="12" />
+          <line x1="9" y1="16" x2="13" y2="16" />
+        </svg>
+        Estimates
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="avatar-stack" title="Sofia Ramirez, Daniel Kim &amp; Client">
+        <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/10.jpg" data-img="1" alt="Showroom lead Sofia Ramirez headshot" />
+        <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/11.jpg" data-img="1" alt="Sales director Daniel Kim headshot" />
+        <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/12.jpg" data-img="1" alt="Client portrait in mustard top" />
+      </div>
+      <button class="btn-subtle" id="shareSessionBtn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
+          <polyline points="16 6 12 2 8 6" />
+          <line x1="12" y1="2" x2="12" y2="15" />
+        </svg>
+        Share
+      </button>
+      <button class="btn-primary" id="topEstimateBtn">
+        Create estimate
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="13 6 19 12 13 18" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace">
+
+    <!-- WORKFLOW 2: DESIGN STUDIO (Default Active Screen) -->
+    <section id="view-studio" class="view-panel is-active" aria-label="Design Studio">
+      <div class="studio-grid">
+
+        <!-- Left / Centre: Visualisation Area & Saved Configurations -->
+        <div class="stage-column">
+          <div class="stage-toolbar">
+            <div class="config-pills" role="tablist" aria-label="Saved configurations">
+              <button class="config-pill is-active" data-config="white">Option A · White</button>
+              <button class="config-pill" data-config="oak">Option B · Oak</button>
+              <button class="config-pill" data-config="espresso">Option C · Espresso</button>
+              <button class="config-pill" data-config="brown">Option D · Brown</button>
+            </div>
+            <div class="stage-meta">
+              <span>4 saved</span>
+              <span>Updated 14m ago</span>
+            </div>
+          </div>
+
+          <div class="stage-card">
+            <div class="stage-viewport">
+              <img
+                id="stageImage"
+                class="stage-image"
+                src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/0.jpg"
+                data-img="0"
+                alt="illustration: frontal view of contemporary kitchen island with pale oak lower cabinets, dark speckled stone countertop, integrated sink, oak upper cabinets, pale tiled splashback, leafy plant in terracotta pot"
+              />
+              <div class="stage-badge">
+                <span class="stage-badge-dot"></span>
+                <span id="stageBadgeLabel">Kitchen · White High Gloss</span>
+              </div>
+
+              <!-- Live Material Chip -->
+              <div class="material-chip">
+                <div class="chip-swatch">
+                  <span class="chip-dot" id="chipDot" style="background: #c9c6c1;"></span>
+                </div>
+                <div>
+                  <div class="chip-title" id="chipTitle">Stone</div>
+                  <div class="chip-sub" id="chipSub">Countertop · Matte</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Saved Configurations Strip -->
+          <div class="saved-strip" aria-label="Configuration options">
+            <button class="option-card is-selected" data-config="white">
+              <div class="option-thumb-wrap">
+                <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/1.jpg" data-img="3" alt="White kitchen facade with black countertop" />
+              </div>
+              <div class="option-name"><span>White</span></div>
+              <div class="option-spec">High Gloss · Black Counter</div>
+              <div class="option-price">$10,800</div>
+            </button>
+
+            <button class="option-card" data-config="oak">
+              <div class="option-thumb-wrap">
+                <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/2.jpg" data-img="3" alt="Pale oak kitchen cabinetry with dark counter" />
+              </div>
+              <div class="option-name"><span>Oak</span></div>
+              <div class="option-spec">Natural Grain · Black Counter</div>
+              <div class="option-price">$11,400</div>
+            </button>
+
+            <button class="option-card" data-config="espresso">
+              <div class="option-thumb-wrap">
+                <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/3.jpg" data-img="3" alt="Dark espresso kitchen facade with black counter" />
+              </div>
+              <div class="option-name"><span>Espresso</span></div>
+              <div class="option-spec">Matte Facade · Black Counter</div>
+              <div class="option-price">$12,000</div>
+            </button>
+
+            <button class="option-card" data-config="brown">
+              <div class="option-thumb-wrap">
+                <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/4.jpg" data-img="3" alt="Warm mid-brown kitchen facade with pale counter" />
+              </div>
+              <div class="option-name"><span>Brown</span></div>
+              <div class="option-spec">Satin Facade · Oak Counter</div>
+              <div class="option-price">$11,900</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Product & Material Controls + Selection Summary -->
+        <aside class="inspector-column" aria-label="Material controls and summary">
+
+          <!-- Product & Material Controls -->
+          <div class="inspector-card">
+            <div class="panel-header">
+              <span class="panel-title">Finish</span>
+              <span class="panel-meta" id="activeCategoryLabel">Cabinets</span>
+            </div>
+
+            <div class="element-tabs" role="tablist" aria-label="Kitchen elements">
+              <button class="element-tab is-active" data-element="cabinets">Cabinets</button>
+              <button class="element-tab" data-element="countertop">Countertop</button>
+              <button class="element-tab" data-element="flooring">Flooring</button>
+              <button class="element-tab" data-element="hardware">Hardware</button>
+            </div>
+
+            <div class="swatch-grid" id="swatchGrid">
+              <button class="swatch-btn is-active" data-swatch="White" data-dot="#e3e3e1" data-price="5400">
+                <span class="swatch-tile"><span class="swatch-dot" style="background: #e3e3e1;"></span></span>
+                <span class="swatch-label">White</span>
+              </button>
+              <button class="swatch-btn" data-swatch="Oak" data-dot="#b3a58c" data-price="6000">
+                <span class="swatch-tile"><span class="swatch-dot" style="background: #b3a58c;"></span></span>
+                <span class="swatch-label">Oak</span>
+              </button>
+              <button class="swatch-btn" data-swatch="Sand" data-dot="#aba69a" data-price="5800">
+                <span class="swatch-tile"><span class="swatch-dot" style="background: #aba69a;"></span></span>
+                <span class="swatch-label">Sand</span>
+              </button>
+              <button class="swatch-btn" data-swatch="Brown" data-dot="#7c6d59" data-price="6500">
+                <span class="swatch-tile"><span class="swatch-dot" style="background: #7c6d59;"></span></span>
+                <span class="swatch-label">Brown</span>
+              </button>
+              <button class="swatch-btn" data-swatch="Espresso" data-dot="#4a3b31" data-price="6600">
+                <span class="swatch-tile"><span class="swatch-dot" style="background: #4a3b31;"></span></span>
+                <span class="swatch-label">Espresso</span>
+              </button>
+              <button class="swatch-btn" data-swatch="Black" data-dot="#171717" data-price="6400">
+                <span class="swatch-tile"><span class="swatch-dot" style="background: #171717;"></span></span>
+                <span class="swatch-label">Black</span>
+              </button>
+            </div>
+
+            <div class="finish-thumbs">
+              <div class="finish-thumb-row">
+                <button class="finish-thumb is-active" title="White detail" data-swatch-shortcut="White">
+                  <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/13.jpg" data-img="2" alt="illustration: pale neutral kitchen corner detail" />
+                </button>
+                <button class="finish-thumb" title="Brown detail" data-swatch-shortcut="Brown">
+                  <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/14.jpg" data-img="2" alt="illustration: warm brown kitchen detail" />
+                </button>
+                <button class="finish-thumb" title="Black detail" data-swatch-shortcut="Black">
+                  <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/15.jpg" data-img="2" alt="illustration: dark near-black kitchen facade detail" />
+                </button>
+              </div>
+              <span class="panel-meta">6 finishes</span>
+            </div>
+          </div>
+
+          <!-- Selection Summary -->
+          <div class="summary-card">
+            <div class="panel-header">
+              <span class="panel-title">Selection summary</span>
+              <span class="panel-meta">4 items</span>
+            </div>
+
+            <table class="summary-list">
+              <tbody>
+                <tr>
+                  <td class="summary-cat">Cabinets</td>
+                  <td class="summary-val" id="sumCabinets">White · High Gloss</td>
+                  <td class="summary-price" id="priceCabinets">$5,400</td>
+                </tr>
+                <tr>
+                  <td class="summary-cat">Countertop</td>
+                  <td class="summary-val" id="sumCountertop">Stone · Matte</td>
+                  <td class="summary-price" id="priceCountertop">$3,200</td>
+                </tr>
+                <tr>
+                  <td class="summary-cat">Flooring</td>
+                  <td class="summary-val" id="sumFlooring">Oak Wood</td>
+                  <td class="summary-price" id="priceFlooring">$1,650</td>
+                </tr>
+                <tr>
+                  <td class="summary-cat">Hardware</td>
+                  <td class="summary-val" id="sumHardware">Charcoal Pulls</td>
+                  <td class="summary-price" id="priceHardware">$550</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="summary-total">
+              <span class="summary-total-label">Estimated total</span>
+              <span class="summary-total-val" id="summaryTotal">$10,800</span>
+            </div>
+
+            <div class="summary-actions">
+              <button class="btn-subtle" id="saveConfigBtn" style="justify-content: center;">Save</button>
+              <button class="btn-dark" id="approveConfigBtn">Mark preferred</button>
+            </div>
+          </div>
+
+        </aside>
+      </div>
+    </section>
+
+    <!-- WORKFLOW 1: CUSTOMER SELECTIONS -->
+    <section id="view-selections" class="view-panel" aria-label="My Selections">
+      <div class="secondary-header">
+        <h1 class="secondary-title">Shortlisted materials</h1>
+        <span class="panel-meta">4 items · Henderson Kitchen</span>
+      </div>
+      <div class="catalog-grid">
+        <div class="product-card">
+          <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/5.jpg" data-img="4" alt="illustration: speckled pale terrazzo stone tiles surface" />
+          <div class="option-name"><span>Stone Tiles</span></div>
+          <div class="option-spec">Countertop · Matte · 20mm</div>
+          <div class="option-price">$3,200</div>
+        </div>
+        <div class="product-card">
+          <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/6.jpg" data-img="4" alt="illustration: pale veined marble tiles surface" />
+          <div class="option-name"><span>Marble Tiles</span></div>
+          <div class="option-spec">Backsplash · Honed</div>
+          <div class="option-price">$2,450</div>
+        </div>
+        <div class="product-card">
+          <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/7.jpg" data-img="4" alt="illustration: warm oak wood floor boards surface" />
+          <div class="option-name"><span>Oak Wood</span></div>
+          <div class="option-spec">Flooring · Brushed Natural</div>
+          <div class="option-price">$1,650</div>
+        </div>
+        <div class="product-card">
+          <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/8.jpg" data-img="4" alt="illustration: soft neutral plaster wall finish" />
+          <div class="option-name"><span>Wall Plaster</span></div>
+          <div class="option-spec">Interior Finish · Warm Neutral</div>
+          <div class="option-price">$980</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKFLOW 1: COMPARE OPTIONS -->
+    <section id="view-compare" class="view-panel" aria-label="Compare Options">
+      <div class="secondary-header">
+        <h1 class="secondary-title">Compare configurations</h1>
+        <span class="panel-meta">4 directions</span>
+      </div>
+      <div class="compare-grid">
+        <div class="compare-card is-preferred">
+          <span class="compare-check" aria-label="Preferred">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+          </span>
+          <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/16.jpg" data-img="6" alt="illustration: pale kitchen arrangement Option A" />
+          <div class="option-name">Option A · White</div>
+          <div class="option-spec">Preferred by client</div>
+          <div class="compare-specs">
+            <div class="compare-spec-row"><span class="summary-cat">Cabinets</span><span>White Gloss</span></div>
+            <div class="compare-spec-row"><span class="summary-cat">Countertop</span><span>Stone Matte</span></div>
+            <div class="compare-spec-row"><span class="summary-cat">Total</span><span>$10,800</span></div>
+          </div>
+        </div>
+        <div class="compare-card">
+          <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/17.jpg" data-img="6" alt="illustration: warm oak kitchen configuration Option B" />
+          <div class="option-name">Option B · Oak</div>
+          <div class="option-spec">Shortlisted</div>
+          <div class="compare-specs">
+            <div class="compare-spec-row"><span class="summary-cat">Cabinets</span><span>Natural Oak</span></div>
+            <div class="compare-spec-row"><span class="summary-cat">Countertop</span><span>Black Stone</span></div>
+            <div class="compare-spec-row"><span class="summary-cat">Total</span><span>$11,400</span></div>
+          </div>
+        </div>
+        <div class="compare-card">
+          <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/18.jpg" data-img="6" alt="illustration: dark brown kitchen setup Option C" />
+          <div class="option-name">Option C · Espresso</div>
+          <div class="option-spec">Under review</div>
+          <div class="compare-specs">
+            <div class="compare-spec-row"><span class="summary-cat">Cabinets</span><span>Espresso Matte</span></div>
+            <div class="compare-spec-row"><span class="summary-cat">Countertop</span><span>Black Stone</span></div>
+            <div class="compare-spec-row"><span class="summary-cat">Total</span><span>$12,000</span></div>
+          </div>
+        </div>
+        <div class="compare-card">
+          <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/19.jpg" data-img="6" alt="illustration: light minimal kitchen design Option D" />
+          <div class="option-name">Option D · Brown</div>
+          <div class="option-spec">Alternative</div>
+          <div class="compare-specs">
+            <div class="compare-spec-row"><span class="summary-cat">Cabinets</span><span>Satin Brown</span></div>
+            <div class="compare-spec-row"><span class="summary-cat">Countertop</span><span>Oak Counter</span></div>
+            <div class="compare-spec-row"><span class="summary-cat">Total</span><span>$11,900</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORKFLOW 1 & 2: ESTIMATES -->
+    <section id="view-estimates" class="view-panel" aria-label="Estimates">
+      <div class="estimate-shell">
+        <div>
+          <span class="status-pill" style="margin-bottom: 14px;">Version 2 · Current</span>
+          <h1 style="font-size: 32px; font-weight: 500; letter-spacing: -1px; line-height: 1.15; margin-bottom: 12px;">Estimate #VZ-2048</h1>
+          <p style="font-size: 15px; color: rgba(255,255,255,0.82); max-width: 380px; margin-bottom: 24px;">Based on Option A · White High Gloss configuration for Henderson Kitchen.</p>
+          <button class="btn-primary" id="acceptEstimateBtn">Approve estimate</button>
+        </div>
+        <div class="estimate-paper">
+          <div class="estimate-paper-top">
+            <div>
+              <div style="font-size: 20px; font-weight: 500;">Estimate</div>
+              <div style="font-size: 13px; color: var(--ink-body); margin-top: 2px;">Henderson Kitchen · Option A</div>
+            </div>
+            <img src="https://tryjuice.ai/api/photos/e0a52d76-ba76-482f-8a75-6208d0ebbb5b/9.jpg" data-img="5" alt="White kitchen with dark countertop thumbnail" />
+          </div>
+          <table class="summary-list">
+            <tbody>
+              <tr>
+                <td class="summary-val">Cabinets — White High Gloss</td>
+                <td class="summary-price">$5,400</td>
+              </tr>
+              <tr>
+                <td class="summary-val">Stone Tiles — Matte Countertop</td>
+                <td class="summary-price">$3,200</td>
+              </tr>
+              <tr>
+                <td class="summary-val">Oak Wood — Flooring</td>
+                <td class="summary-price">$1,650</td>
+              </tr>
+              <tr>
+                <td class="summary-val">Charcoal Hardware Set</td>
+                <td class="summary-price">$550</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="summary-total" style="padding-bottom: 0;">
+            <span class="summary-total-label">Total</span>
+            <span class="summary-total-val">$10,800</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const state = {
+        activeElement: 'cabinets',
+        selections: {
+          cabinets: { name: 'White · High Gloss', price: 5400, dot: '#e3e3e1' },
+          countertop: { name: 'Stone · Matte', price: 3200, dot: '#c9c6c1' },
+          flooring: { name: 'Oak Wood', price: 1650, dot: '#b3a58c' },
+          hardware: { name: 'Charcoal Pulls', price: 550, dot: '#6a6a6a' }
+        }
+      };
+
+      const configPresets = {
+        white: {
+          label: 'Kitchen · White High Gloss',
+          filter: 'none',
+          cabinets: { name: 'White · High Gloss', price: 5400, swatch: 'White' },
+          countertop: { name: 'Stone · Matte', price: 3200, dot: '#c9c6c1', title: 'Stone', sub: 'Countertop · Matte' }
+        },
+        oak: {
+          label: 'Kitchen · Natural Oak',
+          filter: 'sepia(14%) saturate(108%) brightness(98%)',
+          cabinets: { name: 'Oak · Natural Grain', price: 6000, swatch: 'Oak' },
+          countertop: { name: 'Black Stone', price: 3200, dot: '#171717', title: 'Black Stone', sub: 'Countertop · Honed' }
+        },
+        espresso: {
+          label: 'Kitchen · Espresso Matte',
+          filter: 'contrast(106%) brightness(91%) sepia(10%)',
+          cabinets: { name: 'Espresso · Matte', price: 6600, swatch: 'Espresso' },
+          countertop: { name: 'Black Stone', price: 3200, dot: '#171717', title: 'Black Stone', sub: 'Countertop · Matte' }
+        },
+        brown: {
+          label: 'Kitchen · Satin Brown',
+          filter: 'sepia(22%) brightness(95%)',
+          cabinets: { name: 'Brown · Satin', price: 6500, swatch: 'Brown' },
+          countertop: { name: 'Oak Counter', price: 3200, dot: '#b3a58c', title: 'Oak', sub: 'Countertop · Satin' }
+        }
+      };
+
+      const toastEl = document.getElementById('toast');
+      let toastTimer;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2200);
+      }
+
+      function updateSummary() {
+        document.getElementById('sumCabinets').textContent = state.selections.cabinets.name;
+        document.getElementById('priceCabinets').textContent = '$' + state.selections.cabinets.price.toLocaleString();
+        document.getElementById('sumCountertop').textContent = state.selections.countertop.name;
+        document.getElementById('priceCountertop').textContent = '$' + state.selections.countertop.price.toLocaleString();
+        document.getElementById('sumFlooring').textContent = state.selections.flooring.name;
+        document.getElementById('priceFlooring').textContent = '$' + state.selections.flooring.price.toLocaleString();
+        document.getElementById('sumHardware').textContent = state.selections.hardware.name;
+        document.getElementById('priceHardware').textContent = '$' + state.selections.hardware.price.toLocaleString();
+
+        const total = Object.values(state.selections).reduce((acc, item) => acc + item.price, 0);
+        document.getElementById('summaryTotal').textContent = '$' + total.toLocaleString();
+      }
+
+      // Navigation tabs
+      document.querySelectorAll('.nav-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const target = tab.getAttribute('data-view');
+          document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('is-active'));
+          tab.classList.add('is-active');
+          document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('is-active'));
+          document.getElementById('view-' + target).classList.add('is-active');
+        });
+      });
+
+      // Configuration presets (pills + bottom cards)
+      function applyPreset(key) {
+        const preset = configPresets[key];
+        if (!preset) return;
+        document.querySelectorAll('.config-pill').forEach(p => p.classList.toggle('is-active', p.getAttribute('data-config') === key));
+        document.querySelectorAll('.option-card').forEach(c => c.classList.toggle('is-selected', c.getAttribute('data-config') === key));
+
+        document.getElementById('stageImage').style.filter = preset.filter;
+        document.getElementById('stageBadgeLabel').textContent = preset.label;
+        document.getElementById('chipDot').style.background = preset.countertop.dot;
+        document.getElementById('chipTitle').textContent = preset.countertop.title;
+        document.getElementById('chipSub').textContent = preset.countertop.sub;
+
+        state.selections.cabinets.name = preset.cabinets.name;
+        state.selections.cabinets.price = preset.cabinets.price;
+        state.selections.countertop.name = preset.countertop.name;
+        updateSummary();
+
+        document.querySelectorAll('.swatch-btn').forEach(btn => {
+          btn.classList.toggle('is-active', btn.getAttribute('data-swatch') === preset.cabinets.swatch);
+        });
+      }
+
+      document.querySelectorAll('[data-config]').forEach(el => {
+        el.addEventListener('click', () => applyPreset(el.getAttribute('data-config')));
+      });
+
+      // Element tabs
+      document.querySelectorAll('.element-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.element-tab').forEach(t => t.classList.remove('is-active'));
+          tab.classList.add('is-active');
+          state.activeElement = tab.getAttribute('data-element');
+          document.getElementById('activeCategoryLabel').textContent = tab.textContent;
+        });
+      });
+
+      // Swatch selection
+      document.querySelectorAll('.swatch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+
+          const swatchName = btn.getAttribute('data-swatch');
+          const dotColor = btn.getAttribute('data-dot');
+          const basePrice = parseInt(btn.getAttribute('data-price'), 10);
+
+          if (state.activeElement === 'cabinets') {
+            state.selections.cabinets.name = swatchName + ' · Finish';
+            state.selections.cabinets.price = basePrice;
+            document.getElementById('stageBadgeLabel').textContent = 'Kitchen · ' + swatchName;
+          } else if (state.activeElement === 'countertop') {
+            state.selections.countertop.name = swatchName + ' · Matte';
+            document.getElementById('chipDot').style.background = dotColor;
+            document.getElementById('chipTitle').textContent = swatchName;
+            document.getElementById('chipSub').textContent = 'Countertop · Matte';
+          } else if (state.activeElement === 'flooring') {
+            state.selections.flooring.name = swatchName + ' Flooring';
+          } else {
+            state.selections.hardware.name = swatchName + ' Pulls';
+          }
+          updateSummary();
+        });
+      });
+
+      // Actions
+      document.getElementById('shareSessionBtn').addEventListener('click', () => showToast('Session link copied for client'));
+      document.getElementById('saveConfigBtn').addEventListener('click', () => showToast('Configuration saved to session'));
+      document.getElementById('approveConfigBtn').addEventListener('click', () => showToast('Marked as preferred option'));
+      document.getElementById('topEstimateBtn').addEventListener('click', () => {
+        document.querySelector('[data-view="estimates"]').click();
+        showToast('Estimate prepared from active configuration');
+      });
+      document.getElementById('acceptEstimateBtn').addEventListener('click', () => showToast('Estimate #VZ-2048 approved'));
+    })();
+  </script>
+</body>
+</html>

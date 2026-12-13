@@ -1,0 +1,26 @@
+# Design Studio gaps against salesperson-ready photo-like catalogue views
+
+Severity reflects the stated goal: generate a realtime, production-grade catalogue view directly from inventory.
+
+## Code gaps
+
+| Missing capability / evidence | Severity | Outside input needed |
+|---|---|---|
+| Design persistence is browser localStorage and material snapshots are IndexedDB; no server-backed Design Studio design/session route is in the inspected path. A second device/customer link cannot retrieve the design from those stores. `components/design-studio/design-storage.ts:7-9,24-56`; `components/design-studio/material-snapshots.ts:5-33`. | blocker | Product decision for ownership, access, retention and customer sharing behavior. |
+| No renderer screenshot/export function or Design Studio customer share page was found in the inspected studio/rendering paths. `components/design-studio/` and `lib/kitchen-rendering/` contain no capture/export path; photo API returns structured geometry only, `app/api/design-studio/photo-layout/route.ts:62-70`. | major | Required output formats, image dimensions, branding and customer access rules. |
+| Photo mode estimates up to 90 axis-aligned boxes from photos; it does not preserve image pixels, reconstruct meshes, calibrate camera, or model arbitrary room geometry. `lib/kitchen-rendering/photo-layout.ts:5-22`; `app/api/design-studio/photo-layout/route.ts:6-14,37-70`; `lib/kitchen-rendering/geometry.js:593-650`. | major | Accuracy target and representative room/photo acceptance criteria. |
+| Product geometry/layout mapping is not driven by catalogue product dimensions/options; the catalogue selection changes only one of five finish surface material arrays. Scene definitions are hard-coded boxes. `lib/kitchen-rendering/geometry.js:250-303,325-390`; `components/design-studio/kitchen-viewport.tsx:35-76`. | blocker | Cabinet/product 3D assets or dimensioned configurable geometry and compatible product metadata. |
+| Current lighting/environment are a fixed procedural/HDRI setup and three hard-coded presets; physical room windows/orientation influence some positions but not calibrated real-world exposure. `lib/kitchen-rendering/viewport.js:30-34,83-89,95-153,290-315`. | major | Target lighting/look references and whether brand/location-specific presets are required. |
+| No server-side rendering/ray-traced output path found; renderer is browser WebGL. `lib/kitchen-rendering/viewport.js:41-42`; inspected `/app/api/design-studio/photo-layout` only returns JSON, `route.ts:62-70`. | major | Whether showroom use requires server-generated high-resolution output or browser preview is sufficient. |
+| Restored WebGL context is not rebuilt in its handler; handler reports unavailable. `lib/kitchen-rendering/viewport.js:284-290`. | minor | Target browser/device recovery expectations. |
+
+## Content and data gaps
+
+| Missing content/data | Severity | Evidence | Outside input needed |
+|---|---|---|---|
+| Product photos/material samples do not automatically yield usable runtime catalogue materials: only active products with a ready `seamless_texture`, compatible surface, URL and valid studio metadata are exposed. `lib/product-assets/catalogue-materials.ts:18-30,41-62`. Extracted catalogue images default to photographs; staff-added images are explicitly `unprepared`. `supabase/migrations/20261130090000_catalogue_digitisation.sql:47-50`; `supabase/migrations/20261205063357_catalogue_production_review.sql:233-249`. | blocker | Seamless, correctly mapped material scans/textures with PBR maps, physical scale, rotation, surface compatibility, and variant relationships. |
+| Real material asset count is UNKNOWN because no live database was queried and no product/material seed was inspected. `supabase/schema.sql:29-53`; DB count query is in `REPORT.md` §I. | blocker | Read-only access to target Supabase database or exported product/product_images rows. |
+| Texture format, resolution and calibration of live assets are UNKNOWN; type permits optional width/height/format but no required values. `lib/catalogue/types.ts:18-27`; `supabase/migrations/20261130090000_catalogue_digitisation.sql:47-50`. | major | Inventory of current texture files and source vendor specifications (real-world tile/slab dimensions and color references). |
+| No GLB/GLTF room or product model files were found in repo file search; room models are procedural. `lib/kitchen-rendering/geometry.js:250-390,593-650`. | major | Scanned/authoritative room sets and product/cabinet geometry, including dimension, hinge, handle and edge details. |
+| Photo-estimated room can choose only hard-coded finish labels (oak/sage/charcoal/walnut etc.) and box parts, not map visually detected actual catalogue SKUs. `app/api/design-studio/photo-layout/route.ts:6-14`; `lib/kitchen-rendering/photo-layout.ts:12-22`. | major | Product identification data and confirmation workflow linking observed components to actual SKU/variant. |
+| Data-ready count by tenant and map completeness is UNKNOWN; optional map references may be absent and runtime does not require normal/roughness/AO/metalness/height. `lib/product-assets/materials.ts:32-39`; `lib/product-assets/catalogue-materials.ts:34-60`. | major | Business-defined minimum fidelity per material class and a populated map audit. |

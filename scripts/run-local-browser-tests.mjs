@@ -13,16 +13,21 @@ try {
   }
   const [prefix, command] = suites[suite];
   const project = resolve(workdir);
+  const native = process.env.VIZORA_TEST_SUPABASE_RUNTIME === "native";
+  const statusCommand = native
+    ? ["supabase@3.6.0", "stack", "status", "--output-format", "json"]
+    : ["supabase@2.78.1", "status", "--output", "json"];
   let status;
   try {
-    status = JSON.parse(execFileSync("npx", [
-      "--yes", "supabase@2.78.1", "status", "--workdir", project, "--output", "json",
+    const result = JSON.parse(execFileSync("npx", [
+      "--yes", ...statusCommand, "--workdir", project,
     ], { cwd: project, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+    status = native ? result.env : result;
   } catch {
     throw new Error("Could not read status from the dedicated local Supabase project.");
   }
 
-  if (!status.API_URL || !status.ANON_KEY || !status.SERVICE_ROLE_KEY) {
+  if (!status?.API_URL || !status.ANON_KEY || !status.SERVICE_ROLE_KEY) {
     throw new Error("The local Supabase stack did not report its API URL and test keys.");
   }
   const env = {

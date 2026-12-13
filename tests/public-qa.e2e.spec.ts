@@ -78,3 +78,20 @@ test("measures public selection usability on throttled 4G", async ({ page, conte
   console.log(JSON.stringify(result));
   await info.attach("public-selection-timing", { body: JSON.stringify(result, null, 2), contentType: "application/json" });
 });
+
+test("anonymous workspace requests redirect to login with their original destination", async ({ request, baseURL }) => {
+  for (const path of [
+    "/dashboard", "/catalogue?tab=documents", "/products/manage",
+    "/sessions", "/sessions/create", "/estimates", "/design-studio",
+    "/settings", "/onboarding", "/team/invite",
+  ]) {
+    await test.step(path, async () => {
+      const response = await request.get(path, { maxRedirects: 0 });
+      expect(response.status()).toBe(307);
+      const location = new URL(response.headers().location, baseURL);
+      expect(location.pathname).toBe("/login");
+      expect(location.searchParams.get("next")).toBe(path);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+    });
+  }
+});

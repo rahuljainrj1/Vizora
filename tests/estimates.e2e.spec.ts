@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import { newOnboarding } from "../lib/onboarding/model";
 import { responsiveProfiles } from "./responsive-profiles";
+import { signIn } from "./browser-sign-in";
 import { test, expect, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -19,11 +20,7 @@ function checked<T>({ data, error }: Result<T>): NonNullable<T> {
 }
 
 async function login(page: Page, email: string, next = "/sessions") {
-  await page.goto(`/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel("Work email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(next.replace("?", "\\?") + "$"));
+  await signIn(page, email, password, next);
 }
 
 const fixture = test.extend<{
@@ -991,7 +988,8 @@ fixture("captures authenticated routes across the viewport matrix", async ({ pag
   const { data } = await estimate.json();
   const routes = [
     { slug: "dashboard", path: "/dashboard", ready: () => page.getByText("Session activity", { exact: true }).first() },
-    { slug: "catalogue", path: "/catalogue", ready: () => page.getByRole("searchbox", { name: "Search products" }) },
+    { slug: "catalogue", path: "/catalogue", ready: () => page.getByRole("heading", { name: "Saved catalogues", exact: true }) },
+    { slug: "products", path: "/products", ready: () => page.getByRole("searchbox", { name: "Search products" }) },
     { slug: "sessions", path: "/sessions", ready: () => page.getByRole("searchbox", { name: "Filter sessions" }) },
     { slug: "session-creation", path: "/sessions/create", ready: () => page.getByLabel("Project name") },
     { slug: "estimate-worksheet", path: `/sessions/${showroom.sessionId}/estimates/${data.id}`, ready: () => page.getByTestId("estimate-total") },
@@ -1025,7 +1023,7 @@ fixture("captures authenticated routes across the viewport matrix", async ({ pag
         { message: `${slug} at ${width}px has document-level overflow` },
       ).toBe(0);
     }
-    if (slug === "catalogue") {
+    if (slug === "products") {
       await page.getByRole("button", { name: "Add product", exact: true }).click();
       const editor = page.getByRole("dialog");
       await expect(editor).toBeVisible();

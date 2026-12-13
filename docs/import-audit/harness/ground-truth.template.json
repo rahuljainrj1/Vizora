@@ -1,0 +1,20 @@
+{
+  "pdf": "sample.pdf",
+  "verifiedBy": "UNVERIFIED - fill after visual inspection",
+  "verifiedOn": "UNVERIFIED",
+  "pages": [
+    {
+      "page": 1,
+      "products": [
+        {
+          "name": "",
+          "sku": null,
+          "keyAttributes": {},
+          "price": null,
+          "expectedImage": "none",
+          "imageType": "other"
+        }
+      ]
+    }
+  ]
+}

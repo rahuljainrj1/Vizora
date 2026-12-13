@@ -800,14 +800,18 @@ export async function getCollaborativeSessionBundle(token: string): Promise<Coll
   const client = getSupabaseAdmin();
   const session = await readPublicSession(client, token);
   if (!session) return null;
-  const [vendor, shared] = await Promise.all([
+  const [vendor, shared, viewers] = await Promise.all([
     client.from("vendors").select("business_name,phone").eq("id", session.vendor_id).single(),
     getSharedProducts(client, session.vendor_id, session.productIds, token),
+    client.from("session_events").select("id", { count: "exact", head: true })
+      .eq("vendor_id", session.vendor_id).eq("session_id", session.id).eq("event_type", "session_opened"),
   ]);
   assertNoError(vendor.error);
+  assertNoError(viewers.error);
   return {
     session: { title: session.title, customer_name: session.customer_name, share_token: token },
     vendor: vendor.data!,
+    viewerCount: viewers.count ?? 0,
     ...shared,
     ...publicSelection(session),
   };

@@ -5,8 +5,8 @@ import { createElement as el } from "react";
 import { Document, Image, Page as PdfPage, Text, renderToFile } from "@react-pdf/renderer";
 import { execFileSync } from "node:child_process";
 import sharp from "sharp";
-import { join } from "node:path";
 import { readFile } from "node:fs/promises";
+import { signIn } from "./browser-sign-in";
 
 const path = "tmp/pdfs/vizora-catalog-sample.pdf";
 const config = {
@@ -43,15 +43,12 @@ async function createUser(username: string) {
   assertSuccess(created);
   const user = created.data.user;
   if (!user) throw new Error("Supabase did not create a fixture user.");
+  assertSuccess(await admin.from("vendors").insert({ owner_user_id: user.id, business_name: username }));
   return { email, password, id: user.id };
 }
 
 async function login(page: Page, user: UserFixture) {
-  await page.goto("/login?next=/catalogue");
-  await page.getByLabel("Work email").fill(user.email);
-  await page.getByLabel("Password", { exact: true }).fill(user.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/catalogue$/);
+  await signIn(page, user.email, user.password, "/catalogue");
   await expect(page.getByRole("heading", { name: "Saved catalogues", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "PDF imports" }).click();
   await expect(page).toHaveURL(/tab=documents/);

@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
-export function ShareSelectionButton({ path, preview = false }: { path?: string; preview?: boolean }) {
+export function ShareSelectionButton({ path, preview = false, compactOnMobile = false }: { path?: string; preview?: boolean; compactOnMobile?: boolean }) {
   const [url, setUrl] = useState("");
   const [feedback, setFeedback] = useState("");
 
@@ -32,9 +32,14 @@ export function ShareSelectionButton({ path, preview = false }: { path?: string;
       setFeedback("");
     }}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="shrink-0 px-3">
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={compactOnMobile ? "Share selection" : undefined}
+          className={compactOnMobile ? "size-11 shrink-0 p-0 min-[481px]:h-auto min-[481px]:w-auto min-[481px]:px-3 min-[481px]:py-2" : "shrink-0 px-3"}
+        >
           <Share2 size={16} aria-hidden="true" />
-          {preview ? "Share for review" : "Share"}
+          <span className={compactOnMobile ? "hidden min-[481px]:inline" : undefined}>{preview ? "Share for review" : "Share"}</span>
         </Button>
       </DialogTrigger>
       <DialogContent>

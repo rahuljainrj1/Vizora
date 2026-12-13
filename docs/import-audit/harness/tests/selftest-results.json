@@ -1,0 +1,109 @@
+{
+  "note": "SYNTHETIC - not pipeline output",
+  "rows": [
+    {
+      "id": "unmatched-product-null-fields",
+      "newLogic": "PASS",
+      "oldLogic": "FAIL",
+      "expectedOld": "FAIL",
+      "ok": true,
+      "why": "An expected product that was never extracted must be incorrect for every labelled field, including fields expected to be null."
+    },
+    {
+      "id": "null-image-expectation",
+      "newLogic": "PASS",
+      "oldLogic": "FAIL",
+      "expectedOld": "FAIL",
+      "ok": true,
+      "why": "expectedImage \"none\" matches a candidate with no image; it must not count as a mismatch."
+    },
+    {
+      "id": "price-formatting",
+      "newLogic": "PASS",
+      "oldLogic": "FAIL",
+      "expectedOld": "FAIL",
+      "ok": true,
+      "why": "Currency symbols and thousands separators must not cause a price mismatch."
+    },
+    {
+      "id": "unlabelled-pages-excluded-from-precision",
+      "newLogic": "PASS",
+      "oldLogic": "FAIL",
+      "expectedOld": "FAIL",
+      "ok": true,
+      "why": "Candidates on pages the human did not label must not count as false positives."
+    },
+    {
+      "id": "duplicate-same-name-across-pages",
+      "newLogic": "PASS",
+      "oldLogic": "FAIL",
+      "expectedOld": "FAIL",
+      "ok": true,
+      "why": "The same product name on different pages is a duplicate even when the SKU differs."
+    },
+    {
+      "id": "control-exact-match",
+      "newLogic": "PASS",
+      "oldLogic": "PASS",
+      "expectedOld": "PASS",
+      "ok": true,
+      "why": "Control: a perfect extraction scores perfectly under both versions."
+    },
+    {
+      "id": "near-match-reported-separately",
+      "newLogic": "PASS",
+      "oldLogic": "n/a",
+      "expectedOld": "n/a",
+      "ok": true,
+      "why": "Reordered words are reported as a near match and never inflate the headline."
+    },
+    {
+      "id": "field-status-breakdown",
+      "newLogic": "PASS",
+      "oldLogic": "n/a",
+      "expectedOld": "n/a",
+      "ok": true,
+      "why": "Fields are classified as correct / wrong / missing / extra."
+    },
+    {
+      "id": "image-outcomes",
+      "newLogic": "PASS",
+      "oldLogic": "n/a",
+      "expectedOld": "n/a",
+      "ok": true,
+      "why": "Image outcomes: correct, wrong, missing, extra, same-bytes-different-name, and whether the right image was among the options."
+    },
+    {
+      "id": "labelled-false-page-ignored",
+      "newLogic": "PASS",
+      "oldLogic": "n/a",
+      "expectedOld": "n/a",
+      "ok": true,
+      "why": "A page marked \"labelled\": false is ignored entirely."
+    },
+    {
+      "id": "empty-labelled-page-means-no-products",
+      "newLogic": "PASS",
+      "oldLogic": "n/a",
+      "expectedOld": "n/a",
+      "ok": true,
+      "why": "A labelled page with \"products\": [] means \"checked, none here\", so extracted rows there are false positives."
+    },
+    {
+      "id": "invalid-truth-is-rejected",
+      "newLogic": "PASS",
+      "oldLogic": "n/a",
+      "expectedOld": "n/a",
+      "ok": true,
+      "why": "Duplicate page entries, out-of-range pages and bad image types are errors, not silent."
+    },
+    {
+      "id": "parsePrice-table",
+      "newLogic": "PASS",
+      "oldLogic": "n/a",
+      "expectedOld": "n/a",
+      "ok": true,
+      "why": "Price parser handles symbols, Indian/Western grouping, decimal commas."
+    }
+  ]
+}
