@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
+import { settings } from "../lib/catalogue/vision/runtime.mjs";
 import { extractVision } from "../lib/catalogue/vision/engine.mjs";
 import { iou } from "../lib/catalogue/vision/media.mjs";
 import { truth } from "../tests/fixtures/catalogue-truth.mjs";
@@ -28,6 +29,26 @@ function parsePages(value) {
   return [...pages].sort((a, b) => a - b);
 }
 const requestedPages = parsePages(pagesIndex === -1 ? undefined : process.argv[pagesIndex + 1]);
+const ablationIndex = process.argv.indexOf("--ablation");
+const ablationArm = ablationIndex < 0 ? null : process.argv[ablationIndex + 1];
+if (ablationArm && !["S1", "S2", "S3"].includes(ablationArm))
+  throw new Error("--ablation must be S1, S2, or S3");
+const ablationValues = {
+  S1: { layout: "cards", grid: "product", focus: "grid", name: "" },
+  S2: { layout: "cards", grid: "uncertain", focus: "grid", name: "" },
+  S3: { layout: "other", grid: "none", focus: "uncertain", name: "" },
+};
+const ablationRuntime = ablationArm ? {
+  config: settings(),
+  async check() { return { model: `stub:${ablationArm}` }; },
+  async analyse() {
+    const triage = ablationValues[ablationArm];
+    return { result: { layout: triage.layout, grid: triage.grid,
+      regions: triage.focus === "grid" ? [] : [{ kind: triage.focus, box: [0, 0, 1000, 1000],
+        photos: [], fields: [], confidence: 0.6 }] },
+      timing: { attempt: 1, ms: 0, input: 0, output: 0, generationMs: 0 } };
+  },
+} : undefined;
 const normalize = value => value?.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 
 function evaluate(expected, candidates) {
@@ -75,7 +96,7 @@ for (const [index, file] of paths.entries()) {
   const skippedPages = Array.from({ length: pages }, (_, i) => i + 1).filter(page => !selectedPages.includes(page));
   const truthIndex = defaultPaths.findIndex(path => resolve(path) === input);
   const work = await mkdtemp(join(tmpdir(), "viz-vision-evaluate-"));
-  const output = resolve(`docs/import-audit/runs/vision/development-${truthIndex < 0 ? `custom-${index}` : truthIndex}`);
+  const output = resolve(`docs/import-audit/runs/vision/${ablationArm ? `ablation-${ablationArm}` : "development"}-${truthIndex < 0 ? `custom-${index}` : truthIndex}`);
   const issues = [];
   await mkdir(output, { recursive: true });
   try {
@@ -85,7 +106,7 @@ for (const [index, file] of paths.entries()) {
     const result = await extractVision(input, work, {}, async (kind, name, bytes) => {
       await writeFile(join(output, name), bytes);
       return name;
-    }, async () => {}, { checkpoints, onIssue: issue => issues.push(issue) });
+    }, async () => {}, { checkpoints, ...(ablationRuntime ? { runtime: ablationRuntime } : {}), onIssue: issue => issues.push(issue) });
     result.report.pages = result.report.pages.filter(page => selectedPages.includes(page.page));
     result.report.pagesProcessed = selectedPages.length;
     result.report.pagesAnalysed = result.report.pages.filter(page => !page.failed).length;
@@ -96,16 +117,16 @@ for (const [index, file] of paths.entries()) {
     const pageElapsedMs = Object.fromEntries(result.report.pages.filter(page => selectedPages.includes(page.page))
       .map(page => [page.page, page.elapsedMs]));
     const failed = result.report.failedPages.filter(page => selectedPages.includes(page));
-    const stats = { dataset: "development set", file, ...evaluate(expected, result.candidates),
+    const stats = { dataset: ablationArm ? `ablation ${ablationArm}` : "development set", file, ...evaluate(expected, result.candidates),
       pages, selectedPages, analysed: selectedPages.length - failed.length, failed, pageElapsedMs, issues };
     summary.push(stats);
     console.log(JSON.stringify(stats));
     await writeFile(join(output, "report.json"), JSON.stringify({ stats, ...result }, null, 2));
   } catch (error) {
-    const stats = { dataset: "development set", file, error: error.message, pages };
+    const stats = { dataset: ablationArm ? `ablation ${ablationArm}` : "development set", file, error: error.message, pages };
     summary.push(stats);
     console.error(JSON.stringify(stats));
     process.exitCode = 1;
   } finally { await rm(work, { recursive: true, force: true }); }
 }
-console.log(JSON.stringify({ dataset: "development set", results: summary }, null, 2));
+console.log(JSON.stringify({ dataset: ablationArm ? `ablation ${ablationArm}` : "development set", results: summary }, null, 2));
