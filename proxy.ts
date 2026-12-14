@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { accessCookie, getRequestAppOrigin, hasTrustedOrigin, refreshCookie, writeSession } from "@/lib/supabase/auth";
 import { getSupabaseAuth } from "@/lib/supabase/server";
+import { clientAddress, consumePublicSessionLimit, rateLimitedResponse } from "@/lib/session/public-rate-limit";
 import {
   isOwnerOnlyWorkspacePath,
   normalizeWorkspaceRole,
@@ -8,6 +9,46 @@ import {
 } from "@/lib/workspace-role";
 
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/session/")) {
+    const token = request.nextUrl.pathname.split("/")[2] ?? "";
+    try {
+      if (token.length > 0 && token.length <= 128) {
+        const result = await consumePublicSessionLimit(token, clientAddress(request.headers), "page");
+        if (!result.allowed) return rateLimitedResponse(result.retryAfter);
+      }
+      const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+      const isDev = process.env.NODE_ENV === "development";
+      const policy = [
+        "default-src 'self'",
+        `script-src 'self' 'nonce-${nonce}'${isDev ? " 'unsafe-eval'" : ""}`,
+        `style-src 'self' 'nonce-${nonce}'`,
+        "style-src-attr 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self' data:",
+        "connect-src 'self'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+        "object-src 'none'",
+      ].join("; ");
+      const requestHeaders = new Headers(request.headers);
+      requestHeaders.set("x-nonce", nonce);
+      requestHeaders.set("Content-Security-Policy", policy);
+      const response = NextResponse.next({ request: { headers: requestHeaders } });
+      response.headers.set("Content-Security-Policy", policy);
+      response.headers.set("X-Frame-Options", "DENY");
+      response.headers.set("X-Content-Type-Options", "nosniff");
+      response.headers.set("Referrer-Policy", "no-referrer");
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
+    } catch {
+      return NextResponse.json({ error: "Customer link service is temporarily unavailable." }, {
+        status: 503,
+        headers: { "Cache-Control": "private, no-store", "Retry-After": "30" },
+      });
+    }
+  }
+
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && !hasTrustedOrigin(request)) {
     return NextResponse.json({ error: "Request origin is not allowed." }, { status: 403 });
   }
@@ -86,5 +127,6 @@ export const config = {
     "/api/bootstrap", "/api/categories", "/api/vendor", "/api/products/:path*",
     "/api/catalogs/:path*", "/api/catalog-sessions", "/api/sessions/:path*",
     "/api/onboarding", "/api/team/:path*", "/api/uploads/:path*", "/api/catalogue/:path*",
+    "/session/:path*",
   ],
 };

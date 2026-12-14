@@ -262,9 +262,10 @@ begin
   perform public.catalogue_enqueue(tenant,doc,'update.pdf',tenant::text || '/update.pdf',100,'{}');
   insert into public.products(vendor_id,sku,name,description) values (tenant,'Old-1','Existing','Keep this description')
     returning id into existing;
+  insert into public.product_options(vendor_id,product_id,sku,label) values (tenant,existing,'OPT-1','Existing finish');
   insert into public.catalogue_candidates(vendor_id,document_id,source_page,source_index,original,fields,image_path,
       asset_metadata,reviewed_at,updated_at)
-    values (tenant,doc,2,0,'{}','{"name":"Updated","sku":"old-1","category":"Hardware"}',first_image,
+    values (tenant,doc,2,0,'{}','{"name":"Updated","sku":"old-1","category":"Hardware","variants":"opt-1 | Incoming label\nOPT-2 | Second finish"}',first_image,
       jsonb_build_object('additionalImages', jsonb_build_array(jsonb_build_object('path',second_image,'page',3))),
       version,version)
     returning id into candidate;
@@ -278,6 +279,10 @@ begin
   end if;
   if not exists (select from public.products where id = existing and name = 'Updated' and description = 'Keep this description'
     and source_document_id = doc and source_page_number = 2) then raise exception 'Existing product lost fields or provenance'; end if;
+  if (select count(*) from public.product_options where product_id=existing) <> 2 or
+     not exists (select from public.product_options where product_id=existing and label='Existing finish') then
+    raise exception 'Reviewed variant overwritten, lost or duplicated';
+  end if;
   if (select count(*) from public.products where vendor_id = tenant) <> 1 or
     (select count(*) from public.product_images where product_id = existing) <> 2 then
     raise exception 'Conflict resolution duplicated product or lost selected images';

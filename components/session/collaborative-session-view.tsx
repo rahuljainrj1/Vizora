@@ -80,12 +80,13 @@ const panel = "rounded-[10px] border border-[var(--cs-rule)] bg-[var(--cs-surfac
 const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--cs-muted)]";
 const chipBase = "inline-flex items-center gap-1 rounded-full px-[9px] py-0.5 text-[11px] font-semibold leading-4";
 
-function getVisitorKey() {
+function getVisitorKey(token: string) {
   try {
-    const existing = window.localStorage.getItem(VISITOR_KEY);
+    const storageKey = `${VISITOR_KEY}:${token}`;
+    const existing = window.localStorage.getItem(storageKey);
     if (existing) return existing;
     const next = crypto.randomUUID();
-    window.localStorage.setItem(VISITOR_KEY, next);
+    window.localStorage.setItem(storageKey, next);
     return next;
   } catch {
     return undefined;
@@ -142,7 +143,7 @@ export function CollaborativeSessionView({
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [openCompareIds, setOpenCompareIds] = useState<string[]>([]);
-  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareIds, setCompareIds] = useState<string[]>(bundle.comparisonProductIds ?? []);
   const [zoomProduct, setZoomProduct] = useState<SharedProduct | null>(null);
   const productList = useRef<HTMLElement>(null);
   const viewedProducts = useRef(new Set<string>());
@@ -193,6 +194,7 @@ export function CollaborativeSessionView({
         setDiscussedIds(new Set(state.discussedProductIds));
         setDecisions(state.decisionsByProduct);
         setNotesByProduct(state.notesByProduct);
+        setCompareIds(state.comparisonProductIds);
       }
       setNeedsRefresh(false);
       return true;
@@ -249,7 +251,7 @@ export function CollaborativeSessionView({
     requestId = crypto.randomUUID(),
   ) {
     if (demoPath || !navigator.onLine) return;
-    void sendEvent({ requestId, eventType, productId, metadata, visitorKey: getVisitorKey() }).catch((error) => {
+    void sendEvent({ requestId, eventType, productId, metadata, visitorKey: getVisitorKey(session.share_token) }).catch((error) => {
       if (error instanceof ApiError && error.status === 404) setUnavailable(true);
     });
   }
@@ -345,7 +347,7 @@ export function CollaborativeSessionView({
     if (queued.current[productId] || needsRefresh || checking) return;
     void submitAction(productId, {
       input: {
-        requestId: crypto.randomUUID(), eventType, productId, metadata, visitorKey: getVisitorKey(),
+        requestId: crypto.randomUUID(), eventType, productId, metadata, visitorKey: getVisitorKey(session.share_token),
         expectedVersion: eventType === "note_added" ? undefined : version.current,
       },
       onConfirmed: () => {
@@ -390,7 +392,19 @@ export function CollaborativeSessionView({
     const next = compareIds.includes(productId)
       ? compareIds.filter((id) => id !== productId)
       : compareFull ? compareIds : [...compareIds, productId];
-    setCompareIds(next);
+    if (next.length === compareIds.length && next.every((id, index) => id === compareIds[index])) return;
+    if (demoPath) {
+      setCompareIds(next);
+      return;
+    }
+    if (queued.current["__comparison__"] || needsRefresh || checking) return;
+    void submitAction("__comparison__", {
+      input: {
+        requestId: crypto.randomUUID(), eventType: "comparison_changed", metadata: { compareIds: next },
+        visitorKey: getVisitorKey(session.share_token), expectedVersion: version.current,
+      },
+      onConfirmed: () => setCompareIds(next),
+    });
   }
 
   function addNote(productId: string) {
@@ -714,6 +728,7 @@ export function CollaborativeSessionView({
             {offline ? "Offline. Changes are waiting to be sent." : checking ? "Syncing latest selections…" : saveStatus}
           </p>
           {needsRefresh && <button type="button" className={btnOutline} disabled={offline || checking} onClick={() => void refreshSelection()}>Refresh selections</button>}
+          {queuedIds.includes("__comparison__") && <button type="button" className={btnOutline} disabled={offline || checking || needsRefresh || Boolean(Object.keys(pending).length)} onClick={() => { const action = queued.current["__comparison__"]; if (action) void submitAction("__comparison__", action); }}>Retry comparison</button>}
         </div>
       )}
 

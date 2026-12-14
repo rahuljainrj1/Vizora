@@ -397,7 +397,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
                 return <article key={candidate.id} className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors duration-[120ms] motion-reduce:transition-none hover:bg-[var(--bg-row-selected)] sm:flex-nowrap">
                   {candidate.status !== "rejected" && candidate.status !== "active" && <Checkbox aria-label={`Select ${candidate.fields.name || candidate.fields.sku || "unnamed candidate"}`} checked={selected.includes(candidate.id)} disabled={busy}
                     onCheckedChange={checked => setSelected(previous => checked === true ? [...previous, candidate.id] : previous.filter(id => id !== candidate.id))} />}
-                  <div className="size-14 shrink-0 overflow-hidden rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)]"><ProductImage url={candidate.imageUrl} /></div>
+                  <div className="size-14 shrink-0 overflow-hidden rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)]"><ProductImage url={candidate.thumbnailUrl ?? candidate.imageUrl} /></div>
                   <div className="min-w-0 flex-1 basis-32">
                     <p className="break-words text-caption font-semibold text-[var(--ink-primary)]">{candidate.fields.name || "Unnamed product"}</p>
                     <p className="mt-0.5 break-words text-caption text-[var(--ink-muted)]">{candidate.documentName} · Page {candidate.source_page}</p>
@@ -407,6 +407,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       {candidate.status === "pending_review" && <Badge size="compact" variant={ready ? "success" : "warning"}>{ready ? "Ready for approval" : "Review required"}</Badge>}
+                      {candidate.original.classification && <Badge size="compact" variant="outline">{candidate.original.classification.replaceAll("_", " ")}</Badge>}
                       {candidate.duplicates.length > 0 && <Badge size="compact" variant="warning">Possible duplicate</Badge>}
                     </div>
                     {candidate.decision && <p className="mt-1 text-caption text-[var(--ink-muted)]">{statusLabel(candidate.decision)}</p>}
@@ -617,10 +618,17 @@ function DocumentDetails({ job, busy, retry, openReview, openSource, requestDele
       <progress className="h-1.5 min-w-0 flex-1 accent-[var(--accent-tan)]" aria-label={`Extraction progress for ${jobName(job)}`} max={100} value={job.progress} />
       <span className="text-caption tabular-nums text-[var(--ink-muted)]">{job.progress}%</span>
     </div>}
+    {job.extraction_report && <details className="col-span-full min-w-0 text-detail">
+      <summary className="cursor-pointer">Extraction report · {job.extraction_report.pagesAnalysed}/{job.extraction_report.pagesProcessed} pages analysed · {job.extraction_report.uncertain} uncertain regions</summary>
+      <p>{job.extraction_report.products} entries including variants · {job.extraction_report.variants} variant regions · {job.extraction_report.duplicates} repeats · {job.extraction_report.decorative} decorative regions</p>
+      <p>Missing information · {job.extraction_report.missingSkus} codes · {job.extraction_report.missingImages} images · {job.extraction_report.missingAttributes} specifications · {job.extraction_report.rejectedFields} unverified fields</p>
+      <p>Pages to review · {job.extraction_report.reviewPages.join(", ") || "None"}</p>
+      <p>Failed pages · {job.extraction_report.failedPages.join(", ") || "None"}</p>
+    </details>}
     {!!job.extraction_issues?.length && <details className="col-span-full text-caption text-[var(--ink-secondary)]">
       <summary className="cursor-pointer">Extraction issues ({job.extraction_issues.length})</summary>
       <ul className="mt-1 list-disc pl-4">{job.extraction_issues.map((issue, index) => <li key={index}>
-        Page {issue.page}{issue.ordinal !== undefined ? ` · Candidate ${issue.ordinal + 1}` : ""} · {statusLabel(issue.step)}
+        Page {issue.page}{issue.ordinal !== undefined ? ` · Candidate ${issue.ordinal + 1}` : ""} · {statusLabel(issue.step)}{issue.reason ? ` · ${issue.reason}` : ""}
       </li>)}</ul>
     </details>}
     {state.detail && <p className={cn("col-span-full border-t border-[var(--border-rule)] pt-2 text-caption leading-5",

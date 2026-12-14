@@ -5,6 +5,7 @@ import {
   trackSessionOpen,
 } from "@/lib/supabase/data";
 import { isSupabaseConfigured } from "@/lib/supabase/server";
+import { clientAddress, consumePublicSessionLimit, rateLimitedResponse } from "@/lib/session/public-rate-limit";
 
 export async function POST(
   request: Request,
@@ -14,6 +15,8 @@ export async function POST(
 
   try {
     const { id } = await params;
+    const rate = await consumePublicSessionLimit(id.slice(0, 128), clientAddress(request.headers), "write");
+    if (!rate.allowed) return rateLimitedResponse(rate.retryAfter);
     const input = sessionTrackSchema.parse(await request.json());
 
     if (input.event === "open") {

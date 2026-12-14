@@ -204,7 +204,10 @@ export async function extractPdf(input, work, hints, persist, progress, { onIssu
         const classification = classifyPage(layout);
         pageTypes[page] = classification;
         layoutInfo = { page, ...classification, counts: { words: layout.words.length, images: layout.images.length }, clusters: 0, rejected: [] };
-        if (["product-grid", "swatch-grid"].includes(classification.type)) {
+        // A labelled sheet with a specific identifier outranks generic image-count heuristics.
+        const labelled = extractPage(pageText);
+        if (labelled.some(item => item.fields.sku && item.fields.name)) matches = labelled;
+        else if (["product-grid", "swatch-grid"].includes(classification.type)) {
           const grouping = groupCells(layout);
           const cells = grouping.cells;
           layoutInfo.clusters = cells.length + grouping.rejected.length;

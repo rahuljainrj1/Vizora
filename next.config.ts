@@ -8,6 +8,16 @@ const nextConfig: NextConfig = {
       headers: [
         { key: "Cache-Control", value: "private, no-store" },
         { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+      ],
+    }, {
+      source: "/api/session/:path*",
+      headers: [
+        { key: "Cache-Control", value: "private, no-store" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
       ],
     }];
   },

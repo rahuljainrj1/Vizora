@@ -10,10 +10,11 @@ import { workspaceFetch } from "@/lib/client-api";
 
 type PageLinks = { previewUrl: string | null; originalUrl: string | null };
 
-export function SourcePagePreview({ documentId, pageCount, initialPage = 1, initialLinks }: {
+export function SourcePagePreview({ documentId, pageCount, initialPage = 1, regions = [], initialLinks }: {
   documentId: string;
   pageCount: number;
   initialPage?: number;
+  regions?: { page: number; box?: number[] }[];
   initialLinks?: PageLinks;
 }) {
   const [page, setPage] = useState(initialPage);
@@ -40,7 +41,12 @@ export function SourcePagePreview({ documentId, pageCount, initialPage = 1, init
       <Button size="sm" variant="outline" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>Next page</Button>
     </div>}
     {previewUrl
-      ? <a href={previewUrl} target="_blank" rel="noreferrer"><img className="w-full border border-hairline object-contain" src={previewUrl} alt={`Preview of page ${page}`} /></a>
+      ? <a className="relative block" href={previewUrl} target="_blank" rel="noreferrer"><img className="w-full border border-hairline object-contain" src={previewUrl} alt={`Preview of page ${page}`} />
+        {regions.filter(region => region.page === page && region.box?.length === 4).map(({ box = [] }, index) =>
+          <span key={index} aria-label="Extracted region" role="img"
+            className="pointer-events-none absolute border-2 border-[var(--ink-primary)] ring-2 ring-white"
+            style={{ left: box[0] / 10 + "%", top: box[1] / 10 + "%", width: (box[2] - box[0]) / 10 + "%", height: (box[3] - box[1]) / 10 + "%" }} />)}
+      </a>
       : <p className="text-detail text-muted">{pageQuery.isFetching ? "Loading preview…" :
           originalUrl ? "Preview unavailable. Open the original PDF to inspect this page." : "Source page unavailable."}</p>}
   </>;

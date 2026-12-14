@@ -44,6 +44,8 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
   const categoryOptions = Object.keys(taxonomy);
   const subcategoryOptions = Object.keys(taxonomy[fields.category as keyof typeof taxonomy] ?? {});
   const warnings = [
+    ...(candidate.original.warnings ?? []),
+    !!candidate.original.related?.length && "Related model codes to verify: " + candidate.original.related.map(row => row.sku + " (p. " + row.page + ")").join(", "),
     !fields.name && "Product name is required for approval.",
     !fields.sku && "No supplier SKU supplied.",
     !displayedImageUrl && !image && !imageSaved && "No product image selected.",
@@ -133,6 +135,7 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
       <DialogTitle className="pr-12">{candidate.status === "active" ? "Approved product" : readOnly ? "Rejected product" : "Review product"}</DialogTitle>
       <DialogDescription>{candidate.documentName} · Page {candidate.source_page}</DialogDescription>
       <div className="flex flex-wrap gap-2">
+        {candidate.original.classification && <Badge variant="outline">Local vision · {candidate.original.classification.replaceAll("_", " ")}</Badge>}
         {candidate.original.method === "local-ocr" && <Badge variant="outline">Local OCR</Badge>}
         {candidate.original.scores && Object.entries(candidate.original.scores).map(([key, score]) =>
           <Badge key={key} variant={confidenceBand(score, candidate.original.thresholds) === "high" ? "outline" : "warning"}>
@@ -147,6 +150,8 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
             {displayedImageUrl && !imageSaved ? <>
               <img className="max-h-52 w-full object-contain" src={displayedImageUrl} alt="Selected product image" />
             </> : <p className="py-5 text-detail text-muted">{imageSaved ? "Replacement uploaded" : "No image selected"}</p>}
+            {displayedImageUrl && candidate.asset_metadata.evidence && !sourceImages.length &&
+              <p className="text-caption text-muted">{candidate.asset_metadata.evidence} · Verify against the highlighted region</p>}
             {!removeImage && !image && !imageSaved && !sourceImages.length && !!candidate.additionalImageUrls?.length &&
               <div className="mt-2 flex flex-wrap gap-2">
                 {candidate.additionalImageUrls.map((url, index) =>
@@ -179,7 +184,7 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
 
           </div>
           <div className="border border-hairline bg-surface-card p-3">
-            <SourcePagePreview documentId={candidate.document_id} initialPage={candidate.source_page}
+            <SourcePagePreview regions={sources} documentId={candidate.document_id} initialPage={candidate.source_page}
               pageCount={candidate.pageCount ?? candidate.source_page}
               initialLinks={{ previewUrl: candidate.previewUrl, originalUrl: candidate.originalUrl }} />
             <details className="mt-2 text-detail"><summary className="cursor-pointer">Original extraction</summary>
@@ -202,8 +207,9 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
           <datalist id="review-catalogue-subcategories">{subcategoryOptions.map(value => <option key={value} value={value} />)}</datalist>
           <div className="grid gap-3 sm:grid-cols-2">
             {(Object.entries(fieldLabels) as [keyof Fields, string][]).map(([key, label]) => {
-              const multiline = key === "description" || key === "specifications" || key === "variants";
+              const multiline = key === "description" || key === "marketingDescription" || key === "technicalDescription" || key === "specifications" || key === "variants";
               const score = candidate.original.fieldScores?.[key];
+              const evidence = candidate.original.fieldEvidence?.[key];
               const lowConfidence = score !== undefined && score > 0 &&
                 fields[key] === candidate.original.fields[key] && confidenceBand(score, candidate.original.thresholds) !== "high";
               const controlProps = {
@@ -221,6 +227,8 @@ export function ReviewDialog({ candidate, mergeCandidates, onClose, onChange }: 
                 {key === "variants" && <span className="text-caption text-muted">Enter one option per line. Use SKU | Label to include a variant SKU.</span>}
                 {!fields[key] && candidate.original.failedFields?.includes(key) &&
                   <span className="text-caption text-amber-800">Extraction failed for this field. Check the original text.</span>}
+                {evidence && <span className="break-words text-caption text-muted">Page {evidence.page ?? candidate.source_page} · {evidence.source} · {Math.round(100 * evidence.score)}% support · {evidence.text}</span>}
+                {candidate.original.states?.[key] === "missed" && !fields[key] && <span className="text-caption">Label present. Check the source for a value.</span>}
                 {lowConfidence && <span className="text-caption text-amber-800">Verify against source</span>}
               </label>;
             })}

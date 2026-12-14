@@ -143,6 +143,7 @@ export type SessionEventType =
   | "product_shortlisted"
   | "product_decision"
   | "compare_opened"
+  | "comparison_changed"
   | "note_added"
   | "discussed"
   | "revisit";
@@ -198,5 +199,6 @@ export type CollaborativeSessionBundle = SharedCatalogProducts & {
   discussedProductIds: string[];
   decisionsByProduct?: Record<string, import("./estimates/selection").CustomerDecision>;
   notesByProduct: Record<string, string[]>;
+  comparisonProductIds: string[];
   viewerCount?: number;
 };

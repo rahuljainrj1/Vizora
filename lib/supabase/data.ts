@@ -781,12 +781,17 @@ function publicSelection(session: PublicSessionState) {
       }),
     ]),
   );
+  const latestComparison = [...session.events].reverse().find((event) =>
+    event.event_type === "comparison_changed" || event.event_type === "compare_opened");
+  const comparisonIds = latestComparison ? getRecordMetadata(latestComparison.metadata).compareIds : [];
   return {
     selectionVersion: session.selectionVersion,
     shortlistedProductIds: state.shortlistedProductIds,
     discussedProductIds: state.discussedProductIds,
     decisionsByProduct: state.decisionsByProduct,
     notesByProduct,
+    comparisonProductIds: Array.isArray(comparisonIds)
+      ? comparisonIds.filter((id): id is string => typeof id === "string") : [],
   };
 }
 
@@ -835,10 +840,15 @@ export async function recordCustomerSessionEvent(token: string, input: SessionEv
   const client = getSupabaseAdmin();
   const { eventType, productId, visitorKey } = input;
   const metadata: Record<string, unknown> = visitorKey ? { visitorKey } : {};
-  const compareIds = eventType === "compare_opened" ? input.metadata.compareIds : undefined;
+  const compareIds = eventType === "compare_opened" || eventType === "comparison_changed"
+    ? input.metadata.compareIds : undefined;
+  if (eventType === "comparison_changed" && (
+    !Array.isArray(compareIds) || input.expectedVersion === undefined || input.expectedVersion < 0
+  )) throw new VendorAccessError("Invalid comparison update.", 422);
   if (compareIds !== undefined && (
     !Array.isArray(compareIds) || compareIds.length > 3 ||
-    !compareIds.every((id) => typeof id === "string" && isUuid(id))
+    !compareIds.every((id) => typeof id === "string" && isUuid(id)) ||
+    new Set(compareIds).size !== compareIds.length
   )) throw new VendorAccessError("Invalid comparison.", 422);
 
   if (eventType === "note_added") {
@@ -861,7 +871,8 @@ export async function recordCustomerSessionEvent(token: string, input: SessionEv
 
   const { data, error } = await client.rpc("record_public_session_event", {
     p_token: token, p_request_id: input.requestId, p_type: eventType,
-    p_product: productId ?? null, p_metadata: metadata, p_expected_version: input.expectedVersion ?? null,
+    p_product: eventType === "comparison_changed" ? null : productId ?? null,
+    p_metadata: metadata, p_expected_version: input.expectedVersion ?? null,
   });
   if (error?.code === "PT404") throw new VendorAccessError("This customer link is unavailable.", 404);
   if (error?.code === "PT409") throw new VendorAccessError("Selections changed. Review the latest choices and try again.", 409);

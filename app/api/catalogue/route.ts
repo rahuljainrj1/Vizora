@@ -79,7 +79,7 @@ export async function GET(request: Request) {
     }
     if (query.view === "jobs") {
       let jobs = client.from("ingestion_jobs")
-        .select("id,document_id,status,progress,error_message,extraction_issues,catalog_documents!inner(name,file_size,page_count,created_at,hints,catalogue_candidates(count))", { count: "exact" })
+        .select("id,document_id,status,progress,error_message,extraction_issues,extraction_report,catalog_documents!inner(name,file_size,page_count,created_at,hints,catalogue_candidates(count))", { count: "exact" })
         .eq("vendor_id", vendor.id);
       if (query.jobId) jobs = jobs.eq("id", query.jobId);
       const response = await jobs.order("created_at", { ascending: false }).order("id")
@@ -109,7 +109,7 @@ export async function GET(request: Request) {
         ...rows.flatMap(row => row.preview_path ? [row.preview_path] : []),
       ]),
       signStorageObjects(client, "product-images", vendor.id, rows.flatMap(row => [
-        row.image_path,
+        row.image_path, row.asset_metadata.thumbnail,
         ...(row.asset_metadata.additionalImages ?? []).map((image: { path: string }) => image.path),
         ...candidateImageOptions(row.original).map(source => source.image),
       ].filter((path): path is string => typeof path === "string"))),
@@ -119,13 +119,13 @@ export async function GET(request: Request) {
     return ok({ count: response.count, candidates: rows.map((candidate, index) => {
       const { preview_path, image_path, ...record } = candidate;
       const { catalog_documents, asset_metadata, ...fields } = record;
-      const { additionalImages = [], ...assetMetadata } = asset_metadata;
+      const { additionalImages = [], thumbnail, ...assetMetadata } = asset_metadata;
       const document = documents[index];
       const signImage = ({ image, ...source }: { image?: string | null; page: number }) =>
         ({ ...source, imageUrl: image ? imageUrls.get(image) ?? null : null });
       const original = { ...fields.original, sources: fields.original.sources?.map(signImage),
         imageOptions: candidateImageOptions(fields.original).map(signImage) };
-      return { ...fields, original, asset_metadata: assetMetadata,
+      return { ...fields, original, thumbnailUrl: image_path && thumbnail ? imageUrls.get(thumbnail) ?? null : null, asset_metadata: assetMetadata,
         additionalImageUrls: additionalImages.flatMap(({ path }: { path: string }) => {
           const url = imageUrls.get(path);
           return url ? [url] : [];
@@ -245,7 +245,7 @@ export async function POST(request: Request) {
         if (candidates.count !== 0) return fail(retryError, 409);
       }
       const job = checked(await client.from("ingestion_jobs").update({
-        status: "queued", progress: 0, error_message: null, extraction_issues: [], completed_at: null, started_at: null,
+        status: "queued", progress: 0, error_message: null, extraction_report: null, extraction_issues: [], completed_at: null, started_at: null,
       }).eq("vendor_id", vendor.id).eq("id", action.id).eq("status", current.status).select("id").maybeSingle());
       return job ? ok(true) : fail(retryError, 409);
     }

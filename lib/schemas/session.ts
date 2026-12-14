@@ -19,7 +19,7 @@ export const sessionStatusSchema = z.object({
   expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
 });
 
-export const selectionEventTypes = ["product_shortlisted", "product_decision", "discussed", "note_added"] as const;
+export const selectionEventTypes = ["product_shortlisted", "product_decision", "discussed", "note_added", "comparison_changed"] as const;
 
 export const sessionAccessSchema = z.object({
   action: z.enum(["publish", "unpublish", "revoke"]),
@@ -37,6 +37,7 @@ export const publicSelectionSchema = z.object({
   discussedProductIds: z.array(z.string()),
   decisionsByProduct: z.record(z.string(), customerDecisionSchema),
   notesByProduct: z.record(z.string(), z.array(z.string())),
+  comparisonProductIds: z.array(z.string()),
 });
 
 export const sessionEventSchema = z.object({
@@ -50,6 +51,7 @@ export const sessionEventSchema = z.object({
     "compare_opened",
     "note_added",
     "discussed",
+    "comparison_changed",
   ]),
   productId: z.string().uuid().optional().nullable(),
   visitorKey: z.string().trim().max(128).optional(),

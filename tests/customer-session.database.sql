@@ -6,7 +6,9 @@ begin
   assert not has_function_privilege('anon', 'public.get_public_session_state(text)', 'execute');
   assert not has_function_privilege('authenticated', 'public.get_public_session_image_path(text,uuid)', 'execute');
   assert not has_function_privilege('anon', 'public.record_public_session_event(text,uuid,text,uuid,jsonb,integer)', 'execute');
+  assert not has_function_privilege('anon', 'public.consume_public_session_rate_limit(text,text,text,integer,integer,integer)', 'execute');
   assert not has_table_privilege('authenticated', 'public.session_event_requests', 'select');
+  assert not has_table_privilege('anon', 'public.public_session_rate_limits', 'select');
 end;
 $$;
 
@@ -26,6 +28,8 @@ declare
   opened_again uuid := gen_random_uuid();
   version integer;
   saved integer;
+  compared integer;
+  rate_ok boolean;
 begin
   insert into public.vendors (business_name) values ('Session test') returning id into vendor;
   insert into public.vendors (business_name) values ('Other showroom') returning id into other_vendor;
@@ -47,6 +51,23 @@ begin
     returning selection_version into version;
   assert public.get_public_session_image_path(token, image) = vendor || '/test.png';
   assert public.get_public_session_state(token)::text not like '%Private salesperson note%';
+
+  compared := public.record_public_session_event(token, gen_random_uuid(), 'comparison_changed', null,
+    jsonb_build_object('compareIds', jsonb_build_array(product)), version);
+  assert compared = version + 1;
+  version := compared;
+  assert public.get_public_session_state(token)::text like '%comparison_changed%';
+  begin
+    perform public.record_public_session_event(token, gen_random_uuid(), 'comparison_changed', null,
+      jsonb_build_object('compareIds', jsonb_build_array(foreign_product)), compared);
+    raise exception 'Foreign comparison product accepted';
+  exception when sqlstate 'PT422' then null;
+  end;
+
+  select allowed into rate_ok from public.consume_public_session_rate_limit(token, '127.0.0.1', 'test', 1, 10, 60);
+  assert rate_ok;
+  select allowed into rate_ok from public.consume_public_session_rate_limit(token, '127.0.0.1', 'test', 1, 10, 60);
+  assert not rate_ok;
 
   saved := public.record_public_session_event(token, request, 'product_shortlisted', product, '{"selected":true}', version);
   assert saved = version + 1;

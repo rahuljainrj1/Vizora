@@ -2,6 +2,7 @@ import { fail, ok } from "@/lib/api";
 import { sessionEventSchema } from "@/lib/schemas/session";
 import { hasTrustedOrigin, VendorAccessError } from "@/lib/supabase/auth";
 import { getPublicSessionSelection, recordCustomerSessionEvent } from "@/lib/supabase/data";
+import { clientAddress, consumePublicSessionLimit, rateLimitedResponse } from "@/lib/session/public-rate-limit";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -15,7 +16,10 @@ function publicError(error: unknown) {
 
 export async function GET(_request: Request, { params }: RouteContext<"/api/session/[id]/events">) {
   try {
-    return ok(await getPublicSessionSelection((await params).id), { headers });
+    const token = (await params).id;
+    const rate = await consumePublicSessionLimit(token.slice(0, 128), clientAddress(_request.headers), "read");
+    if (!rate.allowed) return rateLimitedResponse(rate.retryAfter);
+    return ok(await getPublicSessionSelection(token), { headers });
   } catch (error) {
     return publicError(error);
   }
@@ -25,9 +29,19 @@ export async function POST(request: Request, { params }: RouteContext<"/api/sess
   if (!hasTrustedOrigin(request)) return publicError(new VendorAccessError("Request origin is not allowed.", 403));
 
   try {
+    const token = (await params).id;
+    const ip = clientAddress(request.headers);
+    const general = await consumePublicSessionLimit(token.slice(0, 128), ip, "write");
+    if (!general.allowed) return rateLimitedResponse(general.retryAfter);
+    const contentLength = Number(request.headers.get("content-length") ?? 0);
+    if (contentLength > 16_384) throw new VendorAccessError("Customer action is too large.", 413);
     const input = sessionEventSchema.safeParse(await request.json().catch(() => null));
     if (!input.success) throw new VendorAccessError("Invalid customer action.", 422);
-    return ok(await recordCustomerSessionEvent((await params).id, input.data), { headers });
+    if (input.data.eventType === "note_added") {
+      const rate = await consumePublicSessionLimit(token.slice(0, 128), clientAddress(request.headers), "note");
+      if (!rate.allowed) return rateLimitedResponse(rate.retryAfter);
+    }
+    return ok(await recordCustomerSessionEvent(token, input.data), { headers });
   } catch (error) {
     return publicError(error);
   }

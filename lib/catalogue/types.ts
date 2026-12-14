@@ -9,6 +9,12 @@ export type ReviewCandidate = {
   fields: Fields;
   original: {
     fields: Fields;
+    box?: number[];
+    classification?: string;
+    warnings?: string[];
+    related?: { page: number; sku: string }[];
+    fieldEvidence?: Partial<Record<keyof Fields, { page?: number; text: string; score: number; source: string }>>;
+    states?: Partial<Record<keyof Fields, string>>;
     evidence: string;
     confidence: string;
     method: string;
@@ -18,16 +24,17 @@ export type ReviewCandidate = {
     thresholds?: { medium: number; high: number };
     categoryHint?: string | null;
     imageOptions?: { page: number; imageUrl?: string | null }[];
-    sources?: { page: number; ordinal: number; method: string; evidence: string; image?: string | null; imageUrl?: string | null }[];
+    sources?: { page: number; box?: number[]; ordinal: number; method: string; evidence: string; image?: string | null; imageUrl?: string | null }[];
   };
   status: "draft" | "pending_review" | "active" | "rejected";
   decision: string | null;
   updated_at: string;
   ready: boolean;
   pageCount: number | null;
+  thumbnailUrl?: string | null;
   imageUrl: string | null;
   additionalImageUrls?: string[];
-  asset_metadata: { origin?: string; associationConfidence?: "low" | "medium" | "high" };
+  asset_metadata: { evidence?: string; score?: number; origin?: string; associationConfidence?: "low" | "medium" | "high" };
   previewUrl: string | null;
   originalUrl: string | null;
   documentName: string;
@@ -64,7 +71,12 @@ export type CatalogueJob = {
   status: "queued" | "processing" | "review_required" | "completed" | "failed";
   progress: number;
   error_message: string | null;
-  extraction_issues?: { page: number; ordinal?: number; step: string }[];
+  extraction_report?: {
+    pagesProcessed: number; pagesAnalysed: number; reviewPages: number[]; failedPages: number[];
+    products: number; variants: number; uncertain: number; missingSkus: number; missingImages: number;
+    missingAttributes: number; decorative: number; duplicates: number; rejectedFields: number;
+  } | null;
+  extraction_issues?: { page: number; ordinal?: number; step: string; reason?: string }[];
   catalog_documents: {
     name: string; file_size: number; page_count: number | null;
     created_at: string; hints: { catalogueName: string | null };

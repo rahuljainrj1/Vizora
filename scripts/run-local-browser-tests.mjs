@@ -5,11 +5,12 @@ const [workdir, suite, ...args] = process.argv.slice(2);
 const suites = {
   catalogue: ["CATALOGUE_TEST", "test:catalogue:e2e"],
   estimates: ["ESTIMATE_TEST", "test:estimates"],
+  "customer-session": ["CUSTOMER_SESSION_TEST", "test:customer-session"],
 };
 
 try {
   if (!workdir || !Object.hasOwn(suites, suite)) {
-    throw new Error("Usage: node scripts/run-local-browser-tests.mjs <Supabase workdir> <catalogue|estimates> [Playwright args]");
+    throw new Error("Usage: node scripts/run-local-browser-tests.mjs <Supabase workdir> <catalogue|estimates|customer-session> [Playwright args]");
   }
   const [prefix, command] = suites[suite];
   const project = resolve(workdir);

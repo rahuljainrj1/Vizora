@@ -101,7 +101,7 @@ test.beforeAll(async () => {
   admin = createClient(config.url, config.service, { auth: { persistSession: false, autoRefreshToken: false } });
   [owner, other] = await Promise.all([createUser("Catalogue showroom"), createUser("Other showroom")]);
   worker = spawn(process.execPath, ["scripts/catalogue-worker.mjs"], {
-    env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: config.url, SUPABASE_SERVICE_ROLE_KEY: config.service },
+    env: { ...process.env, CATALOGUE_ENGINE: "geometry", NEXT_PUBLIC_SUPABASE_URL: config.url, SUPABASE_SERVICE_ROLE_KEY: config.service },
     stdio: ["ignore", "ignore", "inherit"],
   });
 });

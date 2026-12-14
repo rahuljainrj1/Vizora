@@ -14,7 +14,8 @@
     "test:studio": "playwright test --config playwright.studio.config.ts",
     "test:catalogue": "node --test tests/catalogue.test.mjs",
     "test:catalogue:e2e": "playwright test --config playwright.catalogue.config.ts",
-    "test:estimates": "playwright test --config playwright.estimates.config.ts"
+    "test:estimates": "playwright test --config playwright.estimates.config.ts",
+    "test:customer-session": "playwright test --config playwright.customer-session.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

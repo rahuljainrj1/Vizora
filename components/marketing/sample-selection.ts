@@ -24,4 +24,5 @@ export const sampleSelection: CollaborativeSessionBundle = {
   shortlistedProductIds: ["oak"],
   discussedProductIds: ["oak", "olive"],
   notesByProduct: { olive: ["I’ll check the olive pantry finish with my partner before we price it."] },
+  comparisonProductIds: [],
 };

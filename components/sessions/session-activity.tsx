@@ -16,6 +16,7 @@ const activityLabels: Record<SessionActivityEvent["event_type"], string> = {
   product_shortlisted: "Shortlist updated",
   product_decision: "Customer decision updated",
   compare_opened: "Comparison opened",
+  comparison_changed: "Comparison updated",
   note_added: "Note added",
   discussed: "Discussion updated",
   revisit: "Customer returned",
