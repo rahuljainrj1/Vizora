@@ -50,3 +50,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /playwright-report/
+samples/
+docs/import-audit/runs/

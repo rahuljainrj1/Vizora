@@ -5,6 +5,7 @@ import { basename, join } from "node:path";
 import { extractPage, fieldsSchema } from "../lib/catalogue/model.mjs";
 
 import { captionedAccessories, classifyProduct, confidenceBand, defaultThresholds, groupProductVariants, groupRepeatedProducts, railingHeader, railingSheet, technicalAccessories, technicalSheet } from "../lib/catalogue/identification.mjs";
+import { extractGeometry, classifyPage, groupCells } from "../lib/catalogue/layout/index.mjs";
 
 const execute = promisify(execFile);
 
@@ -149,7 +150,7 @@ function catalogueSections(pageTexts) {
   return results;
 }
 
-export async function extractPdf(input, work, hints, persist, progress, { onIssue, checkpoints = {}, savePage, deadline = Infinity } = {}) {
+export async function extractPdf(input, work, hints, persist, progress, { onIssue, checkpoints = {}, savePage, deadline = Infinity, engine = "geometry" , onPageTiming, onLayoutDebug } = {}) {
   const info = await poppler("pdfinfo", [input]);
   const pages = Number(info.match(/^Pages:\s+(\d+)/m)?.[1]);
   if (!pages || pages > 300) throw new Error("Use an unlocked PDF with 1–300 pages.");
@@ -163,12 +164,14 @@ export async function extractPdf(input, work, hints, persist, progress, { onIssu
   const candidates = [];
   const issues = [];
   const previews = {};
+  const pageTypes = {};
   const thresholds = confidenceThresholds();
   const report = issue => {
     issues.push(issue);
     onIssue?.(issue);
   };
   for (let index = 0; index < pages; index++) {
+    const pageStartedAt = Date.now();
     if (Date.now() >= deadline) throw new Error("Processing time limit reached. Retry to continue from saved pages.");
     const page = index + 1;
     const percent = Math.min(99, Math.floor(100 * page / pages));
@@ -192,8 +195,34 @@ export async function extractPdf(input, work, hints, persist, progress, { onIssu
         await rm(prefix + ".jpg", { force: true });
       }
       const pageText = pageTexts[index] ?? await poppler("pdftotext", ["-f", String(page), "-l", String(page), "-layout", input, "-"]);
+      let matches = [];
+      let layoutMatches = false;
+      let layout = null;
+      let layoutInfo = null;
+      if (engine === "geometry") {
+        layout = await extractGeometry(input, work, page);
+        const classification = classifyPage(layout);
+        pageTypes[page] = classification;
+        layoutInfo = { page, ...classification, counts: { words: layout.words.length, images: layout.images.length }, clusters: 0, rejected: [] };
+        if (["product-grid", "swatch-grid"].includes(classification.type)) {
+          const grouping = groupCells(layout);
+          const cells = grouping.cells;
+          layoutInfo.clusters = cells.length + grouping.rejected.length;
+          layoutInfo.rejected = grouping.rejected.map(item => ({ text: item.text ?? null, bbox: item.image.bbox, src: item.image.src, reason: item.reason }));
+          if (cells.length >= 1) {
+            layoutMatches = true;
+            matches = cells.filter(cell => cell.fields.name).map((cell, ordinal) => ({
+              fields: cell.fields, evidence: cell.text, layoutCell: cell, layoutType: classification.type, layoutOrdinal: ordinal,
+            }));
+          }
+        } else if (layout.images.length) {
+          layoutInfo.clusters = layout.images.length;
+          layoutInfo.rejected = layout.images.map(image => ({ bbox: image.bbox, src: image.src, reason: `page-type-${classification.type}-does-not-enter-cell-grouping` }));
+        }
+        onLayoutDebug?.(layoutInfo);
+      }
       let method = "pdf-text";
-      let matches = extractPage(pageText);
+      if (!matches.length) matches = extractPage(pageText);
       const sheet = !matches.length && technicalSheet(pageText, pageTexts[index + 1]);
       if (sheet) matches = [sheet];
       if (!matches.length && index > 0 && technicalSheet(pageTexts[index - 1], pageText)?.continuation) {
@@ -251,7 +280,8 @@ export async function extractPdf(input, work, hints, persist, progress, { onIssu
             await rm(option.file, { force: true });
           }
         }
-        for (const [ordinal, match] of matches.entries()) {
+        for (const [matchOrdinal, match] of matches.entries()) {
+          const ordinal = match.layoutOrdinal ?? matchOrdinal;
           const parsed = fieldsSchema.safeParse(match.fields);
           const failedFields = parsed.success ? [] : [...new Set(parsed.error.issues.map(issue => issue.path[0]))];
           if (failedFields.length) report({ page, ordinal, step: "fields",
@@ -299,6 +329,9 @@ export async function extractPdf(input, work, hints, persist, progress, { onIssu
           const associatedImage = imageScore >= thresholds.high ? image : null;
           candidates.push({ page, ordinal, preview, image: associatedImage, asset: associatedImage ? asset : {}, fields,
             original: { fields: original, evidence: match.evidence, confidence, method, scores, fieldScores, thresholds,
+              ...(engine === "geometry" ? { layout: { pageType: match.layoutType ?? (layout ? classifyPage(layout).type : null), provenance: Object.fromEntries(Object.entries(fields).filter(([, value]) => value != null).map(([key]) => [key, {
+                page, bbox: match.layoutCell?.labelLines?.[0]?.bbox ?? match.layoutCell?.bbox ?? null,
+                source: ["productType", "category"].includes(key) && fields[key] !== original[key] ? "rule" : "text-layer" }])) } } : {}),
               imageOptions, failedFields,
               reviewPriority: confidence === "low" ? 0 : confidence === "medium" ? 1 : 2,
               sources: [{ page, ordinal, method, evidence: match.evidence, fields: original, image },
@@ -313,11 +346,12 @@ export async function extractPdf(input, work, hints, persist, progress, { onIssu
       if (name === `layout-${page}.xml` || name.startsWith(`layout-${page}-`)) await rm(join(work, name), { force: true });
     }
     if (candidates.length > 2000) throw new Error("Split this catalogue into smaller PDFs before processing.");
+    onPageTiming?.({ page, engine, durationMs: Date.now() - pageStartedAt });
     if (savePage && issues.length === issuesBeforePage) {
       await savePage(page, { candidates: candidates.slice(start), preview: previews[page] }, percent);
     } else {
       await progress(percent);
     }
   }
-  return { pages, previews, candidates: groupProductVariants(groupRepeatedProducts(candidates)), issues };
+  return { pages, previews, candidates: groupProductVariants(groupRepeatedProducts(candidates)), issues, engine, pageTypes };
 }
