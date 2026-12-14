@@ -31,12 +31,13 @@ function parsePages(value) {
 const requestedPages = parsePages(pagesIndex === -1 ? undefined : process.argv[pagesIndex + 1]);
 const ablationIndex = process.argv.indexOf("--ablation");
 const ablationArm = ablationIndex < 0 ? null : process.argv[ablationIndex + 1];
-if (ablationArm && !["S1", "S2", "S3"].includes(ablationArm))
-  throw new Error("--ablation must be S1, S2, or S3");
+if (ablationArm && !["S1", "S2", "S3", "S4"].includes(ablationArm))
+  throw new Error("--ablation must be S1, S2, S3, or S4");
 const ablationValues = {
   S1: { layout: "cards", grid: "product", focus: "grid", name: "" },
   S2: { layout: "cards", grid: "uncertain", focus: "grid", name: "" },
   S3: { layout: "other", grid: "none", focus: "uncertain", name: "" },
+  S4: { layout: "cards", grid: "product", focus: "product", name: "" },
 };
 const ablationRuntime = ablationArm ? {
   config: settings(),
