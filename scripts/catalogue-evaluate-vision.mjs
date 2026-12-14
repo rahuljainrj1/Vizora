@@ -16,6 +16,11 @@ if (fileIndex !== -1 && (!process.argv[fileIndex + 1] || process.argv[fileIndex 
 if (pagesIndex !== -1 && (!process.argv[pagesIndex + 1] || process.argv[pagesIndex + 1].startsWith("--")))
   throw new Error("--pages requires a comma-separated page list");
 const paths = fileIndex === -1 ? defaultPaths : [process.argv[fileIndex + 1]];
+const modeIndex = process.argv.indexOf("--mode");
+const mode = modeIndex < 0 ? null : process.argv[modeIndex + 1];
+if (modeIndex >= 0 && mode !== "non-compact")
+  throw new Error("--mode only accepts non-compact");
+if (mode === "non-compact") process.env.CATALOGUE_COMPACT = "0";
 function parsePages(value) {
   if (value === undefined) return null;
   const pages = new Set();
