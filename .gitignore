@@ -52,3 +52,5 @@ next-env.d.ts
 /playwright-report/
 samples/
 docs/import-audit/runs/
+/public/catalogue-engine/
+/tmp/client-benchmark/

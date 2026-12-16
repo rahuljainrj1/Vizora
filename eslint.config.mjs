@@ -7,6 +7,7 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    "public/catalogue-engine/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     ".playwright-cli/**",

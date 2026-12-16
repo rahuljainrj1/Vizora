@@ -1,6 +1,7 @@
+import { readUpload } from "@/lib/catalogue/read-upload";
 import { z } from "zod";
 import { fail, ok, parseRouteError } from "@/lib/api";
-import { requireVendor, VendorAccessError, type VendorContext } from "@/lib/supabase/auth";
+import { requireVendor, type VendorContext } from "@/lib/supabase/auth";
 import { signStorageObjects } from "@/lib/supabase/server";
 import { catalogueProducts, checked, pageSize } from "@/lib/catalogue/service";
 import { canonicalCategory } from "@/lib/catalogue/identification.mjs";
@@ -29,6 +30,7 @@ const querySchema = z.discriminatedUnion("view", [
   z.object({ view: z.literal("overview"), timeZone }),
 ]);
 const actionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("approveBrowser"), document: uuid }),
   z.object({ action: z.enum(["retry", "deleteImport"]), id: uuid }),
   z.object({ action: z.literal("save"), id: uuid, version: z.string(), fields: fieldsSchema,
     draft: z.boolean().optional(), reviewed: z.boolean().optional(), removeImage: z.boolean().optional() }),
@@ -135,34 +137,6 @@ export async function GET(request: Request) {
     }) });
   } catch (error) {
     return parseRouteError(error);
-  }
-}
-
-async function readUpload(request: Request, limit: number) {
-  const maximum = limit + 64 * 1024;
-  if (Number(request.headers.get("content-length")) > maximum) {
-    throw new VendorAccessError("The upload exceeds the file size limit.", 413);
-  }
-  const reader = request.body?.getReader();
-  if (!reader) throw new VendorAccessError("Choose a file to upload.", 422);
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  for (;;) {
-    const next = await reader.read();
-    if (next.done) break;
-    length += next.value.byteLength;
-    if (length > maximum) {
-      await reader.cancel();
-      throw new VendorAccessError("The upload exceeds the file size limit.", 413);
-    }
-    chunks.push(next.value);
-  }
-  try {
-    return await new Response(Buffer.concat(chunks, length), {
-      headers: { "Content-Type": request.headers.get("content-type") ?? "" },
-    }).formData();
-  } catch {
-    throw new VendorAccessError("The upload is incomplete or invalid.", 422);
   }
 }
 
@@ -298,6 +272,10 @@ export async function POST(request: Request) {
       const category = canonicalCategory(action.category);
       if (action.category && !category) return fail("Choose a catalogue category.", 422);
       return ok(checked(await client.rpc("catalogue_batch_category", { tenant: vendor.id, candidates: action.ids, category })));
+    }
+    if (action.action === "approveBrowser") {
+      if (process.env.NEXT_PUBLIC_CATALOGUE_BROWSER !== "1") return fail("Browser imports are disabled.", 404);
+      return ok(checked(await client.rpc("catalogue_browser_approve", { tenant: vendor.id, doc: action.document })));
     }
     if (action.action === "approve") {
       if ((action.version || action.target) && action.ids.length !== 1 || action.target && !action.version) {

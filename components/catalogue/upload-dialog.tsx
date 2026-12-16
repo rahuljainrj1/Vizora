@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { cn } from "@/lib/utils";
 import { pdfError } from "@/lib/catalogue/model.mjs";
 
-type Entry = { id: string; file: File; progress: number; state: "ready" | "sending" | "queued" | "failed"; error?: string };
+type Entry = { id: string; file: File; progress: number; state: "ready" | "sending" | "queued" | "failed"; label?: string; error?: string };
 const hintFields = [
   { key: "catalogueName", label: "Catalogue name", example: "e.g. Spring finishes" },
   { key: "brand", label: "Manufacturer / brand", example: "e.g. Trueline" },
@@ -29,6 +29,9 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
   const [hints, setHints] = useState<Record<string, string>>({});
   const bodyRef = useRef<HTMLDivElement>(null);
   const upload = useRef<XMLHttpRequest | null>(null);
+  const enabled = process.env.NEXT_PUBLIC_CATALOGUE_BROWSER === "1";
+  const [local, setLocal] = useState(enabled);
+  const controller = useRef<AbortController | null>(null);
   const cancelled = useRef(false);
   const queuedCount = files.filter(file => file.state === "queued").length;
   const allQueued = files.length > 0 && queuedCount === files.length;
@@ -62,7 +65,10 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
       hints.forEach((value, key) => body.set(key, value));
       body.set("file", entry.file);
       try {
-        const jobId = await new Promise<string>((resolve, reject) => {
+        controller.current = new AbortController();
+        const jobId = local ? await (await import("@/lib/catalogue/client/engine")).importCatalogue(
+          body, controller.current.signal, (progress, label) => patch(entry.id, { progress, label })
+        ) : await new Promise<string>((resolve, reject) => {
           const xhr = new XMLHttpRequest();
           upload.current = xhr;
           xhr.open("POST", "/api/catalogue");
@@ -82,6 +88,7 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
         patch(entry.id, { state: "failed", error: (error as Error).message });
       } finally {
         upload.current = null;
+        controller.current = null;
       }
     }
     setBusy(false);
@@ -92,7 +99,7 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
       <DialogContent className="flex max-h-[88dvh] max-w-xl flex-col gap-0 overflow-hidden bg-surface-card">
         <DialogHeader className="shrink-0 bg-surface-soft py-4 sm:py-5">
           <DialogTitle>Upload Catalogue</DialogTitle>
-          <DialogDescription className="mt-1">{allQueued ? "Track product extraction in Uploaded documents." :
+          <DialogDescription className="mt-1">{allQueued && local ? "Open Uploaded documents to check results and approve ready products." : allQueued ? "Track product extraction in Uploaded documents." :
             step === 1 ? "Import one or more searchable or scanned PDFs." : "Review your files and add optional catalogue details."}</DialogDescription>
         </DialogHeader>
         <form className="flex min-h-0 flex-1 flex-col"
@@ -101,6 +108,12 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
             if (step === 2 && !busy && files.length > queuedCount) void send(new FormData(event.currentTarget));
           }}>
           <div ref={bodyRef} className="grid min-h-0 content-start gap-4 overflow-y-auto overscroll-contain px-4 py-4 sm:gap-5 sm:px-6 sm:py-5">
+            {enabled && step === 2 && !allQueued && <fieldset disabled={busy || queuedCount > 0} className="grid gap-2 text-detail">
+              <legend className="mb-2 font-medium">Extract products using</legend>
+              <label className="flex min-h-11 items-center gap-2"><input type="radio" checked={local} onChange={() => setLocal(true)} /> This browser</label>
+              <label className="flex min-h-11 items-center gap-2"><input type="radio" checked={!local} onChange={() => setLocal(false)} /> Server worker</label>
+              {local && <p className="text-caption text-muted">Keep this tab open. The PDF and extracted images are saved privately. Scanned pages can take several minutes.</p>}
+            </fieldset>}
             <ol aria-label="Upload steps" className="grid grid-cols-2 gap-3">
               {["Select PDFs", "Import details"].map((label, index) => {
                 const current = step === index + 1 && !allQueued;
@@ -153,19 +166,20 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
                       <p className="text-caption tabular-nums text-muted">{fileSize(entry.file.size)}</p>
                     </div>
                     <Badge variant={entry.state === "failed" ? "danger" : entry.state === "queued" ? "success" : entry.state === "sending" ? "accent" : "outline"}>
-                      {entry.state === "sending" ? (entry.progress === 100 ? "Queuing" : `Uploading ${entry.progress}%`) :
-                        entry.state === "queued" ? "Uploaded · Queued" : entry.state === "failed" ? "Failed" : "Ready"}
+                      {entry.state === "sending" ? (local ? entry.progress+"%" : entry.progress === 100 ? "Queuing" : `Uploading ${entry.progress}%`) :
+                        entry.state === "queued" ? (local ? "Processed" : "Uploaded · Queued") : entry.state === "failed" ? "Failed" : "Ready"}
                     </Badge>
                     {!busy && entry.state !== "queued" && <Button type="button" size="icon" variant="ghost" className="size-8"
                       aria-label={`Remove ${entry.file.name}`} onClick={() => setFiles(previous => previous.filter(file => file.id !== entry.id))}><X size={16} /></Button>}
                   </div>
                   {entry.state === "sending" && <progress aria-label={`Upload progress for ${entry.file.name}`} className="h-1.5 w-full accent-accent" max={100} value={entry.progress} />}
+                  {entry.state === "sending" && entry.label && <p role="status" className="text-caption text-muted">{entry.label}</p>}
                   {entry.error && <p role="alert" className="break-words text-detail text-danger">{entry.error}</p>}
                 </li>)}
               </ul>
             </section>}
             {step === 2 && queuedCount > 0 && <p role="status" className="flex items-center gap-2 rounded-control bg-success-soft p-3 text-detail font-medium text-success">
-              <Check size={16} aria-hidden="true" /> {queuedCount} {queuedCount === 1 ? "PDF" : "PDFs"} queued for extraction
+              <Check size={16} aria-hidden="true" /> {queuedCount} {queuedCount === 1 ? "PDF" : "PDFs"} {local ? "processed" : "queued for extraction"}
             </p>}
 
           </div>
@@ -173,7 +187,7 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
             {step === 1 ? <>
               <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
               <Button type="button" disabled={!files.length} onClick={() => showStep(2)}>Continue</Button>
-            </> : busy ? <Button type="button" variant="outline" onClick={() => { cancelled.current = true; upload.current?.abort(); }}>Cancel remaining uploads</Button> : <>
+            </> : busy ? <Button type="button" variant="outline" onClick={() => { cancelled.current = true; upload.current?.abort(); controller.current?.abort(); }}>Cancel remaining uploads</Button> : <>
               {queuedCount === 0 && <Button type="button" variant="outline" onClick={() => showStep(1)}>Back</Button>}
               {queuedCount > 0 && <Button type="button" variant={allQueued ? "default" : "outline"} onClick={onClose}>View uploads</Button>}
               {!allQueued && <Button type="submit" disabled={!files.length}>{files.some(file => file.state === "failed") ? "Retry remaining uploads" : "Upload and process"}</Button>}

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 const widths = [320, 360, 390, 430, 480, 481, 768, 1024, 1025, 1280, 1440];
@@ -160,4 +161,35 @@ test("shared form controls, tabs and pagination fit across viewport bands", asyn
     await expect(page.getByRole("navigation", { name: "Result pages" }).getByText("Page 1")).toBeVisible();
     await expect(page.getByRole("tab", { name: "Details" })).toBeVisible();
   }
+});
+
+test("browser catalogue import fits each breakpoint and streams verified page crops",async({page})=>{
+ test.skip(!existsSync("samples/02_tile-catalogue_grid.pdf"),"Local supplier PDF is unavailable");
+ test.setTimeout(120000);
+ const batches:number[]=[];
+ let uploads=0;
+ await page.route("**/api/catalogue/client-imports",route=>route.fulfill({json:{data:{id:"sample",hash:"sample"}}}));
+ await page.route("**/client-imports/sample/batches",route=>{
+   const data=route.request().postDataJSON();
+   batches.push(data.records.filter((r:{eligible:boolean})=>r.eligible).length);
+   const urls=Array.from({length:1+data.records.length},(_,i)=>"/test-upload/"+i);
+   return route.fulfill({json:{data:{urls}}});
+ });
+ await page.route("**/test-upload/*",route=>{uploads++;return route.fulfill({status:200})});
+ await page.route("**/client-imports/sample/complete",route=>route.fulfill({json:{data:{jobId:"job"}}}));
+ await page.goto("/component-test");
+ await page.getByRole("button",{name:"Test catalogue upload"}).click();
+ await page.getByLabel("Browse PDF files").setInputFiles("samples/02_tile-catalogue_grid.pdf");
+ await page.getByRole("button",{name:"Continue",exact:true}).click();
+ const dialog=page.getByRole("dialog");
+ await expect(dialog.getByRole("radio",{name:"This browser"})).toBeChecked();
+ for(const width of [480,481,1024,1025]){
+   await page.setViewportSize({width,height:700});
+   await expect(dialog.getByRole("button",{name:"Upload and process"})).toBeInViewport();
+   expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+ }
+ await dialog.getByRole("button",{name:"Upload and process"}).click();
+ await expect(dialog.getByText("Processed",{exact:true})).toBeVisible({timeout:60000});
+ expect(batches).toEqual([6,6,6]);
+ expect(uploads).toBe(21);
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { UploadDialog } from "@/components/catalogue/upload-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -14,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export function ComponentFixture() {
+  const [catalogue, setCatalogue] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [attempted, setAttempted] = useState(false);
@@ -61,6 +63,8 @@ export function ComponentFixture() {
         <TabsContent value="details">Product details</TabsContent>
         <TabsContent value="notes">Product notes</TabsContent>
       </Tabs>
+      {process.env.NEXT_PUBLIC_CATALOGUE_BROWSER === "1" && <Button onClick={() => setCatalogue(true)}>Test catalogue upload</Button>}
+      {catalogue && <UploadDialog onClose={() => setCatalogue(false)} onQueued={() => setBusy(false)} />}
       <Pagination label="Result pages" offset={offset} pageSize={10} total={20} onPageChange={setOffset} />
     </main>
   );

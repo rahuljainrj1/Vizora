@@ -72,6 +72,7 @@ export type CatalogueJob = {
   progress: number;
   error_message: string | null;
   extraction_report?: {
+    engine?: string; ready?: number;
     pagesProcessed: number; pagesAnalysed: number; reviewPages: number[]; failedPages: number[];
     products: number; variants: number; uncertain: number; missingSkus: number; missingImages: number;
     missingAttributes: number; decorative: number; duplicates: number; rejectedFields: number;

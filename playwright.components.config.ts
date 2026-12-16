@@ -12,6 +12,6 @@ export default defineConfig({
     command: "npm run dev:app -- --hostname 127.0.0.1 --port 3377",
     url: localURL + "/demo/selection",
     timeout: 120_000,
-    env: { VIZORA_COMPONENT_TEST: "1" },
+    env: { VIZORA_COMPONENT_TEST: "1", NEXT_PUBLIC_CATALOGUE_BROWSER: "1" },
   },
 });

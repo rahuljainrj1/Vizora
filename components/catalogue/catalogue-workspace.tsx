@@ -217,7 +217,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
       const result = await catalogueAction(payload) as { approved?: number; skipped?: number } | null;
       setSelected([]);
       if (clearActive) setActiveProductId(null);
-      setMessage(result?.skipped ? `${result.approved} approved. ${result.skipped} still require review.` : success);
+      setMessage(result?.approved === 0 && !result.skipped ? "No unchanged ready products remain." : result?.skipped ? `${result.approved} approved. ${result.skipped} still require review.` : success);
       onSuccess?.();
       invalidate(true);
     } catch (failure) {
@@ -354,6 +354,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
               <p role="status" className="text-caption tabular-nums text-[var(--ink-muted)]">{jobs.data.count} {jobs.data.count === 1 ? "document" : "documents"}</p>
               <div className="grid gap-3 @container">
                 {jobs.data.jobs.map(job => <DocumentDetails key={job.id} job={job} busy={busy}
+                  approveBrowser={() => void act({ action: "approveBrowser", document: job.document_id }, "Ready products approved.")}
                   retry={() => void act({ action: "retry", id: job.id }, "Document queued for retry.", false, () => trackImport(job.id, jobName(job)))}
                   openReview={() => go("review", job)} openSource={() => setSourceDocument(job)}
                   requestDelete={isOwner ? (button) => { deleteOpener.current = button; setDeleteError(""); setDeletingImport(job); } : undefined} />)}
@@ -575,8 +576,8 @@ function jobName(job: CatalogueJob) {
   return job.catalog_documents.hints.catalogueName || job.catalog_documents.name;
 }
 
-function DocumentDetails({ job, busy, retry, openReview, openSource, requestDelete }: {
-  job: CatalogueJob; busy: boolean; retry: () => void; openReview: () => void; openSource: () => void; requestDelete?: (button: HTMLButtonElement) => void;
+function DocumentDetails({ job, busy, approveBrowser, retry, openReview, openSource, requestDelete }: {
+  job: CatalogueJob; busy: boolean; approveBrowser: () => void; retry: () => void; openReview: () => void; openSource: () => void; requestDelete?: (button: HTMLButtonElement) => void;
 }) {
   const document = job.catalog_documents;
   const found = document.catalogue_candidates?.[0]?.count;
@@ -610,6 +611,8 @@ function DocumentDetails({ job, busy, retry, openReview, openSource, requestDele
       {!working && found !== undefined && <span className="text-caption tabular-nums text-[var(--ink-muted)]">{found} {found === 1 ? "product" : "products"} found</span>}
       {(job.status === "failed" || emptyImport) && <button type="button" className={btnChip} disabled={busy} onClick={retry}>Retry</button>}
       {!working && !!document.page_count && <button type="button" className={btnChip} onClick={openSource}>Browse source</button>}
+      {process.env.NEXT_PUBLIC_CATALOGUE_BROWSER === "1" && job.status === "review_required" && !!job.extraction_report?.ready &&
+        <button type="button" className={btnChip} disabled={busy} onClick={approveBrowser}>Approve ready products ({job.extraction_report.ready})</button>}
       {job.status === "review_required" && <button type="button" className={btnChip} onClick={openReview}>Review products <ArrowRight aria-hidden="true" /></button>}
       {!working && requestDelete && <button type="button" className={cn(iconBtn, "hover:text-[var(--status-lost-ink)]")} disabled={busy}
         aria-label={`Delete import ${jobName(job)}`} title="Delete import" onClick={(event) => requestDelete(event.currentTarget)}><Trash2 aria-hidden="true" /></button>}
