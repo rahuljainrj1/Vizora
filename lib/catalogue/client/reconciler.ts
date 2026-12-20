@@ -37,7 +37,10 @@ export function reconcile(pages: RecordInput[][]) {
       const prev = seen.get(id);
       if (
         prev &&
-        (f.sku || f.variants || (prev.page === row.page && String(prev.box) === String(row.box))) &&
+        (f.sku ||
+          f.variants ||
+          row.method === "tile-panel" ||
+          (prev.page === row.page && String(prev.box) === String(row.box))) &&
         key(prev.evidence) === key(row.evidence)
       ) {
         duplicates++;

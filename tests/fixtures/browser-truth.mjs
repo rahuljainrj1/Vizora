@@ -115,7 +115,30 @@ export const samples = {
     ...r,
     attributes: { ...r.attributes, category: "Cabinet Finishes", brand: "ORRIN SURFACES" },
   })),
-  "kitchenbook-2.pdf": truth[3],
+  "kitchenbook-2.pdf": truth[3].map((row) => {
+    if (row.sku === "GR") return { ...row, name: "round handle" };
+    if (row.photo !== null) return row;
+    // Printed spreads, excluding footer captions, adjacent details and drawings.
+    const panels = {
+      16: [500, 115, 1000, 895],
+      19: [297, 69, 956, 756],
+      20: [44, 69, 702, 756],
+      28: [713, 139, 956, 656],
+      41: [544, 207, 641, 314],
+    };
+    return {
+      ...row,
+      photo: panels[row.page] ?? [21, 34, 979, 904],
+      ...(row.page === 16
+        ? {
+            variants: [
+              "oak, Clara 144 fabric, dark brown leather piping",
+              "walnut, black leather with taupe leather piping",
+            ],
+          }
+        : {}),
+    };
+  }),
   "core-railing-catalogue.pdf": core,
   "aluminium-railing.pdf": aluminium,
 };
@@ -243,7 +266,7 @@ finishLine(31, 365, numbered("Anodize", 1, 4));
 for (let i = 0; i < 3; i++) finishLine(31, 504 + i * 111, numbered("Wood", 1 + i * 4, 4));
 finishLine(31, 866, ["Marble"]);
 finishLine(51, 82, ["SS Glossy", "SS Mat"]);
-finishLine(51, 193, ["Gold Matt", "Rose Gold Matt", "Zirconium Matt", "Bronze Matt"]);
+finishLine(51, 193, ["Gold Matt", "Rose Gold Matt", "Zirconiujm Matt", "Bronze Matt"]);
 finishLine(51, 305, ["Black Matte"]);
 finishLine(51, 414, ["Gold Glossy", "Rose Gold Glossy", "Zirconium Glossy", "Bronze Glossy"]);
 finishLine(51, 525, ["Black Glossy"]);
@@ -352,4 +375,42 @@ const spots = {
 for (const [page, points] of Object.entries(spots)) {
   const rows = core.filter((r) => r.page === Number(page));
   rows.forEach((r, i) => mark(r.page, r.sku, ...points[i]));
+}
+
+// Page 30 repeats each handrail as an installed view and a cross-section.
+// Two rectangular profiles have a dash in the end-cap column.
+for (const [row, size] of ["50", "65", "2525", "4040", "5050", "5530", "6845"].entries()) {
+  for (const [column, prefix] of ["HR", "HC", "CC", "EC", "WC"].entries()) {
+    if (column === 3 && (row === 2 || row === 3)) continue;
+    aluminium.push({
+      page: 30,
+      attributes: { category: "Hardware" },
+      sku: prefix + " " + size,
+      name: ["Handrail", "Handrail Connector", "Corner Connector", "End Cap", "Wall Concealed"][column],
+      point: [260 + column * 160, 130 + row * 125],
+    });
+  }
+}
+for (const [i, name] of [
+  "Handrail Pipe",
+  "Handrail Pipe",
+  "Handrail Pipe",
+  "Adjustable Band",
+  "90 Degree Fix Band",
+  "Customize Degree Fix Band",
+  "Handrail Connector",
+  "Handrail End Cap",
+  "Wall Concealed",
+  "Anchor - 1",
+  "Anchor - 2",
+].entries()) {
+  aluminium.push({
+    page: 50,
+    attributes: {
+      category: "Hardware",
+      ...(i < 3 ? { dimensions: ["50.8mm, 42.4mm, 38.1mm", "38.1mm, 50.8mm", "40x40mm, 50x50mm"][i] } : {}),
+    },
+    name,
+    point: i < 9 ? [[175, 510, 810][i % 3], [190, 425, 605][Math.floor(i / 3)]] : [i === 9 ? 400 : 610, 850],
+  });
 }

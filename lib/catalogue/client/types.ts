@@ -6,6 +6,7 @@ export type RecordInput = {
   box: Box;
   photo?: Box;
   secondary?: Box;
+  texture?: boolean;
   fields: Partial<Fields>;
   method: string;
   evidence: string;

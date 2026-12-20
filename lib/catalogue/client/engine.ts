@@ -44,7 +44,10 @@ async function savePage(id: string, result: PageResult, signal: AbortSignal) {
         const response = await fetch(url, { method: "PUT", body, signal });
         if (!response.ok) {
           const error = await response.json().catch(() => ({}));
-          if (!["Duplicate", "ResourceAlreadyExists"].includes(error.error) && Number(error.statusCode) !== 409)
+          if (
+            !["Duplicate", "ResourceAlreadyExists"].includes(error.error) &&
+            Number(error.statusCode) !== 409
+          )
             throw Error("Image upload failed on page " + page + ". Retry to resume.");
         }
       }),
@@ -65,7 +68,7 @@ export async function importCatalogue(
   if (jobId) return jobId;
   const buffer = await file.arrayBuffer();
   signal.throwIfAborted();
-  const worker = new Worker("/catalogue-engine/extract.js?r=2&v=" + version, { type: "module" });
+  const worker = new Worker("/catalogue-engine/extract.js?r=6&v=" + version, { type: "module" });
   const cache = checkpoints(hash);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -75,9 +78,13 @@ export async function importCatalogue(
         timer = setTimeout(() => reject(Error("Processing stalled. Select the same PDF to resume.")), 180000);
       };
       watch();
-      signal.addEventListener("abort", () => reject(Error("Import cancelled. Select the same PDF to resume.")), {
-        once: true,
-      });
+      signal.addEventListener(
+        "abort",
+        () => reject(Error("Import cancelled. Select the same PDF to resume.")),
+        {
+          once: true,
+        },
+      );
       worker.onerror = (e) => reject(Error(e.message || "Could not start the local PDF worker."));
       worker.onmessage = async ({ data }) => {
         try {
@@ -85,7 +92,34 @@ export async function importCatalogue(
           if (data.error) throw Error(data.error);
           if (data.stage) progress(data.percent, data.stage + " · " + data.page + "/" + data.total);
           if (data.result) {
-            await savePage(id, data.result, signal);
+            clearTimeout(timer);
+            for (let attempt = 0; ; attempt++) {
+              progress(
+                data.last ? 98 : Math.round(55 + (43 * data.result.page) / data.total),
+                (attempt ? "Retrying upload" : "Saving images") + " · " + data.result.page + "/" + data.total,
+              );
+              const controller = new AbortController();
+              const timeout = setTimeout(() => controller.abort(), 60000);
+              try {
+                await savePage(id, data.result, AbortSignal.any([signal, controller.signal]));
+                break;
+              } catch (error) {
+                controller.abort();
+                signal.throwIfAborted();
+                if (attempt >= 2)
+                  throw Error(
+                    "Could not save page " +
+                      data.result.page +
+                      ". " +
+                      (error instanceof Error ? error.message : "Retry to resume."),
+                  );
+              } finally {
+                clearTimeout(timeout);
+              }
+            }
+            if (data.last && data.result.page === data.total)
+              return resolve({ total: data.total, duplicates: data.duplicates });
+            watch();
             worker.postMessage("next");
           }
           if (data.done) resolve({ total: data.total, duplicates: data.duplicates });

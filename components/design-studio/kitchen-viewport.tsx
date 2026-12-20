@@ -11,7 +11,7 @@ import styles from "./kitchen-scene.module.css";
 
 type Status = "loading" | "ready" | "error" | "unavailable";
 
-function useCatalogueFinish(workspaceId: string, field: FinishField, reference: CatalogueSelection | undefined, retry: number) {
+export function useCatalogueFinish(workspaceId: string, field: FinishField, reference: CatalogueSelection | undefined, retry: number) {
   const [result, setResult] = useState<{ reference: CatalogueSelection; retry: number; material: MaterialAsset | null }>();
   useEffect(() => {
     if (!reference) return;
@@ -31,6 +31,7 @@ export default function KitchenViewport({ design, reset, workspaceId }: { design
   const renderer = useRef<ReturnType<typeof mountKitchen> | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [failed, setFailed] = useState<string[]>([]);
+  const [samples, setSamples] = useState<number | null>(null);
   const [reload, setReload] = useState(0);
   const [textureRetry, setTextureRetry] = useState(0);
   const { layout, room, cabinet, worktop, backsplash, floor, lighting, camera, catalogue } = design;
@@ -82,6 +83,16 @@ export default function KitchenViewport({ design, reset, workspaceId }: { design
 
   return (
     <div className={styles.viewport}>
+      {!room && status === "ready" && !awaitingCatalogue && !unavailable.length && (
+        <div className={styles.photo}>
+          {samples === -1 && <span role="alert">Photo mode unavailable on this device</span>}
+          {samples !== null && samples >= 0 && <span>{samples === 0 ? "Preparing…" : samples === 128 ? "Photo ready" : samples + " / 128 samples"}</span>}
+          <button type="button" onClick={() => {
+            if (samples !== null && samples >= 0) renderer.current?.stopPhoto();
+            else void renderer.current?.photograph(setSamples);
+          }}>{samples !== null && samples >= 0 ? "Back to 3D" : "Render photo"}</button>
+        </div>
+      )}
       <div ref={container} className={styles.canvas} />
       {(status === "loading" || (awaitingCatalogue && status === "ready")) &&
         <span className={styles.status} role="status">Loading kitchen finishes…</span>}

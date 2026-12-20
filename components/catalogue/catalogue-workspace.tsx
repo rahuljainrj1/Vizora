@@ -150,8 +150,8 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
     .map(candidate => candidate.id);
   const listedProduct = products.data?.products.find(product => product.id === activeProductId);
   const detailQuery = useCatalogue<ProductPage>("products", { productId: activeProductId ?? "" },
-    isProducts && !!activeProductId && !listedProduct && !products.isLoading);
-  const activeProduct = listedProduct ?? detailQuery.data?.products[0];
+    isProducts && !!activeProductId && !products.isLoading);
+  const activeProduct = detailQuery.data?.products.find(p => p.id === activeProductId) ?? listedProduct;
   const editData = useBootstrapQuery(isOwner && !!editProductId);
   const editableProduct = editData.data?.products.find(product => product.id === editProductId);
   const current = tab === "products" ? products : tab === "documents" ? jobs : review;
@@ -452,7 +452,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
     </section>
   );
 
-  const detail = activeProduct ? <ProductDetails key={activeProduct.id} product={activeProduct} close={isMobile ? undefined : closeDetails}
+  const detail = activeProduct ? <ProductDetails key={activeProduct.id} product={activeProduct} selectRelated={setActiveProductId} close={isMobile ? undefined : closeDetails}
     busy={busy} onStatusChange={isOwner ? () => changeProduct(activeProduct) : undefined}
     openingEditor={editProductId === activeProduct.id && editData.isFetching && !editableProduct}
     onEdit={isOwner ? event => {
@@ -673,7 +673,7 @@ function ProductResults({ products, layout, activeId, select }: {
               aria-controls={active ? "catalogue-product-details" : undefined} onClick={() => select(product.id)}
               className="group flex h-full w-full flex-col overflow-hidden">
               <span className="relative block aspect-[4/3] w-full shrink-0 bg-[var(--bg-avatar)]">
-                <span className="absolute inset-0"><ProductImage url={product.assets[0]?.url} cover /></span>
+                <span className="absolute inset-0"><ProductImage url={product.assets[0]?.url} /></span>
                 {product.status === "archived" && <Badge size="compact" className="absolute top-2 left-2">Archived</Badge>}
               </span>
               <span className="grid flex-1 content-start gap-1 p-3 @lg:p-4">
@@ -709,7 +709,7 @@ function ProductResults({ products, layout, activeId, select }: {
           <th role="rowheader" scope="row" className={cn(cell, "font-normal")}>
             <div className="flex min-w-0 items-center gap-2.5">
               <span className="size-[38px] shrink-0 overflow-hidden rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)]">
-                <ProductImage url={product.assets[0]?.url} cover />
+                <ProductImage url={product.assets[0]?.url} />
               </span>
               <div className="min-w-0">
                 <button type="button" aria-expanded={active} aria-controls={active ? "catalogue-product-details" : undefined} onClick={() => select(product.id)}
@@ -740,8 +740,9 @@ const assetLabels = {
   technical: "Technical image",
 } as const;
 
-function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingEditor, editUnavailable }: {
+export function ProductDetails({ product, selectRelated, close, busy, onStatusChange, onEdit, openingEditor, editUnavailable }: {
   product: CatalogueProduct;
+  selectRelated: (id: string) => void;
   close?: () => void;
   busy: boolean;
   onStatusChange?: () => void;
@@ -750,7 +751,7 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
   editUnavailable: boolean;
 }) {
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
-  const images = product.assets.filter(asset => asset.url);
+  const images = product.assets.filter(asset => asset.url && asset.asset_type !== "seamless_texture");
   const activeImage = images.find(asset => asset.id === selectedImageId) ?? images[0];
   const attributes = product.catalogue_attributes;
   const colour = readProductColour(attributes);
@@ -787,18 +788,25 @@ function ProductDetails({ product, close, busy, onStatusChange, onEdit, openingE
     </header>
     {editUnavailable && <p role="alert" className="-mt-3 text-caption text-[var(--status-lost-ink)]">Couldn’t load the product editor. Try again.</p>}
 
+    {([["Main product", product.parentProduct ? [product.parentProduct] : []],
+      ["Spare parts", product.spareParts ?? []]] as const).map(([title, parts]) => parts.length > 0 &&
+      <section key={title} className={cn(card, "grid gap-2 p-4")}>
+        <h3 className="font-semibold">{title}</h3>
+        {parts.map(part => <button type="button" key={part.id} className={cn(btnSecondary,"min-h-11 h-auto whitespace-normal break-words text-left")}
+          onClick={()=>selectRelated(part.id)}>{[part.sku,part.name].filter((v,i,a)=>v && a.indexOf(v)===i).join(" · ")}</button>)}
+      </section>)}
     {activeImage && <section aria-label="Product images" className="grid gap-3">
-      <div className="relative aspect-[4/3] max-h-[min(56vh,34rem)] overflow-hidden rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-avatar)] shadow-[0_12px_32px_rgba(17,17,17,0.06)]">
+      <a href={activeImage.url ?? undefined} target="_blank" rel="noreferrer" aria-label="Open full resolution image" className="relative block w-full cursor-zoom-in aspect-[4/3] max-h-[min(56vh,34rem)] overflow-hidden rounded-[16px] border border-[var(--border-card)] bg-[var(--bg-avatar)] shadow-[0_12px_32px_rgba(17,17,17,0.06)]">
         <div className="absolute inset-0"><ProductImage url={activeImage.url} alt={`${product.name} · ${activeImage.asset_metadata.origin === "source_page_fallback" ? "Catalogue source page" : assetLabels[activeImage.asset_type]}`} /></div>
         {product.status === "archived" && <Badge size="compact" className="absolute left-3 top-3">Archived</Badge>}
-      </div>
+      </a>
       {activeImage.asset_metadata.origin === "source_page_fallback" && <p className="text-caption text-[var(--ink-muted)]">Catalogue source page</p>}
       {images.length > 1 && <div role="group" aria-label="Choose product image" className="flex gap-2 overflow-x-auto p-1">
         {images.map((asset, index) => <button key={asset.id} type="button" aria-pressed={asset.id === activeImage.id}
           aria-label={`${assetLabels[asset.asset_type]} ${index + 1}`} onClick={() => setSelectedImageId(asset.id)}
           className={cn("size-14 shrink-0 overflow-hidden rounded-lg border bg-[var(--bg-avatar)] focus-visible:outline-2 focus-visible:outline-focus-ring",
             asset.id === activeImage.id ? "border-[var(--accent-tan)] ring-1 ring-[var(--accent-tan)]" : "border-[var(--border-card)] hover:border-[var(--border-input)]")}>
-          <ProductImage url={asset.url} cover />
+          <ProductImage url={asset.url} />
         </button>)}
       </div>}
     </section>}

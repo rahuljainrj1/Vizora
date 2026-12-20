@@ -260,7 +260,11 @@ export function technical({ layout, index }: Context): RecordInput[] {
         ];
       }
     }
-    const parent = mains.filter((m) => m.box[1] < y).at(-1)?.text;
+    const family = label.text.match(/^[A-Z]{2,8}-\d+\b/)?.[0];
+    const first = same.slice().sort((a,b)=>a.box[0]-b.box[0])[0];
+    const parent = mains.filter((m) => m.box[1] < y).at(-1)?.text ??
+      (family && first !== label && first.text.split(" ")[0]===family &&
+       /bend|jointer|end cap|\bWC\b|\bEC\b|\(\d+º\)/i.test(label.text) ? first.text : undefined);
     const inherited: Line[] = [];
     if (shared && prices.length >= 2)
       for (const l of region.filter((l) => /^₹/.test(l.text))) {

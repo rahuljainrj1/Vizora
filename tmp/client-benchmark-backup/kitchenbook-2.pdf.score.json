@@ -1,0 +1,21 @@
+{
+  "file": "kitchenbook-2.pdf",
+  "expected": 77,
+  "detected": 77,
+  "matches": 77,
+  "passed": 76,
+  "images": 77,
+  "imageChecks": 77,
+  "precision": 1,
+  "recall": 1,
+  "annotatedPassRate": 0.987012987012987,
+  "failedPages": [],
+  "unmatched": [],
+  "failures": [
+    [
+      33,
+      "GR",
+      "name"
+    ]
+  ]
+}

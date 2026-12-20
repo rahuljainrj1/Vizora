@@ -1,0 +1,15 @@
+{
+  "file": "02_tile-catalogue_grid.pdf",
+  "expected": 18,
+  "detected": 18,
+  "matches": 18,
+  "passed": 18,
+  "images": 18,
+  "imageChecks": 18,
+  "precision": 1,
+  "recall": 1,
+  "annotatedPassRate": 1,
+  "failedPages": [],
+  "unmatched": [],
+  "failures": []
+}

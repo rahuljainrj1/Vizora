@@ -18,7 +18,7 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
   const surface = filters.surface;
   const offset = filters.offset ?? 0;
   let query = client.from("products")
-    .select("id,name,sku,brand,manufacturer,collection,description,material_type,finish_color,status,updated_at,category_id,catalogue_attributes", { count: "exact" })
+    .select("id,source_document_id,name,sku,brand,manufacturer,collection,description,material_type,finish_color,status,updated_at,category_id,catalogue_attributes", { count: "exact" })
     .eq("vendor_id", vendor.id);
   if (filters.productId) query = query.eq("id", filters.productId);
   if (filters.status) query = query.eq("status", filters.status);
@@ -53,7 +53,28 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
     client.from("product_options").select("id,product_id,label,finish_color,image_id,sku")
       .eq("vendor_id", vendor.id).in("product_id", ids).order("sort_order"),
   ]);
-  const assets = (checked(assetResult) ?? []).filter(asset => {
+  // Resolve only in the same tenant and source document, across result pages.
+  const focus = filters.productId && !filters.studio ? products[0] : null;
+  const related = () => client.from("products").select("id,name,sku")
+    .eq("vendor_id", vendor.id).eq("source_document_id", focus!.source_document_id)
+    .eq("status","active").neq("id",focus!.id);
+  const parentSku = focus?.catalogue_attributes?.parentSku;
+  const parents = focus?.source_document_id && parentSku
+    ? checked(await related().eq("sku",parentSku).limit(2)) : [];
+  const spareParts = focus?.source_document_id && focus.sku
+    ? checked(await related().eq("catalogue_attributes->>parentSku",focus.sku).order("sku")) : [];
+  const stored = checked(assetResult) ?? [];
+  // Browser repeats are published atomically as secondary images by the existing RPC.
+  const repeats = new Map(stored.filter(a=>a.is_primary && a.asset_metadata?.repeatPath)
+    .map(a=>[a.product_id,a.asset_metadata.repeatPath]));
+  const assets = stored.map(asset=>{
+    if(asset.is_primary || !asset.storage_path || repeats.get(asset.product_id)!==asset.storage_path)return asset;
+    const product=products.find(p=>p.id===asset.product_id);
+    const surfaces=categorySurfaces(categories.find(c=>c.id===product?.category_id)?.name??"");
+    // Preview defaults only. The supplier has not calibrated these material properties.
+    return {...asset,asset_type:"seamless_texture",asset_metadata:{...asset.asset_metadata,
+      textureStatus:"ready",surfaces,studioMaterial:{metres:[1,1],roughness:0.55,rotation:0,metalness:0,relief:0}}};
+  }).filter(asset => {
     if (!filters.studio || asset.asset_type !== "seamless_texture") return true;
     return asset.asset_metadata?.textureStatus === "ready" &&
       (!filters.surface || asset.asset_metadata?.surfaces?.includes(filters.surface));
@@ -67,6 +88,8 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
       const category = categories.find(item => item.id === product.category_id)?.name ?? null;
       return {
         ...product,
+        parentProduct: parents?.length===1 ? parents[0] : undefined,
+        spareParts: spareParts ?? [],
         status: product.status as CatalogueProduct["status"],
         category,
         compatibleSurfaces: categorySurfaces(category ?? ""),

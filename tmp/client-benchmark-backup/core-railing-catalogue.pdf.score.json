@@ -1,0 +1,21 @@
+{
+  "file": "core-railing-catalogue.pdf",
+  "expected": 180,
+  "detected": 180,
+  "matches": 180,
+  "passed": 179,
+  "images": 179,
+  "imageChecks": 180,
+  "precision": 1,
+  "recall": 1,
+  "annotatedPassRate": 0.9944444444444445,
+  "failedPages": [],
+  "unmatched": [],
+  "failures": [
+    [
+      22,
+      "CRAJ-5",
+      "image, unresolved, Unconfirmed layout, Missing product image"
+    ]
+  ]
+}

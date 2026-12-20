@@ -61,7 +61,12 @@ export async function analyse(page: PDFPageProxy, embedded?: Map<string, string>
     lines.push({
       text: item.str.trim(),
       size: Math.round(size),
-      box: [clamp(x), clamp(y - size * 0.8), clamp(x + (item.width * 1000) / view.width), clamp(y + size * 0.2)],
+      box: [
+        clamp(x),
+        clamp(y - size * 0.8),
+        clamp(x + (item.width * 1000) / view.width),
+        clamp(y + size * 0.2),
+      ],
     });
   }
   const ops = await page.getOperatorList();
@@ -100,4 +105,28 @@ export async function render(page: PDFPageProxy, edge: number) {
   const canvas = new OffscreenCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
   await page.render({ canvas: canvas as unknown as HTMLCanvasElement, viewport }).promise;
   return canvas;
+}
+
+// Render only the selected area at display resolution. A full-page canvas at
+// this scale would exhaust the memory budget on dense parts sheets.
+export async function detail(page: PDFPageProxy, [x, y, r, b]: Box) {
+  const v = page.getViewport({ scale: 1 });
+  const scale = Math.min(
+    9000 / Math.max(v.width, v.height),
+    1050000 / Math.max((r - x) * v.width, (b - y) * v.height),
+  );
+  const viewport = page.getViewport({ scale });
+  const w = viewport.width / 1000,
+    h = viewport.height / 1000;
+  const canvas = new OffscreenCanvas(Math.ceil((r - x) * w), Math.ceil((b - y) * h));
+  try {
+    await page.render({
+      canvas: canvas as unknown as HTMLCanvasElement,
+      viewport,
+      transform: [1, 0, 0, 1, -x * w, -y * h],
+    }).promise;
+    return await canvas.convertToBlob({ type: "image/jpeg", quality: 0.95 });
+  } finally {
+    canvas.width = 0;
+  }
 }

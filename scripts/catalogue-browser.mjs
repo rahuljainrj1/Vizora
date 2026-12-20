@@ -7,7 +7,8 @@ import { once } from "node:events";
 const server = createServer(async (req, res) => {
   if (req.url === "/favicon.ico") return res.writeHead(204).end();
   if (req.url === "/") return res.end("<!doctype html>");
-  if (!/^\/catalogue-engine\/[\w./-]+$/.test(req.url) || req.url.includes("..")) return res.writeHead(404).end();
+  if (!/^\/catalogue-engine\/[\w./-]+$/.test(req.url) || req.url.includes(".."))
+    return res.writeHead(404).end();
   try {
     res.setHeader(
       "Content-Type",
@@ -33,6 +34,18 @@ try {
   });
   await tab.goto("http://127.0.0.1:" + server.address().port);
   const dir = "tmp/client-benchmark";
+  const capture = process.env.CATALOGUE_CAPTURE === "1";
+  if (capture) {
+    await mkdir(dir + "/crops", { recursive: true });
+    await tab.exposeFunction("saveCrop", (file, page, index, bytes) => {
+      if (!/^[\w.-]+\.pdf$/.test(file) || !Number.isInteger(page) || !Number.isInteger(index))
+        throw Error("Invalid crop");
+      return writeFile(
+        dir + "/crops/" + file + "-" + page + "-" + index + ".jpg",
+        Buffer.from(bytes, "base64"),
+      );
+    });
+  }
   const source = process.env.CATALOGUE_PDF_DIR ?? "samples";
   const reference = process.env.CATALOGUE_TRUTH_JSON
     ? JSON.parse(await readFile(process.env.CATALOGUE_TRUTH_JSON, "utf8"))
@@ -45,10 +58,11 @@ try {
     const bytes = (await readFile(source + "/" + file)).toString("base64");
     const pages = process.argv[3]?.split(",").map(Number);
     const result = await tab.evaluate(
-      ({ bytes, pages }) =>
+      ({ bytes, pages, file, capture }) =>
         new Promise((resolve, reject) => {
           const worker = new Worker("/catalogue-engine/extract.js", { type: "module" });
           const results = [];
+          const exports = [];
           worker.onerror = (e) => reject(Error(e.message));
           worker.onmessage = ({ data }) => {
             if (data.error) {
@@ -56,10 +70,30 @@ try {
               reject(Error(data.error));
             } else if (data.done) {
               worker.terminate();
-              resolve(results);
+              Promise.all(exports).then(() => resolve(results), reject);
             } else if (data.layout) {
               const { records, issues, images } = data.result;
-              results.push({ ...data.layout, records, issues, sizes: images.map((a) => a.map((b) => b.size)) });
+              if (capture)
+                images.forEach(([image], i) => {
+                  if (!image) return;
+                  exports.push(
+                    new Promise((res, rej) => {
+                      const reader = new FileReader();
+                      reader.onerror = () => rej(reader.error);
+                      reader.onload = () =>
+                        window
+                          .saveCrop(file, data.layout.page, i, reader.result.split(",")[1])
+                          .then(res, rej);
+                      reader.readAsDataURL(image);
+                    }),
+                  );
+                });
+              results.push({
+                ...data.layout,
+                records,
+                issues,
+                sizes: images.map((a) => a.map((b) => b.size)),
+              });
             }
           };
           worker.postMessage({
@@ -68,7 +102,7 @@ try {
             pages,
           });
         }),
-      { bytes, pages },
+      { bytes, pages, file, capture },
     );
     await writeFile(dir + "/" + file + (pages ? ".subset" : "") + ".json", JSON.stringify(result));
     if (!pages) {
@@ -78,7 +112,9 @@ try {
       console.log(file, "annotated checks", metrics.passed, "/", metrics.expected);
       if (
         metrics.passed <
-        ({ "02_tile-catalogue_grid.pdf": 18, "05_decor-swatch-sheet.pdf": 36, "kitchenbook-2.pdf": 70 }[file] ?? 0)
+        ({ "02_tile-catalogue_grid.pdf": 18, "05_decor-swatch-sheet.pdf": 36, "kitchenbook-2.pdf": 70 }[
+          file
+        ] ?? 0)
       )
         process.exitCode = 1;
     }
@@ -90,7 +126,15 @@ try {
       result.filter((p) => p.issues.length).map((p) => p.page),
     );
   }
-  if (reference) {
+  if (reference && process.env.CATALOGUE_REGRESSION === "1") {
+    // A bounded regression corpus cannot satisfy the independent release gate.
+    const failed = Object.keys(reference).filter((file) => {
+      const row = results.find((r) => r.file === file);
+      return !row?.expected || row.failedPages.length || row.precision < .98 || row.annotatedPassRate < .9;
+    });
+    await writeFile(dir + "/regression.json", JSON.stringify({ failed, results }, null, 2));
+    if (!results.length || failed.length) process.exitCode = 1;
+  } else if (reference) {
     const groups = ["grid", "swatch", "technical", "table", "editorial"];
     const summary = groups.map((layout) => {
       const rows = results.filter((r) => r.layout === layout);

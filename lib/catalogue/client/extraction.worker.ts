@@ -1,3 +1,7 @@
+import { detail } from "./pdf-reader";
+import { tiles, panels, decorIndex, anchors } from "./parsers/panels";
+import { accessories, accessorySheet } from "./parsers/accessories";
+import { seamlessSample } from "./image-extractor";
 import { PSM } from "tesseract.js";
 import { openPdf, analyse, render, type Layout, type Box } from "./pdf-reader";
 import { recognize, scannedCards } from "./ocr";
@@ -50,7 +54,7 @@ async function run({ buffer, hash, pages, benchmark, model }: Request) {
     try {
       const page = await pdf.getPage(i);
       const layout = await analyse(page);
-      if (layout.scan) {
+      if (layout.scan && anchors(layout).length < 2) {
         progress("Reading scanned text", i, total, (45 * (i - 1)) / total);
         const canvas = await render(page, 1800);
         try {
@@ -78,6 +82,15 @@ async function run({ buffer, hash, pages, benchmark, model }: Request) {
       layouts.push({ page: i, lines: [], images: [], scan: false });
     }
   }
+  const index = decorIndex(layouts);
+  const declaredSizes = new Set(
+    layouts.flatMap((l) =>
+      l.lines.flatMap(({ text }) =>
+        [...text.matchAll(/\b(\d+\s*x\s*\d+\s+feet) size of laminate/gi)].map((m) => m[1]),
+      ),
+    ),
+  );
+  const sheetSize = declaredSizes.size === 1 ? [...declaredSizes][0] : undefined;
   const map = documentMap(layouts);
   const proposals: RecordInput[][] = [];
   for (const layout of layouts) {
@@ -146,7 +159,26 @@ async function run({ buffer, hash, pages, benchmark, model }: Request) {
         if (template) layout.inset = template.inset;
       }
       const rows = detect(ctx);
-      if (layout.scan && !layout.lines.length && !layout.inset) {
+      if (!rows.length) rows.push(...tiles(layout));
+      if (!rows.length && (index.size || anchors(layout).length)) {
+        const page = await pdf.getPage(i);
+        try {
+          rows.push(...(await panels(layout, index, page, sheetSize)));
+        } finally {
+          page.cleanup();
+        }
+      }
+      if (layout.scan && accessorySheet(layout)) {
+        const page = await pdf.getPage(i);
+        const canvas = await render(page, 3000);
+        try {
+          rows.push(...(await accessories(layout, canvas)));
+        } finally {
+          canvas.width = 0;
+          page.cleanup();
+        }
+      }
+      if (!rows.length && !anchors(layout).length && layout.scan && !layout.lines.length && !layout.inset) {
         const page = await pdf.getPage(i);
         const canvas = await render(page, 2500);
         try {
@@ -185,7 +217,13 @@ async function run({ buffer, hash, pages, benchmark, model }: Request) {
           page.cleanup();
         }
       }
-      if (layout.scan && !layout.inset && layout.images.filter((p) => p[2] - p[0] < 470).length >= 4) {
+      if (
+        !rows.length &&
+        !anchors(layout).length &&
+        layout.scan &&
+        !layout.inset &&
+        layout.images.filter((p) => p[2] - p[0] < 470).length >= 4
+      ) {
         const cells = layout.images.filter((p) => p[2] - p[0] < 470);
         const page = await pdf.getPage(i);
         const canvas = await render(page, 2600);
@@ -256,14 +294,25 @@ async function run({ buffer, hash, pages, benchmark, model }: Request) {
       const embedded = new Map<string, string>();
       if (!layout.scan && result.records.length) await analyse(page, embedded);
       const canvas = await render(page, result.records.length ? 2100 : 850);
-      const extract = async (box: Box) =>
-        (await originalImage(page, embedded.get(box.join()), box, canvas)) ?? jpeg(canvas, box);
+      const extract = async (box: Box) => {
+        const original = await originalImage(page, embedded.get(box.join()), box, canvas);
+        if (original) return original;
+        if (Math.max(box[2] - box[0], box[3] - box[1]) < 430) {
+          const blob = await detail(page, box).catch(() => undefined);
+          if (blob && blob.size <= 4 * 1024 * 1024) return blob;
+        }
+        return jpeg(canvas, box);
+      };
       try {
         result.preview = await jpeg(canvas, full, Math.min(1, 950 / Math.max(canvas.width, canvas.height)));
         for (const r of result.records) {
           const blobs: Blob[] = [];
           if (r.photo) {
-            const image = await extract(r.photo);
+            // Lighting strips may be painted separately on top of the profile bitmap.
+            const image =
+              /\bLED\b/i.test(r.fields.sku ?? "") && r.method === "component"
+                ? await jpeg(canvas, r.photo)
+                : await extract(r.photo);
             const veto =
               model && !r.eligible
                 ? await verifyImage(image).catch(() => {
@@ -278,6 +327,17 @@ async function run({ buffer, hash, pages, benchmark, model }: Request) {
             } else {
               blobs.push(image);
               if (r.secondary) blobs.push(await extract(r.secondary));
+              else if (
+                r.eligible &&
+                (["option", "swatch", "tile-panel"].includes(r.method) ||
+                  (r.method === "grid" && r.fields.category === "Flooring"))
+              ) {
+                const repeat = await seamlessSample(image, r.method === "option");
+                if (repeat) {
+                  blobs.push(repeat);
+                  r.texture = true;
+                }
+              }
             }
           }
           result.images.push(blobs);
@@ -296,14 +356,18 @@ async function run({ buffer, hash, pages, benchmark, model }: Request) {
       }
       result.images = result.records.map(() => []);
     }
-    postMessage({ result, layout: benchmark ? layout : undefined, total });
+    // The last successful save is the completion barrier. PDF.js teardown
+    // can block in some browsers and is unnecessary when the owner terminates us.
+    const last = n === layouts.length - 1;
+    postMessage({ result, layout: benchmark ? layout : undefined, total, last, duplicates });
+    if (last && !benchmark) return;
     if (!benchmark)
       await new Promise<void>((resolve) => {
         self.onmessage = () => resolve();
       });
   }
-  await pdf.destroy();
   postMessage({ done: true, duplicates, total });
+  await pdf.destroy();
 }
 self.onmessage = ({ data }) => {
   self.onmessage = null;

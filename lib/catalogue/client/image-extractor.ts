@@ -175,3 +175,38 @@ export function separatedRendering(canvas: OffscreenCanvas, box: Box) {
     tile.width = 0;
   }
 }
+
+// Reflect the clean interior along both axes so opposite edges match.
+// Leave labels at the bottom of printed option cards out of the repeat.
+export async function seamlessSample(blob: Blob, caption: boolean) {
+  const bitmap = await createImageBitmap(blob);
+  const w = Math.min(512, Math.floor(bitmap.width * 0.84)),
+    h = Math.min(512, Math.floor(bitmap.height * (caption ? 0.52 : 0.84)));
+  if (Math.min(w, h) < 16) {
+    bitmap.close();
+    return;
+  }
+  const tile = new OffscreenCanvas(w * 2, h * 2);
+  try {
+    const ctx = tile.getContext("2d")!;
+    for (const x of [1, -1])
+      for (const y of [1, -1]) {
+        ctx.setTransform(x, 0, 0, y, x < 0 ? w * 2 : 0, y < 0 ? h * 2 : 0);
+        ctx.drawImage(
+          bitmap,
+          bitmap.width * 0.08,
+          bitmap.height * 0.08,
+          bitmap.width * 0.84,
+          bitmap.height * (caption ? 0.52 : 0.84),
+          0,
+          0,
+          w,
+          h,
+        );
+      }
+    return await tile.convertToBlob({ type: "image/jpeg", quality: 0.94 });
+  } finally {
+    bitmap.close();
+    tile.width = 0;
+  }
+}

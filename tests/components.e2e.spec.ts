@@ -167,16 +167,16 @@ test("browser catalogue import fits each breakpoint and streams verified page cr
  test.skip(!existsSync("samples/02_tile-catalogue_grid.pdf"),"Local supplier PDF is unavailable");
  test.setTimeout(120000);
  const batches:number[]=[];
- let uploads=0;
+ let uploads=0, completions=0;
  await page.route("**/api/catalogue/client-imports",route=>route.fulfill({json:{data:{id:"sample",hash:"sample"}}}));
  await page.route("**/client-imports/sample/batches",route=>{
    const data=route.request().postDataJSON();
    batches.push(data.records.filter((r:{eligible:boolean})=>r.eligible).length);
-   const urls=Array.from({length:1+data.records.length},(_,i)=>"/test-upload/"+i);
+   const urls=Array.from({length:1+data.records.flatMap((r:{files:unknown[]})=>r.files).length},(_,i)=>"/test-upload/"+i);
    return route.fulfill({json:{data:{urls}}});
  });
- await page.route("**/test-upload/*",route=>{uploads++;return route.fulfill({status:200})});
- await page.route("**/client-imports/sample/complete",route=>route.fulfill({json:{data:{jobId:"job"}}}));
+ await page.route("**/test-upload/*",route=>{if(batches.length===3 && route.request().url().endsWith("/12")) return route.abort(); uploads++;return route.fulfill({status:200})});
+ await page.route("**/client-imports/sample/complete",route=>{completions++;return route.fulfill({json:{data:{jobId:"job"}}})});
  await page.goto("/component-test");
  await page.getByRole("button",{name:"Test catalogue upload"}).click();
  await page.getByLabel("Browse PDF files").setInputFiles("samples/02_tile-catalogue_grid.pdf");
@@ -190,6 +190,24 @@ test("browser catalogue import fits each breakpoint and streams verified page cr
  }
  await dialog.getByRole("button",{name:"Upload and process"}).click();
  await expect(dialog.getByText("Processed",{exact:true})).toBeVisible({timeout:60000});
- expect(batches).toEqual([6,6,6]);
- expect(uploads).toBe(21);
+ expect(batches).toEqual([6,6,6,6]);
+ expect(completions).toBe(1);
+ expect(uploads).toBeGreaterThanOrEqual(51);
+});
+
+test("browser catalogue preview keeps images contained and links both directions", async ({ page }) => {
+  await page.goto("/component-test");
+  await page.getByRole("button", { name: "Test product preview" }).click();
+  const preview = page.getByTestId("product-preview");
+  for (const width of [480, 481, 1024, 1025]) {
+    await page.setViewportSize({ width, height: 700 });
+    const image = preview.getByRole("link", { name: "Open full resolution image" });
+    await expect(image).toHaveAttribute("href", "/file.svg");
+    await expect(image.locator("img")).toHaveCSS("object-fit", "contain");
+    await expect(preview.getByText("Spare parts")).toBeVisible();
+    await preview.getByRole("button", { name: /CBP 01 EC Slotted/ }).click();
+    await expect(preview.getByText("Main product")).toBeVisible();
+    expect(await preview.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await preview.getByRole("button", { name: /CBP-01/ }).click();
+  }
 });

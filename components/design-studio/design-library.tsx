@@ -87,7 +87,7 @@ export function CreateDesign({ workspaceId }: { workspaceId: string }) {
     try {
       const id = crypto.randomUUID();
       saveDesign(workspaceId, designSchema.parse({ ...setup.data, ...defaultFinishes, ...photoLayout?.finishes, id, room: photoLayout?.room }));
-      router.push(editorHref(id));
+      router.push(editorHref(id) + "?edit=1");
       setOpen(false);
     } catch {
       setError("The design couldn’t be saved. Check that browser storage is available and try again.");

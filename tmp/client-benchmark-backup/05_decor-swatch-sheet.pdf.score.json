@@ -1,0 +1,15 @@
+{
+  "file": "05_decor-swatch-sheet.pdf",
+  "expected": 36,
+  "detected": 36,
+  "matches": 36,
+  "passed": 36,
+  "images": 36,
+  "imageChecks": 36,
+  "precision": 1,
+  "recall": 1,
+  "annotatedPassRate": 1,
+  "failedPages": [],
+  "unmatched": [],
+  "failures": []
+}

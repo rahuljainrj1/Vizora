@@ -72,6 +72,7 @@ export async function scannedCards(canvas: OffscreenCanvas, cells: Box[], lines:
     }
   }
   const finishes = lines.some((l) => /FINISH/i.test(l.text));
+  const metalFinish = lines.find(l=>l.box[1]<100 && /(?:alumini?um|stainless steel) finish/i.test(l.text));
   for (const photo of cells) {
     const [x, y, r, b] = photo;
     const bottom = Math.min(
@@ -126,9 +127,9 @@ export async function scannedCards(canvas: OffscreenCanvas, cells: Box[], lines:
             page: 0,
             photo,
             box: [x, y, r, bottom],
-            evidence: best.text,
+            evidence: metalFinish ? metalFinish.text+"\n"+best.text : best.text,
             verified,
-            fields: { name: best.text, finish: best.text, category: "Cabinet Finishes" },
+            fields: { name: best.text, finish: best.text, category: metalFinish ? "Metal Finishes" : "Cabinet Finishes" },
           });
           break;
         }

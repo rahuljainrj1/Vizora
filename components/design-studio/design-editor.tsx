@@ -34,11 +34,13 @@ const KitchenViewport = dynamic(() => import("./kitchen-viewport"), {
   loading: () => <div className="grid h-full place-items-center bg-[#e3ddd2] text-detail text-[var(--ink-primary)]" role="status">Loading 3D preview…</div>,
 });
 
-export function DesignEditor({ workspaceId, id }: { workspaceId: string; id: string }) {
+const Presentation = dynamic(() => import("./presentation"), { ssr: false });
+
+export function DesignEditor({ workspaceId, id, present = false }: { workspaceId: string; id: string; present?: boolean }) {
   const { designs, loading, error } = useDesigns(workspaceId);
   const design = designs.find((item) => item.id === id);
 
-  if (!loading && design) return <KitchenEditor initialDesign={design} workspaceId={workspaceId} />;
+  if (!loading && design) return <KitchenEditor present={present} initialDesign={design} workspaceId={workspaceId} />;
 
   return (
     <section className="grid min-h-[calc(100dvh-var(--vizora-header-inset))] place-content-center gap-1.5 bg-[var(--bg-page)] p-6 text-center text-[var(--ink-dashboard)]">
@@ -54,7 +56,8 @@ export function DesignEditor({ workspaceId, id }: { workspaceId: string; id: str
   );
 }
 
-function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenDesign; workspaceId: string }) {
+function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign: KitchenDesign; workspaceId: string; present: boolean }) {
+  const [presenting, setPresenting] = useState(present);
   const [design, setDesign] = useState(initialDesign);
   const [surface, setSurface] = useState<FinishField>("cabinet");
   const [showCatalogue, setShowCatalogue] = useState(true);
@@ -111,6 +114,8 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
     }
   }
 
+  if (presenting) return <Presentation workspaceId={workspaceId} design={design} edit={() => setPresenting(false)} />;
+
   return (
     <section className="vizora-reference-controls flex min-h-[calc(100dvh-var(--vizora-header-inset))] flex-col bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)] desktop:h-[calc(100dvh-var(--vizora-header-inset))]">
       <h1 className="sr-only">Kitchen editor</h1>
@@ -157,7 +162,10 @@ function KitchenEditor({ initialDesign, workspaceId }: { initialDesign: KitchenD
         </section>
 
         <form id="kitchen-design" onSubmit={save} className="flex shrink-0 flex-col gap-5 border-t border-[var(--border-card)] bg-[var(--bg-surface)] p-5 desktop:w-[min(40%,20rem)] desktop:overflow-y-auto desktop:border-l desktop:border-t-0">
-          <button type="submit" className={cn(btnAccent, "self-start")} disabled={applying || showOriginal}>Save design</button>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={btnAccent} disabled={applying || showOriginal}>Save design</button>
+            <button type="button" className={btnSecondary} disabled={applying || showOriginal} onClick={() => setPresenting(true)}>Present</button>
+          </div>
           <div className="grid gap-1.5">
             <Label htmlFor="kitchen-name" className={fieldLabel}>Design name</Label>
             <input id="kitchen-name" required maxLength={80} value={design.name} onChange={(event) => updateDesign({ name: event.target.value })}

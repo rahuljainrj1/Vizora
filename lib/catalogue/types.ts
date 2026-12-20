@@ -51,7 +51,10 @@ export type CatalogueAsset = {
   is_primary: boolean;
   url: string | null;
 };
+export type RelatedPart = { id: string; name: string; sku: string | null };
 export type CatalogueProduct = {
+  parentProduct?: RelatedPart;
+  spareParts?: RelatedPart[];
   id: string; name: string; sku: string | null; brand: string | null; manufacturer: string | null;
   collection: string | null; description: string | null; material_type: string | null;
   finish_color: string | null; status: "active" | "archived"; updated_at: string;

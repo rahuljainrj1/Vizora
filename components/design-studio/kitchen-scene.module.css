@@ -36,3 +36,23 @@
   font-size: var(--vizora-text-detail);
   text-align: center;
 }
+
+.photo {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1;
+  display: flex;
+  max-width: calc(100% - 32px);
+  align-items: center;
+  gap: 12px;
+  padding-inline: 16px;
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: var(--vizora-text-detail);
+  box-shadow: 0 4px 18px #0001;
+}
+.photo button { min-height: 44px; white-space: nowrap; font-weight: 600; }
+.photo span { font-variant-numeric: tabular-nums; color: var(--ink-secondary); }

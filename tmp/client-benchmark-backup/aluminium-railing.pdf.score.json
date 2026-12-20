@@ -1,0 +1,66 @@
+{
+  "file": "aluminium-railing.pdf",
+  "expected": 110,
+  "detected": 110,
+  "matches": 109,
+  "passed": 101,
+  "images": 109,
+  "imageChecks": 110,
+  "precision": 0.990909090909091,
+  "recall": 0.990909090909091,
+  "annotatedPassRate": 0.9181818181818182,
+  "failedPages": [],
+  "unmatched": [
+    [
+      51,
+      "Zirconiujm Matt"
+    ]
+  ],
+  "failures": [
+    [
+      25,
+      "CS 65102 (B)",
+      "unresolved, Index and header need verification, Unconfirmed layout"
+    ],
+    [
+      33,
+      "SS 02",
+      "unresolved, Index and header need verification, Unconfirmed layout"
+    ],
+    [
+      49,
+      "B-1",
+      "unresolved, Check drawing and product boundaries, Unconfirmed layout"
+    ],
+    [
+      49,
+      "B-2",
+      "unresolved, Check drawing and product boundaries, Unconfirmed layout"
+    ],
+    [
+      49,
+      "B-3",
+      "unresolved, Check drawing and product boundaries, Unconfirmed layout"
+    ],
+    [
+      49,
+      "B-4",
+      "unresolved, Check drawing and product boundaries, Unconfirmed layout"
+    ],
+    [
+      31,
+      "Wood - 5",
+      "unresolved, Unconfirmed layout"
+    ],
+    [
+      51,
+      "SS Glossy",
+      "unresolved, Unconfirmed layout"
+    ],
+    [
+      51,
+      "Zirconium Matt",
+      "missing"
+    ]
+  ]
+}

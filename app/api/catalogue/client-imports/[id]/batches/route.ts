@@ -24,9 +24,11 @@ const batch = z.object({
           box,
           photo: box.optional(),
           secondary: box.optional(),
+          texture: z.boolean().optional(),
           fields: fieldsSchema,
           method: z.enum([
             "grid",
+            "tile-panel",
             "side",
             "swatch",
             "option",
@@ -68,7 +70,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       input.records.some(
         (r) =>
           r.page !== input.page ||
-          r.files.length !== Number(!!r.photo) + Number(!!r.secondary) ||
+          r.files.length !== Number(!!r.photo) + Number(!!r.secondary) + Number(!!r.texture) ||
+          (r.texture && (!r.photo || !["option","swatch","grid","tile-panel"].includes(r.method))) ||
           (!r.photo && !!r.secondary),
       )
     )
@@ -133,6 +136,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         },
         asset: {
           origin: "browser_crop",
+          repeatPath: record.texture && eligible ? images[1] : undefined,
           textureStatus: "unprepared",
           associationConfidence: eligible ? "high" : "low",
           additionalImages: images.slice(1).map((path) => ({ path, page: input.page })),

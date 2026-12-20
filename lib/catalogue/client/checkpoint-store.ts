@@ -2,7 +2,7 @@ import { get, set, del, keys, delMany } from "idb-keyval";
 import { version } from "./version";
 export { version };
 export function checkpoints(hash: string) {
-  const prefix = "catalogue:r2:" + version + ":" + hash + ":";
+  const prefix = "catalogue:r6:" + version + ":" + hash + ":";
   return {
     async read<T>(id: string) {
       try {

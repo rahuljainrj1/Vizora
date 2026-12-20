@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { ProductDetails } from "@/components/catalogue/catalogue-workspace";
 import { UploadDialog } from "@/components/catalogue/upload-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,6 +16,9 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export function ComponentFixture() {
+  const [preview, setPreview] = useState("");
+  const main = { id: "main", name: "Continuous profile", sku: "CBP-01" };
+  const spare = { id: "spare", name: "End cap", sku: "CBP 01 EC Slotted" };
   const [catalogue, setCatalogue] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -64,6 +68,18 @@ export function ComponentFixture() {
         <TabsContent value="notes">Product notes</TabsContent>
       </Tabs>
       {process.env.NEXT_PUBLIC_CATALOGUE_BROWSER === "1" && <Button onClick={() => setCatalogue(true)}>Test catalogue upload</Button>}
+      {process.env.NEXT_PUBLIC_CATALOGUE_BROWSER === "1" &&
+        <Button onClick={() => setPreview(main.id)}>Test product preview</Button>}
+      {preview && <div data-testid="product-preview" className="min-w-0">
+        <ProductDetails key={preview} product={{
+          ...(preview === main.id ? main : spare),
+          ...(preview === main.id ? {spareParts: [spare]} : {parentProduct: main}),
+          brand: null, manufacturer: null, collection: null, description: null, material_type: null,
+          finish_color: null, status: "active", updated_at: "2026-01-01", category_id: null, category: "Hardware",
+          compatibleSurfaces: [], catalogue_attributes: {}, variants: [],
+          assets: [{id: "photo", asset_type: "photograph", asset_metadata: {}, is_primary: true, url: "/file.svg"}],
+        }} busy={false} openingEditor={false} editUnavailable={false} selectRelated={setPreview} />
+      </div>}
       {catalogue && <UploadDialog onClose={() => setCatalogue(false)} onQueued={() => setBusy(false)} />}
       <Pagination label="Result pages" offset={offset} pageSize={10} total={20} onPageChange={setOffset} />
     </main>
