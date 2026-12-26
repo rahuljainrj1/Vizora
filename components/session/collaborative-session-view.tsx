@@ -8,7 +8,6 @@ import { Select } from "@/components/ui/select";
 import {
   CheckCircle2,
   Heart,
-  Icon,
   ImageIcon,
   Maximize2,
   MessageCircle,
@@ -25,6 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EstimateRequestButton } from "./estimate-request";
 import { ShareSelectionButton } from "@/components/session/share-selection-button";
 import { Textarea } from "@/components/ui/textarea";
 import { customerDecisions, statusLabels, type CustomerDecision } from "@/lib/estimates/selection";
@@ -71,7 +71,6 @@ const studioTokens = {
 const btn = "inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-4 text-[13px] font-medium transition-[background-color,border-color,color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 sm:h-9 [&_svg]:size-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cs-accent)]";
 const btnPrimary = `${btn} bg-[var(--cs-accent)] text-white hover:bg-[var(--cs-accent-hover)]`;
 const btnDark = `${btn} bg-[var(--cs-ink)] text-white hover:bg-black`;
-const btnSubtle = `${btn} bg-[var(--cs-subtle)] text-[var(--cs-ink)] hover:bg-[#eceae7]`;
 const btnOutline = `${btn} border border-[var(--cs-line)] bg-[var(--cs-surface)] text-[var(--cs-ink)] hover:bg-[var(--cs-subtle)]`;
 const pill = "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[20px] border px-3.5 text-[13px] font-medium transition-colors duration-150 motion-reduce:transition-none sm:h-8 [&_svg]:size-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cs-accent)]";
 const pillOn = "border-[var(--cs-ink-active)] bg-[var(--cs-surface)] text-[var(--cs-ink-active)]";
@@ -122,6 +121,7 @@ export function CollaborativeSessionView({
   const [discussedIds, setDiscussedIds] = useState(
     () => new Set(bundle.discussedProductIds),
   );
+  const [requested, setRequested] = useState(bundle.requestedProductIds ?? []);
   const [decisions, setDecisions] = useState(bundle.decisionsByProduct ?? {});
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [eventError, setEventError] = useState<Record<string, string>>({});
@@ -149,6 +149,7 @@ export function CollaborativeSessionView({
   const viewedProducts = useRef(new Set<string>());
   const dialogTrigger = useRef<HTMLButtonElement | null>(null);
   const shortlistedProducts = products.filter((product) => favoriteIds.has(product.id));
+  const eligibleProducts = shortlistedProducts.filter(p => decisions[p.id] !== "excluded" && decisions[p.id] !== "alternative");
   const sampleSharePath = setupDemo && demoPath
     ? `${demoPath.split("?")[0]}?${new URLSearchParams({
       finishes: products.map(product => product.id).join(","),
@@ -193,6 +194,7 @@ export function CollaborativeSessionView({
         onShortlistChange?.([...favorites]);
         setDiscussedIds(new Set(state.discussedProductIds));
         setDecisions(state.decisionsByProduct);
+        setRequested(state.requestedProductIds ?? []);
         setNotesByProduct(state.notesByProduct);
         setCompareIds(state.comparisonProductIds);
       }
@@ -241,6 +243,28 @@ export function CollaborativeSessionView({
     const parsed = sessionEventReceiptSchema.safeParse(await response.json().catch(() => null));
     if (!parsed.success || parsed.data.data.requestId !== input.requestId) {
       throw new ApiError("The save could not be confirmed.", 503);
+    }
+  }
+
+  async function requestEstimate(ids: string[], requestId: string) {
+    if (writing.current || !navigator.onLine) return "Reconnect and try again.";
+    writing.current = true;
+    setPending({ __estimate__: true });
+    try {
+      await sendEvent({ requestId, eventType: "estimate_requested", metadata: { productIds: ids }, expectedVersion: version.current });
+      setRequested(ids);
+      await refreshSelection();
+      return null;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        await refreshSelection();
+        return "Your selections changed. Review the current list before sending again.";
+      }
+      if (error instanceof ApiError && error.status === 404) setUnavailable(true);
+      return "We couldn’t confirm the request. Please try again.";
+    } finally {
+      writing.current = false;
+      setPending({});
     }
   }
 
@@ -765,6 +789,20 @@ export function CollaborativeSessionView({
           </div>
         </div>
 
+        {!demoPath && bundle.canRequestEstimate && (eligibleProducts.length > 0 || requested.length > 0) && (
+          <div className={cn(panel, "mb-4 flex flex-wrap items-center justify-between gap-3 p-4")}>
+            <div className="min-w-0 flex-1 basis-56">
+              <h2 className="text-h4 font-semibold">{requested.length ? "Your estimate request" : "Ready for pricing?"}</h2>
+              <p className="text-detail text-[var(--cs-body)]">{requested.length ? "Changing your shortlist won’t change the request you sent." : "Ask for prices on any shortlisted items you’re considering."}</p>
+            </div>
+            <EstimateRequestButton
+              products={eligibleProducts}
+              previous={requested} showroom={vendor.business_name}
+              disabled={offline || checking || needsRefresh || queuedIds.length > 0 || Object.keys(pending).length > 0}
+              send={requestEstimate}
+            />
+          </div>
+        )}
         {grouped.length === 0 || !focusProduct || !activeGroup ? (
           <div className={cn(panel, "grid min-h-64 place-items-center px-5 py-12 text-center")}>
             <div className="max-w-sm">

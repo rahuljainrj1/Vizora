@@ -16,7 +16,8 @@ const btnChip = buttonVariants({ variant: "chip", size: "chip" });
 const filters = [
   { label: "All", match: () => true },
   { label: "Draft", match: (status: string) => status === "draft" },
-  { label: "Sent", match: (status: string) => status === "shared" },
+  { label: "Changes requested", match: (status: string) => status === "changes_requested" },
+  { label: "Shared", match: (status: string) => status === "shared" },
   { label: "Accepted", match: (status: string) => status === "accepted" },
   // Previously rejected/expired rows were visible under "All" only.
   { label: "Closed", match: (status: string) => status === "rejected" || status === "expired" },
@@ -26,7 +27,8 @@ type FilterLabel = (typeof filters)[number]["label"];
 
 const status: Record<string, { label: string; className: string }> = {
   accepted: { label: "Accepted", className: "bg-[var(--status-won-bg)] text-[var(--status-won-ink)]" },
-  shared: { label: "Sent", className: "bg-[var(--status-sent-bg)] text-[var(--status-sent-ink)]" },
+  changes_requested: { label: "Changes requested", className: "bg-[var(--status-sent-bg)] text-[var(--status-sent-ink)]" },
+  shared: { label: "Shared", className: "bg-[var(--status-sent-bg)] text-[var(--status-sent-ink)]" },
   draft: { label: "Draft", className: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]" },
   rejected: { label: "Rejected", className: "bg-[var(--status-lost-bg)] text-[var(--status-lost-ink)]" },
   expired: { label: "Expired", className: "bg-[var(--status-lost-bg)] text-[var(--status-lost-ink)]" },

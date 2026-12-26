@@ -5,7 +5,7 @@ const canvas = (page: Page) => page.getByRole("img", { name: "Interactive 3D kit
 const renderAlert = (page: Page) => page.getByRole("region", { name: "Kitchen preview" }).getByRole("alert");
 const ready = async (page: Page) => {
   await expect(canvas(page)).toHaveAttribute("data-render-state", "ready");
-  await expect(page.getByText("Loading kitchen finishes…")).toHaveCount(0);
+  await expect(page.getByText("Loading finishes…")).toHaveCount(0);
 };
 
 async function select(page: Page, surface: string, finish: RegExp) {

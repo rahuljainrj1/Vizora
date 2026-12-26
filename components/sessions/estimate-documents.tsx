@@ -1,12 +1,16 @@
 "use client";
 
+import { EstimateShare } from "./estimate-share";
+import type { Estimate } from "@/lib/estimates/calculation";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { workspaceFetch } from "@/lib/client-api";
 import type { EstimateDocumentEntry } from "@/lib/estimates/document-service";
 
-export function EstimateDocuments({ path, vendorId, version, documents, blocked }: {
+export function EstimateDocuments({ path, vendorId, version, documents, blocked, estimate, onBusy }: {
+  estimate: Estimate;
+  onBusy: (value: boolean) => void;
   path: string;
   vendorId: string;
   version: number;
@@ -51,6 +55,9 @@ export function EstimateDocuments({ path, vendorId, version, documents, blocked 
           </a>
         )}
       </div>
+      {estimate.quote_token !== undefined && <EstimateShare estimate={estimate} vendorId={vendorId}
+        documentId={history.find(doc => doc.status === "ready" && doc.estimate_version === version)?.id}
+        blocked={!!blocked || generating} onBusy={onBusy} />}
       {blocked && <p className="text-muted">{blocked}</p>}
       {error && <p className="text-destructive" role="alert">{error}</p>}
       {!!history.length && (

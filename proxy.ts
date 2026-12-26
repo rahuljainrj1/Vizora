@@ -9,7 +9,7 @@ import {
 } from "@/lib/workspace-role";
 
 export async function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith("/session/")) {
+  if (request.nextUrl.pathname.startsWith("/session/") || request.nextUrl.pathname.startsWith("/quote/")) {
     const token = request.nextUrl.pathname.split("/")[2] ?? "";
     try {
       if (token.length > 0 && token.length <= 128) {
@@ -127,6 +127,6 @@ export const config = {
     "/api/bootstrap", "/api/categories", "/api/vendor", "/api/products/:path*",
     "/api/catalogs/:path*", "/api/catalog-sessions", "/api/sessions/:path*",
     "/api/onboarding", "/api/team/:path*", "/api/uploads/:path*", "/api/catalogue/:path*",
-    "/session/:path*",
+    "/session/:path*", "/quote/:path*",
   ],
 };

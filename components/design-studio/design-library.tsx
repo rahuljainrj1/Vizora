@@ -86,7 +86,7 @@ export function CreateDesign({ workspaceId }: { workspaceId: string }) {
 
     try {
       const id = crypto.randomUUID();
-      saveDesign(workspaceId, designSchema.parse({ ...setup.data, ...defaultFinishes, ...photoLayout?.finishes, id, room: photoLayout?.room }));
+      saveDesign(workspaceId, designSchema.parse({ ...setup.data, ...defaultFinishes, ...(setup.data.layout === "gallery" ? { backsplash: "masonry" } : {}), ...photoLayout?.finishes, id, room: photoLayout?.room }));
       router.push(editorHref(id) + "?edit=1");
       setOpen(false);
     } catch {

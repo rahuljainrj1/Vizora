@@ -1,7 +1,9 @@
 import "server-only";
 
+import { requestedItems } from "@/lib/schemas/session";
 import { z } from "zod";
 import { VendorAccessError, type VendorContext } from "@/lib/supabase/auth";
+import { requestProducts } from "./request-products";
 import { getSelectionSource } from "./selection-source";
 import { readProductColour } from "@/lib/product-colour";
 import { readAll } from "@/lib/supabase/read-all";
@@ -23,6 +25,7 @@ function missing(): never {
 }
 
 export type EstimateListItem = EstimateReference & Pick<Estimate, "created_at"> & {
+  request_event_id?: string | null;
   updated_at: string;
   currency: Worksheet["pricing"]["currency"];
   grand_total: Estimate["totals"]["grandTotal"];
@@ -34,10 +37,14 @@ export async function listEstimates({ client, vendor }: VendorContext, sessionId
   if (session.error) throw new Error(session.error.message);
   if (!session.data) missing();
 
-  return readAll<EstimateListItem>((from, to) => client.from("estimates")
-    .select(`${estimateReference},created_at,updated_at,currency:worksheet->pricing->>currency,grand_total:totals->>grandTotal`)
-    .eq("vendor_id", vendor.id).eq("session_id", sessionId)
-    .order("revision", { ascending: false }).range(from, to).returns<EstimateListItem[]>());
+  return readAll<EstimateListItem>(async (from, to) => {
+    const load = (requestColumn: string) => client.from("estimates")
+      .select(`${estimateReference},${requestColumn}created_at,updated_at,currency:worksheet->pricing->>currency,grand_total:totals->>grandTotal`)
+      .eq("vendor_id", vendor.id).eq("session_id", sessionId)
+      .order("revision", { ascending: false }).range(from, to).returns<EstimateListItem[]>();
+    const result = await load("request_event_id,");
+    return result.error?.code === "42703" ? load("") : result;
+  });
 }
 
 export type WorkspaceEstimateItem = EstimateListItem & {
@@ -110,20 +117,42 @@ export async function getEstimateLibrary({ client, vendor }: VendorContext): Pro
   }));
 }
 
-export async function createEstimate(context: VendorContext, sessionId: string, revision: number) {
+export async function createEstimate(context: VendorContext, sessionId: string, revision: number, requestId?: string) {
   const existing = await listEstimates(context, sessionId);
   const prior = existing.find((estimate) => estimate.revision === revision);
+  if (requestId) {
+    const linked = existing.find(item => item.request_event_id === requestId);
+    if (linked) return linked;
+    if (prior) throw new VendorAccessError("A draft was just added. Refresh the estimate list.", 409);
+  }
   if (prior) return prior;
   if (revision !== (existing[0]?.revision ?? 0) + 1) throw new VendorAccessError("Refresh the estimate list and try again.", 409);
 
   const [source, library] = await Promise.all([getSelectionSource(context, sessionId), getEstimateLibrary(context)]);
   if (!source) missing();
   const snapshots = new Map(library.map((product) => [product.id, product]));
-  const selectedProducts = source.rows.flatMap((row) => {
-    if (row.status !== "confirmed" || !row.selected || row.question) return [];
-    const product = snapshots.get(row.id);
-    return product ? [product] : [];
-  });
+  let selectedProducts: ProductSnapshot[];
+  if (requestId) {
+    const { data, error } = await context.client.from("session_events").select("id,metadata")
+      .eq("vendor_id", context.vendor.id).eq("session_id", sessionId).eq("event_type", "estimate_requested")
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (data?.id !== requestId || source.session.status !== "active") {
+      throw new VendorAccessError("This request changed. Refresh the session before pricing.", 409);
+    }
+    const items = requestedItems.parse(data.metadata.items);
+    const result = requestProducts(items, source.rows, snapshots);
+    if (result.conflict !== null) {
+      throw new VendorAccessError("Check " + result.conflict + " in Selections. Its details changed or a question is unresolved.", 409);
+    }
+    selectedProducts = result.products;
+  } else {
+    selectedProducts = source.rows.flatMap(row => {
+      if (row.status !== "confirmed" || !row.selected || row.question) return [];
+      const product = snapshots.get(row.id);
+      return product ? [product] : [];
+    });
+  }
   if (selectedProducts.length > 500) {
     throw new VendorAccessError("These confirmed selections exceed the 500-line worksheet limit.", 422);
   }
@@ -133,6 +162,7 @@ export async function createEstimate(context: VendorContext, sessionId: string, 
   };
   const { data, error } = await context.client.from("estimates").upsert({
     vendor_id: context.vendor.id, session_id: source.session.id, revision, worksheet,
+    ...(requestId ? { request_event_id: requestId } : {}),
     selection_baseline: source.baseline,
     totals: calculateEstimate(worksheet),
   }, { onConflict: "session_id,revision", ignoreDuplicates: true }).select(estimateReference).maybeSingle();
@@ -140,6 +170,7 @@ export async function createEstimate(context: VendorContext, sessionId: string, 
   if (data) return data as EstimateReference;
   const duplicate = (await listEstimates(context, sessionId)).find((estimate) => estimate.revision === revision);
   if (!duplicate) missing();
+  if (requestId && duplicate.request_event_id !== requestId) throw new VendorAccessError("Refresh the estimate list.", 409);
   return duplicate;
 }
 
@@ -190,4 +221,4 @@ export async function saveEstimate(context: VendorContext, sessionId: string, es
 }
 
 export const idSchema = z.uuid();
-export const createSchema = z.object({ revision: z.number().int().positive().max(2_147_483_647) });
+export const createSchema = z.object({ requestId: z.uuid().optional(), revision: z.number().int().positive().max(2_147_483_647) });

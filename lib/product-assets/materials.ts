@@ -96,6 +96,7 @@ export const floorFinishes = {
 };
 
 export const backsplashFinishes = {
+  masonry: demo("masonry", "Stone wall", "Stone", "Natural", ["backsplash"], "stone_wall_02", [2, 2], 0.94, 0.87, { ao: true }),
   subway: demo("subway", "White subway tile", "Ceramic", "Glazed", ["backsplash"], "Tiles010", [1, 1], 0.82, 0.62, { ao: true }),
   ceramic: demo("ceramic", "White square tile", "Ceramic", "Glazed", ["backsplash"], "Tiles107", [1, 1], 0.9, 0.55, { ao: true }),
   marble: worktopFinishes.marble,

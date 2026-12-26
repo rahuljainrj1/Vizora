@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Pencil, ChevronLeft, Maximize2, Minimize2 } from "lucide-react";
 import {
-  cameraPresets,
+  viewLabels, surfaceLabel,
   cameraSchema,
   finishFields,
   finishGroups,
@@ -40,7 +40,7 @@ function Sample({ design, workspaceId, field }: Omit<Props, "edit"> & { field: F
         }}
       />
       <div>
-        <span className="text-caption text-[var(--ink-secondary)]">{group.label}</span>
+        <span className="text-caption text-[var(--ink-secondary)]">{surfaceLabel(design.layout, field)}</span>
         <p className="text-label font-medium">
           {snapshot?.name ?? asset?.label ?? (saved === null ? "Unavailable" : "Loading…")}
         </p>
@@ -91,8 +91,8 @@ export default function Presentation({ design, workspaceId, edit }: Props) {
         </Link>
         <button
           type="button"
-          aria-label={expanded ? "Show material palette" : "Expand kitchen view"}
-          title={expanded ? "Show material palette" : "Expand kitchen view"}
+          aria-label={expanded ? "Show material palette" : "Expand scene"}
+          title={expanded ? "Show material palette" : "Expand scene"}
           className={styles.expand}
           onClick={() => setExpanded(!expanded)}
         >
@@ -106,7 +106,7 @@ export default function Presentation({ design, workspaceId, edit }: Props) {
       <section aria-label="Kitchen preview" className={styles.scene}>
         <KitchenViewport workspaceId={workspaceId} design={{ ...design, camera: views[index] }} reset={0} />
       </section>
-      <nav aria-label="Kitchen views" className={styles.views}>
+      <nav aria-label={design.layout === "gallery" ? "Railing views" : "Kitchen views"} className={styles.views}>
         <button aria-label="Previous view" onClick={() => move(-1)}>
           <ArrowLeft size={20} />
         </button>
@@ -114,14 +114,14 @@ export default function Presentation({ design, workspaceId, edit }: Props) {
           <span className={styles.number}>
             {String(index + 1).padStart(2, "0")} / {String(views.length).padStart(2, "0")}
           </span>
-          {cameraPresets[views[index]]}
+          {viewLabels(design.layout, design.spare)[views[index]]}
         </span>
         <button aria-label="Next view" onClick={() => move(1)}>
           <ArrowRight size={20} />
         </button>
       </nav>
       <section hidden={expanded} className={styles.copy}>
-        <p className={styles.kicker}>{layoutLabel(design.layout)}</p>
+        <p className={styles.kicker}>{layoutLabel(design.layout)}{design.layout === "gallery" && " · " + (design.spare || design.railing || "CBP-01")}</p>
         <h1 tabIndex={-1}>{design.name}</h1>
         <h2 className={styles.kicker}>Material palette</h2>
         <ul>

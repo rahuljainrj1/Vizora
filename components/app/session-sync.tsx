@@ -48,6 +48,7 @@ export function useQueueSessionStatus() {
         if (!online) throw new Error("Browser storage is unavailable. Reconnect to update the session.");
         await sendStatus(scope, change);
         void client.invalidateQueries({ queryKey: queryKeys.sessions });
+        void client.invalidateQueries({ queryKey: queryKeys.reminders });
         return "saved";
       }
     }
@@ -106,6 +107,7 @@ export function SessionSyncStatus() {
           await workspaceStorage("readwrite", store => store.delete(change.key));
           changed = true;
           void client.invalidateQueries({ queryKey: queryKeys.sessions });
+          void client.invalidateQueries({ queryKey: queryKeys.reminders });
         } catch {
           retry = true;
         }

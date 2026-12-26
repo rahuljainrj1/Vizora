@@ -6,6 +6,7 @@ import { useWorkspaceScope } from "@/components/app/query-provider";
 import type { BootstrapData, CustomerSessionSummary, Vendor } from "@/lib/types";
 
 export const queryKeys = {
+  reminders: ["workspace", "follow-ups"] as const,
   navigation: ["workspace", "navigation"] as const,
   bootstrap: ["workspace", "bootstrap"] as const,
   sessions: ["workspace", "sessions"] as const,

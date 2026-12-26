@@ -2,6 +2,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { CatalogueImportNotifications } from "@/components/catalogue/import-notifications";
+import { ReminderProvider } from "@/components/app/reminders";
 import { QueryProvider } from "@/components/app/query-provider";
 import { WorkspaceFrame } from "@/components/app/workspace-frame";
 import { WorkspaceRoleProvider } from "@/components/app/workspace-role-context";
@@ -23,9 +24,11 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
           <a href="#workspace-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:border focus:border-hairline focus:bg-surface-soft focus:px-4 focus:py-3 focus:text-detail focus:font-semibold focus:text-ink">
             Skip to workspace content
           </a>
-          <WorkspaceFrame businessName={vendor.business_name || "My showroom"} userName={vendor.contact_name} initialDark={theme?.value === "dark"}>
-            <CatalogueImportNotifications>{children}</CatalogueImportNotifications>
-          </WorkspaceFrame>
+          <ReminderProvider>
+            <WorkspaceFrame businessName={vendor.business_name || "My showroom"} userName={vendor.contact_name} initialDark={theme?.value === "dark"}>
+              <CatalogueImportNotifications>{children}</CatalogueImportNotifications>
+            </WorkspaceFrame>
+          </ReminderProvider>
         </div>
       </WorkspaceRoleProvider>
     </QueryProvider>

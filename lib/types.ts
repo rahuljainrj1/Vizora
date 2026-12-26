@@ -112,6 +112,8 @@ export type CatalogSession = {
 };
 
 export type CustomerSession = {
+  sale?: import("./sale").Sale | null;
+  sale_version?: number;
   id: string;
   vendor_id: string;
   catalog_id: string | null;
@@ -138,6 +140,9 @@ export type SessionProduct = {
 };
 
 export type SessionEventType =
+  | "estimate_accepted"
+  | "estimate_changes_requested"
+  | "estimate_requested"
   | "session_opened"
   | "product_viewed"
   | "product_shortlisted"
@@ -160,7 +165,14 @@ export type SessionEvent = {
 
 export type SessionActivityEvent = Pick<SessionEvent, "id" | "event_type" | "product_id" | "created_at"> & { note: string | null };
 
+export type EstimateRequest = {
+  id: string;
+  createdAt: string;
+  items: { id: string; name: string; sku: string | null; finish: string | null }[];
+};
+
 export type CustomerSessionSummary = CustomerSession & {
+  estimateRequest?: EstimateRequest;
   products: ProductWithImages[];
   shortlisted_product_ids: string[];
   discussed_product_ids: string[];
@@ -195,6 +207,8 @@ export type CollaborativeSessionBundle = SharedCatalogProducts & {
   session: Pick<CustomerSession, "title" | "customer_name" | "share_token">;
   vendor: Pick<Vendor, "business_name" | "phone">;
   selectionVersion: number;
+  canRequestEstimate?: boolean;
+  requestedProductIds?: string[];
   shortlistedProductIds: string[];
   discussedProductIds: string[];
   decisionsByProduct?: Record<string, import("./estimates/selection").CustomerDecision>;

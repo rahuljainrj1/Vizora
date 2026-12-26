@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   estimate: Estimate;
+  revisionNote?: string | null;
   vendorId: string;
   session: { title: string; customerName: string | null; status: "active" | "archived" };
   library: ProductSnapshot[];
@@ -46,7 +47,8 @@ const gutter = "vizora-page-gutter";
 
 const statusChips: Record<string, { label: string; className: string }> = {
   draft: { label: "Draft", className: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]" },
-  shared: { label: "Sent", className: "bg-[var(--status-sent-bg)] text-[var(--status-sent-ink)]" },
+  changes_requested: { label: "Changes requested", className: "bg-[var(--status-sent-bg)] text-[var(--status-sent-ink)]" },
+  shared: { label: "Shared", className: "bg-[var(--status-sent-bg)] text-[var(--status-sent-ink)]" },
   accepted: { label: "Accepted", className: "bg-[var(--status-won-bg)] text-[var(--status-won-ink)]" },
   rejected: { label: "Rejected", className: "bg-[var(--status-lost-bg)] text-[var(--status-lost-ink)]" },
   expired: { label: "Expired", className: "bg-[var(--status-lost-bg)] text-[var(--status-lost-ink)]" },
@@ -142,7 +144,7 @@ export function EstimateWorksheet(props: Props) {
   );
 }
 
-function WorksheetEditor({ estimate, vendorId, session, library, notes, documents }: Props) {
+function WorksheetEditor({ estimate, revisionNote, vendorId, session, library, notes, documents }: Props) {
   const key = `vizora:estimate:v1:${vendorId}:${estimate.id}`;
   const path = `/sessions/${estimate.session_id}/estimates/${estimate.id}`;
   const [confirmed, setConfirmed] = useState(estimate);
@@ -150,6 +152,7 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
     const cached = readDraft(key);
     return cached?.saveId === estimate.last_save_id && cached.version + 1 === estimate.version ? null : cached;
   });
+  const [sharing, setSharing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState("");
   const [storageFailed, setStorageFailed] = useState(false);
@@ -172,7 +175,7 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
   const matches = search.trim() ? library.filter(({ name, sku, variants }) =>
     [name, sku, ...variants.map((variant) => variant.sku)].some((value) =>
       value.toLowerCase().includes(search.trim().toLowerCase()))).slice(0, 12) : [];
-  const locked = saving || stale || conflict || confirmed.status !== "draft";
+  const locked = sharing || saving || stale || conflict || confirmed.status !== "draft";
   const readOnly = locked || openingReview;
   const frozen = readOnly || Boolean(review);
   const state = statusChips[confirmed.status] ?? { ...statusChips.draft, label: confirmed.status.charAt(0).toUpperCase() + confirmed.status.slice(1) };
@@ -299,6 +302,16 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
                 <span className={cn("inline-flex items-center rounded-3xl px-[9px] py-0.5 text-caption font-semibold whitespace-nowrap", state.className)}>{state.label}</span>
               </p>
             </div>
+            {revisionNote && confirmed.status === "draft" && <div className="grid gap-1 rounded-panel bg-accent-soft p-4 text-detail">
+              <strong>Requested changes for this revision</strong>
+              <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{revisionNote}</p>
+            </div>}
+            {confirmed.responded_at && <div className="grid gap-1 rounded-panel bg-accent-soft p-4 text-detail">
+              <strong>{confirmed.status === "accepted" ? "Customer accepted" : "Customer requested changes"} · {new Date(confirmed.responded_at).toLocaleString()}</strong>
+              {confirmed.change_request && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{confirmed.change_request}</p>}
+              {confirmed.status === "accepted" && <Link className="w-fit font-medium underline" href={`/sessions?status=all&session=${estimate.session_id}`}>Review sale outcome</Link>}
+              <a href="#step-share" className="w-fit underline">Review sharing options</a>
+            </div>}
             {failure && <Alert>{failure}</Alert>}
             {storageFailed && <Alert>Browser recovery storage is unavailable. Save before leaving this page.</Alert>}
             {signInRequired && (
@@ -523,9 +536,9 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
               </fieldset>
 
               <section id="step-share" aria-labelledby="estimate-share" className={cn(card, "scroll-mt-2")}>
-                <SectionHead n={4} title="Review & share" hint="Save your changes, check for catalogue updates, then generate the customer PDF." action={
+                <SectionHead n={4} title="Review & share" hint="Save your changes and generate a PDF to share this revision." action={
                   <button type="button" className={btnSecondary} aria-label="Review estimate changes"
-                    disabled={Boolean(draft || review || saving || openingReview)}
+                    disabled={Boolean(draft || review || saving || openingReview || sharing)}
                     title={draft ? "Save worksheet edits before reviewing changes" : undefined}
                     onClick={() => void openReview()}>
                     {openingReview ? "Opening…" : <><span className="sm:hidden">Review changes</span><span className="hidden sm:inline">Review estimate changes</span></>}
@@ -534,6 +547,8 @@ function WorksheetEditor({ estimate, vendorId, session, library, notes, document
                 <div className="grid gap-3 p-4">
                   {reviewFailure && <Alert>{reviewFailure}</Alert>}
                   <EstimateDocuments
+                    estimate={confirmed}
+                    onBusy={setSharing}
                     path={`/api${path}/documents`}
                     vendorId={vendorId}
                     version={confirmed.version}

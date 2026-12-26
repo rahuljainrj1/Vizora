@@ -6,7 +6,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeftRight,
-  Bell,
   Boxes,
   BookOpen,
   ChartNoAxesCombined,
@@ -27,6 +26,7 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
+import { ReminderBell } from "./reminders";
 import { DashboardTopbarActions } from "@/components/app/dashboard-topbar-actions";
 import { Button } from "@/components/ui/button";
 import {
@@ -230,17 +230,7 @@ function WorkspaceShell({ businessName, userName, userImage, dark, toggleTheme, 
 
 function WorkspaceTopbarActions() {
   return <div className={styles.topbarActions}>
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className={cn(styles.headerAction, styles.headerIcon)} aria-label="Notifications">
-          <Bell size={16} aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64 p-3">
-        <DropdownMenuLabel className="px-1 text-detail font-semibold">Notifications</DropdownMenuLabel>
-        <p className="px-1 pb-1 pt-2 text-caption text-muted">You’re all caught up.</p>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ReminderBell className={cn(styles.headerAction, styles.headerIcon)} />
     <Button asChild variant="ink" className={styles.headerAction}>
       <Link href="/sessions/create"><Plus size={14} aria-hidden="true" /><span className="vizora-compact-action-label">Create session</span></Link>
     </Button>

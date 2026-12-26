@@ -29,6 +29,33 @@ Apply [the showroom onboarding migration](supabase/migrations/20261210120000_sho
 
 For team invitations and sales sign-in, enable Supabase email magic links, configure SMTP for the intended recipients, and allow the app’s `/auth/team-invite` redirect in Supabase Auth URL Configuration. Include the invitation query string in the allowlist pattern, for example `https://app.example.com/auth/team-invite*`. Use the default confirmation URL in the relevant email templates. [Supabase passwordless sign-in](https://supabase.com/docs/guides/auth/auth-email-passwordless) covers the provider settings.
 
+## Dashboard follow-ups
+
+Apply [the follow-up migration](supabase/migrations/20261226100000_session_follow_up.sql) to enable **Done** on dashboard rows. Until the column exists, the dashboard keeps its read-only queue. Done clears the session for the whole showroom through the last activity displayed. Later customer signals can bring it back. Changing the reporting period does not reset completion.
+
+## Customer estimate requests
+
+Apply [the estimate request migration](supabase/migrations/20261226110000_customer_estimate_requests.sql) after the session migrations. The customer request button appears on active published selections with eligible shortlisted products. The sample demo does not send requests. Each update replaces the current request while preserving earlier activity and drafts.
+
+Open **Dashboard → Estimates → View request** in Suggested follow-ups. **Prepare requested estimate** creates a draft from the requested products without confirming a purchase or sending anything to the customer. Resolve changes to the selection before drafting. Mark the follow-up done when handled.
+
+## Interactive estimates
+
+Apply [the sharing migration](supabase/migrations/20261226120000_interactive_estimates.sql) in full after P1. Both verification columns should be true. Run the [rollback-only integration checks](tests/interactive-estimates.database.sql) on a disposable migrated database.
+
+1. Publish the session. Save a fully priced estimate and generate a PDF for its current version.
+2. Under **Review & share**, choose **Share estimate** and **Create customer link**. Copy and send it to the intended customer. Vizora does not send it automatically.
+3. Anyone with the link can view the estimate, download its PDF and accept or request changes. The first response is final for that revision. The link does not verify identity, collect a signature or take payment.
+4. Open **View response** in dashboard follow-ups. **Create revised draft** copies the worksheet and closes the old link. Generate a new PDF and share the revision when ready. Revoking access preserves response history. Archiving, unpublishing or rotating the session link also closes its estimate links.
+
+## Scheduled follow-ups
+
+Run [the scheduling migration](supabase/migrations/20261226130000_scheduled_follow_ups.sql) after P2. The three readiness checks should all return true. The [rollback-only integration test](tests/scheduled-follow-ups.database.sql) is for a disposable database with migrations applied.
+
+The dashboard calendar icon and the session Overview share one reminder per active session. Scheduling a suggestion clears that suggestion up to its last displayed activity. New activity still appears independently. Times display in the device’s timezone. Team members see due reminders in the workspace bell and as in-app alerts while Vizora is open. The feed refreshes every minute while visible and on return to the app. No email or WhatsApp messages are sent.
+
+Creating a quote link schedules a reminder 48 hours later if there is no pending reminder. The migration also includes existing outstanding links. A customer response or a closed link clears its automatic reminder, including a rescheduled one. Manual reminders survive quote changes. Archiving closes all outstanding reminders for that session.
+
 ## Product catalogue digitisation
 
 Open **Catalogue → PDF imports** and choose **Upload Catalogue** to select searchable or scanned PDFs. **Uploaded documents** tracks progress. Use the **Review queue** to compare extracted products with their source pages, correct details, and approve additions to **Products**.

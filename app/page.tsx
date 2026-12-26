@@ -11,12 +11,12 @@ import { getMarketingOrigin } from "@/lib/marketing-url";
 import { marketingSans } from "./marketing-font";
 import styles from "./marketing.module.css";
 
-const title = "Showroom Sales and Product Selection Software";
-const description = "Vizora helps independent showrooms present products. Customers can compare showroom finishes, save their choices, and revisit their shortlist without creating an account.";
+const title = "Product Shortlists and Estimates for Showrooms";
+const description = "Vizora helps you guide customers from exploring products to comparing options, finalising selections and getting an estimate, even after they leave your showroom.";
 const origin = getMarketingOrigin();
 const container = styles.container;
 const price = "$59";
-const planStatus = "$59/month — planned pricing for early users; their rate is locked in.";
+const planStatus = "Planned monthly price. Early users lock in this rate.";
 const referencePhoto = (index: number) => `https://tryjuice.ai/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/${index}.jpg`;
 
 export const metadata: Metadata = {
@@ -33,11 +33,11 @@ const questions = [
   ["Can I use Vizora with my existing quoting software?", "Yes, alongside it. Vizora doesn’t replace your quoting software. Your team uses the saved product names, SKUs, finishes, and notes to prepare the quote there."],
   ["Do customers need to create an account?", "No. They can open the link in a browser, compare products, save choices, and add notes without signing up."],
   ["What happens when I share a selection?", "The customer gets one link to review the exact products you discussed. Their saved choices and shared notes stay with the selection."],
-  [`What does the ${price}/month pricing mean?`, `The ${price}/month rate is planned pricing for early users, and their rate is locked in. You can start without payment details; no trial length or billing start date has been announced.`],
-  ["Can I upload my existing products and images?", "Yes. Add products individually and upload their photos. You can include the SKU, material, and finish for each product."],
+  [`When will I be charged ${price} a month?`, `We haven’t announced a billing start date or trial length. The planned rate is ${price} a month, and early users lock in that rate. You can start without a card.`],
+  ["Can I upload my existing products and images?", "Yes. Add products with photos, SKUs, materials and finishes, or upload a PDF catalogue and review the products before adding them."],
   ["Can customers share a selection with a partner?", "Yes. Anyone with the link can view the selection and contribute to its shared shortlist and product notes."],
   ["Can I use Vizora for more than kitchens and bathrooms?", "Yes. Build selections from the products you sell, including cabinetry, tiles, flooring, and other showroom ranges."],
-  ["Can Vizora guarantee more closed projects?", "No. Vizora reduces the work of confirming and recalling product choices. Sales outcomes depend on your products, prices, sales process, and customer decisions."],
+  ["How do I know when to follow up?", "Check whether the customer has opened your link, returned to it or saved a product. If they’ve shortlisted two finishes, you can offer to price both."],
 ] as const;
 
 function StartButton({ href, label, className = "" }: { href: string; label: string; className?: string }) {
@@ -64,16 +64,16 @@ export default async function HomePage() {
   const action = await getMarketingAction();
   const photos = [1, 2, 3, 4, 6, 5, 7].map(referencePhoto);
   const journey = [
-    ["Present", "Bring your product catalogue and collections into a structured digital showroom.", referencePhoto(8)],
-    ["Explore", "Let customers browse products, materials, finishes, and available options.", referencePhoto(9)],
-    ["Shortlist", "Capture the exact products and combinations customers want to consider.", referencePhoto(10)],
-    ["Continue", "Keep selections, conversations, and estimates connected beyond the showroom visit.", referencePhoto(11)],
+    ["Select", "Pick both finishes from your catalogue during the visit.", referencePhoto(8)],
+    ["Share", "Send a link so they can compare the two options at home.", referencePhoto(9)],
+    ["Shortlist", "They save their favorite and leave a note asking for a price.", referencePhoto(10)],
+    ["Estimate", "Confirm the finish and prepare a PDF estimate using your prices.", referencePhoto(11)],
   ];
   const features = [
-    ["Product Catalogue", "Organize products, finishes, materials, and options in a clear digital collection."],
-    ["Customer Shortlist", "Help customers save the products and combinations they want to consider."],
-    ["Session Activity", "See what customers explored, compared, and saved during the experience."],
-    ["Estimates & Selections", "Generate estimate PDFs using prices entered by your showroom team."],
+    ["Product Catalogue", "Keep sample photos, materials and product codes together."],
+    ["Customer Shortlist", "See which products customers save as they narrow their choices."],
+    ["Customer Activity", "See when customers open the link and come back for another look."],
+    ["PDF Estimates", "Prepare an estimate for the selected products at your prices."],
   ];
   return (
     <div className={`${styles.site} ${marketingSans.variable}`}>
@@ -85,30 +85,30 @@ export default async function HomePage() {
           <MarketingHeader action={action} home overlay />
           <div className={`${container} ${styles.heroContainer}`}>
             <div className={styles.heroCopy}>
-              <h1 className={styles.heroTitle}>{["Keep every customer", "selection in one", "place."].map((line, index) => <span className={styles.heroLineWrap} key={line}><span className={styles.heroLine} style={{ animationDelay: `${200 + index * 100}ms` }}>{line}</span></span>)}</h1>
+              <h1 className={styles.heroTitle}>{["Turn showroom", "visits into confident", "buying decisions."].map((line, index) => <span className={styles.heroLineWrap} key={line}><span className={styles.heroLine} style={{ animationDelay: `${200 + index * 100}ms` }}>{line}</span></span>)}</h1>
               <p className={styles.heroLead}>{description}</p>
               <div className={styles.heroActions}><StartButton href={action.href} label={action.label} /><a href="#showcase" className={`${styles.button} ${styles.buttonOutline}`}>See how it works <ArrowRight size={15} aria-hidden="true" /></a></div>
-              <p className={styles.heroSupport}>No customer accounts. No searching old WhatsApp photos to remember what they liked.</p>
+              <p className={styles.heroSupport}>Works with WhatsApp. No customer signup required.</p>
             </div>
           </div>
         </header>
 
         <section id="problem" className={styles.problemSection}>
           <div className={container}>
-            <div className={styles.problemHeader}><span className={styles.eyebrow}>The problem</span><h2 className={styles.sectionTitle}>Customers explore ten finishes, leave the showroom, then forget which three they liked.</h2><p className={styles.problemLead}>Vizora keeps the exact products, SKUs, finishes, and shared notes together, so the salesperson and customer can continue from the same selection.</p></div>
+            <div className={styles.problemHeader}><span className={styles.eyebrow}>The problem</span><h2 className={styles.sectionTitle}>“Which oak was it again?”</h2><p className={styles.problemLead}>Your customer sends back a photo of three nearly identical samples. Before you can quote, you have to work out which one they meant.</p></div>
             <ScrollReveal className={styles.collage} visibleClassName={styles.revealed} ariaLabel="Showroom materials and finish samples">
               {photos.map((src, index) => <div key={src} className={`${styles.collageItem} ${styles[`collage${index + 1}`]}`}><Image src={src} alt={["Wood grain material swatch", "Pale marble slab", "Dark vertical walnut boards", "Pale speckled stone surface sample", "Warm brown textured material surface", "Blush pink architectural material sample", "Pale mottled terrazzo tile"][index]} fill unoptimized sizes="(max-width: 800px) 25vw, 15vw" className={styles.coverImage} /></div>)}
               <div className={styles.collageCard}><span>Customer shortlist</span><strong>3 finishes to revisit</strong><small>Kitchen · saved today</small></div>
             </ScrollReveal>
-            <p className={styles.problemCaption}>Vizora keeps customer selections organized in a shareable shortlist.</p>
+            <p className={styles.problemCaption}>With Vizora, each photo stays with its product name, finish and SKU.</p>
           </div>
         </section>
 
         <section id="experience" className={styles.journeySection}>
           <div className={container}>
-            <div className={styles.sectionHeader}><h2 className={styles.sectionTitle}>From first impression to final selection.</h2><a href="#showcase" className={`${styles.button} ${styles.buttonBlack}`}>See how it works <ArrowRight size={15} aria-hidden="true" /></a></div>
+            <div className={styles.sectionHeader}><h2 className={styles.sectionTitle}>From showroom visit to estimate.</h2><a href="#showcase" className={`${styles.button} ${styles.buttonBlack}`}>See how it works <ArrowRight size={15} aria-hidden="true" /></a></div>
             <div className={styles.journeyGrid}>
-              <div className={styles.journeyCopy}><p className={styles.journeyKicker}>The Vizora Experience</p><p className={styles.journeyIntro}>Vizora gives showroom teams a structured way to present products, capture customer preferences, and continue the conversation beyond the visit. Instead of assumptions and lost notes, every selection stays connected to the customer.</p>
+              <div className={styles.journeyCopy}><p className={styles.journeyKicker}>How it works</p><p className={styles.journeyIntro}>A customer likes two cabinet finishes but wants to check with their partner. Here’s how you help them decide after they leave.</p>
                 <div className={styles.journeyRows}>{journey.map(([name, body]) => <div key={name} className={styles.journeyRow}><strong>{name}</strong><span>{body}</span></div>)}</div>
               </div>
               <div className={styles.journeyStages}>{journey.map(([name, , src], index) => <figure key={name} className={styles.stageCard}><div className={styles.stageImage}><Image src={src} alt={`${name} showroom experience`} fill unoptimized sizes="(max-width: 800px) 45vw, 180px" className={styles.coverImage} /></div><figcaption><span>0{index + 1}</span>{name}</figcaption></figure>)}</div>
@@ -118,8 +118,8 @@ export default async function HomePage() {
 
         <section id="showcase" className={styles.showcaseSection}>
           <div className={`${container} ${styles.showcaseGrid}`}>
-            <div className={styles.showcaseCopy}><h2 className={styles.sectionTitle}>WhatsApp delivers the link. Vizora preserves the decisions.</h2><p className={styles.showcaseLead}>Keep WhatsApp as the delivery channel. The shared Vizora selection keeps exact products and customer decisions together in a structured shortlist.</p><div className={styles.showcaseCta}><StartButton href={action.href} label={action.label} /></div>
-              <ul className={styles.differenceList}><li><Check size={14} aria-hidden="true" />Compare products side by side</li><li><Check size={14} aria-hidden="true" />Keep exact SKUs and finishes with each choice</li><li><Check size={14} aria-hidden="true" />Save customer selections and shared notes</li></ul>
+            <div className={styles.showcaseCopy}><h2 className={styles.sectionTitle}>Know what to ask on the follow-up call.</h2><p className={styles.showcaseLead}>See which products made the shortlist. Now you can ask, “Would you like a price for the natural oak cabinets?”</p><div className={styles.showcaseCta}><StartButton href={action.href} label={action.label} /></div>
+              <ul className={styles.differenceList}><li><Check size={14} aria-hidden="true" />See when customers revisit their selection</li><li><Check size={14} aria-hidden="true" />Check the finish and SKU before quoting</li><li><Check size={14} aria-hidden="true" />Read the notes customers leave on products</li></ul>
               <div className={styles.featureGrid}>{features.map(([name, body]) => <article key={name} className={styles.featureItem}><h3>{name}</h3><p>{body}</p></article>)}</div>
             </div>
             <InterfacePreview />
@@ -127,19 +127,19 @@ export default async function HomePage() {
         </section>
 
         <section id="showrooms" className={styles.showroomSection}>
-          <div className={container}><h2 className={styles.sectionTitle}>Designed around the showroom.</h2></div>
+          <div className={container}><h2 className={styles.sectionTitle}>For showrooms where details matter.</h2></div>
           <ShowroomRail />
-          <div className={container}><p className={styles.stripCaption}>Built for showroom environments where products, finishes, and customer conversations matter.<span>Suitable for kitchen and modular furniture showrooms, windows and doors, surface and stone suppliers, flooring and wall finishes, interior materials and home improvement businesses.</span></p></div>
+          <div className={container}><p className={styles.stripCaption}>The same cabinet in a different finish can mean a different price.<span>Whether you sell kitchens, furniture, doors, windows, stone, tiles or flooring, give customers the details that distinguish one sample from the next.</span></p></div>
         </section>
 
         <section id="customer-experience" className={styles.customerSection}>
           <div className={`${container} ${styles.customerGrid}`}>
-            <div><span className={styles.eyebrow}>The experience</span><h2 className={styles.customerTitle}>A shortlist both sides can return to.</h2><p className={styles.customerLead}>Customers can open a shared selection without an account, compare options, save choices, and leave notes for the showroom team.</p><a className={`${styles.button} ${styles.buttonStone}`} href="#showcase">See how it works <ArrowRight size={15} aria-hidden="true" /></a><p className={styles.includedLabel}>Included:</p><ul className={styles.checkList}>{["Side-by-side product comparison", "Exact product names, SKUs, and finishes", "Shared selection notes"].map(item => <li key={item}><Check size={14} aria-hidden="true" />{item}</li>)}</ul></div>
+            <div><span className={styles.eyebrow}>For your customers</span><h2 className={styles.customerTitle}>“Let’s look at them together tonight.”</h2><p className={styles.customerLead}>Customers can share the link with a partner, compare oak and olive side by side and leave you a note. Neither needs an account.</p><a className={`${styles.button} ${styles.buttonStone}`} href="#showcase">See how it works <ArrowRight size={15} aria-hidden="true" /></a><p className={styles.includedLabel}>Inside the link</p><ul className={styles.checkList}>{["Side-by-side product comparison", "Exact product names, SKUs, and finishes", "Shared selection notes"].map(item => <li key={item}><Check size={14} aria-hidden="true" />{item}</li>)}</ul></div>
             <ScrollReveal className={styles.customerVisual} visibleClassName={styles.revealed}>
               <div className={styles.customerDesktop} role="region" aria-label="Illustrative side-by-side product comparison">
                 <Image src={referencePhoto(23)} alt="" fill unoptimized sizes="(max-width: 800px) 90vw, 45vw" className={styles.coverImage} />
                 <span className={styles.desktopRoomHeader}>Compare finishes</span>
-                <div className={styles.comparisonCard}><div className={styles.comparisonHeader}><span>Westwood kitchen · sample selection</span><strong>2 products</strong></div><div className={styles.comparisonProducts}>{[["Natural Oak Shaker","CAB-101","White oak","Natural matte",24],["Olive Shaker","CAB-102","Painted MDF","Satin olive",25]].map(([name,sku,material,finish,photo])=><article key={sku}><div className={styles.comparisonSwatch}><Image src={referencePhoto(Number(photo))} alt="" fill unoptimized sizes="220px" className={styles.coverImage} /></div><b>{name}</b><small>{sku}</small><span>Material · {material}</span><span>Finish · {finish}</span></article>)}</div><p>Shared notes stay with this selection.</p></div>
+                <div className={styles.comparisonCard}><div className={styles.comparisonHeader}><span>Westwood kitchen · sample selection</span><strong>2 products</strong></div><div className={styles.comparisonProducts}>{[["Natural Oak Shaker","CAB-101","White oak","Natural matte",24],["Olive Shaker","CAB-102","Painted MDF","Satin olive",25]].map(([name,sku,material,finish,photo])=><article key={sku}><div className={styles.comparisonSwatch}><Image src={referencePhoto(Number(photo))} alt="" fill unoptimized sizes="220px" className={styles.coverImage} /></div><b>{name}</b><small>{sku}</small><span>Material · {material}</span><span>Finish · {finish}</span></article>)}</div><p>“Can we get a price for the natural oak?”</p></div>
               </div>
               <div className={styles.completeLook} role="group" aria-label="Complete look summary">
                 <div className={styles.completeHeader}><strong>Saved selections</strong><span>Sample interface</span></div>
@@ -163,8 +163,8 @@ export default async function HomePage() {
         </section>
 
         <section id="pricing" className={styles.pricingSection}>
-          <div className={container}><span className={styles.eyebrow}>Pricing</span><h2 className={styles.sectionTitle}>A clear early-user price, with no payment details to start.</h2><p className={styles.pricingLead}>Start without payment details. The planned price for early users is shown below; no trial length or billing start date has been announced.</p>
-            <div className={styles.pricingCard}><div className={styles.pricePanel}><h3>Showroom plan</h3><p className={styles.price}><strong>{price}</strong><span>/ month</span></p><p className={styles.planStatus}>{planStatus}</p><StartButton href={action.href} label={action.label} />{!action.signedIn && <small>No payment details needed to start.</small>}</div><div className={styles.planFeatures}><h3>What you get</h3><dl>{[["Share a selection", "Send one link through WhatsApp. Customers can open it in their browser without an account."], ["Compare products", "Review product options side by side, including the exact SKU, material, and finish."], ["Keep shared notes", "Keep customer and showroom notes with the saved selection."], ["Create estimate PDFs", "Use product prices entered by your showroom team to generate an estimate PDF."]].map(([name, body]) => <div key={name}><dt><Check size={14} aria-hidden="true" />{name}</dt><dd>{body}</dd></div>)}</dl><p className={styles.planNote}>Vizora works alongside the quoting and accounting tools you already use.</p></div></div>
+          <div className={container}><span className={styles.eyebrow}>Pricing</span><h2 className={styles.sectionTitle}>Start without a credit card.</h2><p className={styles.pricingLead}>Add your products and share your first selection. We haven’t announced a trial length or billing start date yet.</p>
+            <div className={styles.pricingCard}><div className={styles.pricePanel}><h3>Showroom plan</h3><p className={styles.price}><strong>{price}</strong><span>/ month</span></p><p className={styles.planStatus}>{planStatus}</p><StartButton href={action.href} label={action.label} />{!action.signedIn && <small>No payment details needed to start.</small>}</div><div className={styles.planFeatures}><h3>What you get</h3><dl>{[["Share a selection", "Send one link through WhatsApp. Customers can open it in their browser without an account."], ["Compare products", "Review product options side by side, including the exact SKU, material, and finish."], ["Share notes", "Keep questions and comments with the products they refer to."], ["Create estimate PDFs", "Build an estimate using the prices your team enters."]].map(([name, body]) => <div key={name}><dt><Check size={14} aria-hidden="true" />{name}</dt><dd>{body}</dd></div>)}</dl><p className={styles.planNote}>Vizora works alongside the quoting and accounting tools you already use.</p></div></div>
           </div>
         </section>
 
@@ -172,7 +172,7 @@ export default async function HomePage() {
 
         <section className={styles.closingSection}>
           <div className={styles.closingPhoto} aria-hidden="true"><Image src={referencePhoto(29)} alt="" fill unoptimized sizes="100vw" className={styles.coverImage} /></div><div className={styles.closingGlow} aria-hidden="true" />
-          <div className={`${container} ${styles.closingInner}`}><div><h2 className={styles.closingTitle}>Keep product decisions connected.</h2><p className={styles.closingLead}>Start a showroom catalogue and share a structured shortlist with your customers.</p><StartButton href={action.href} label={action.label} /></div></div>
+          <div className={`${container} ${styles.closingInner}`}><div><h2 className={styles.closingTitle}>What did your last customer like?</h2><p className={styles.closingLead}>Add the samples you showed them and send a link while the visit is still fresh.</p><StartButton href={action.href} label={action.label} /></div></div>
         </section>
       </main>
       <MarketingFooter href={action.href} label={action.label} />

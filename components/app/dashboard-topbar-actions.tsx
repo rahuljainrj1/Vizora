@@ -5,6 +5,7 @@ import { CalendarDays, Check, ChevronDown, Plus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ReminderBell } from "./reminders";
 import styles from "./workspace-frame.module.css";
 
 const periods = [7, 30, 90] as const;
@@ -15,6 +16,7 @@ export function DashboardTopbarActions() {
   const days = periods.find(period => period === requested) ?? 30;
 
   return <div className={styles.topbarActions}>
+    <ReminderBell className={styles.headerAction + " " + styles.headerIcon} />
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" className={styles.headerAction} aria-label={`Reporting period: Last ${days} days`}>

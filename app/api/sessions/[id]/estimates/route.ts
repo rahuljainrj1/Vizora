@@ -16,8 +16,8 @@ export async function POST(request: Request, { params }: Route) {
   try {
     const context = await requireWorkspaceMember();
     const id = idSchema.parse((await params).id);
-    const { revision } = createSchema.parse(await request.json().catch(() => null));
-    return ok(await createEstimate(context, id, revision));
+    const { revision, requestId } = createSchema.parse(await request.json().catch(() => null));
+    return ok(await createEstimate(context, id, revision, requestId));
   } catch (error) {
     return parseRouteError(error);
   }

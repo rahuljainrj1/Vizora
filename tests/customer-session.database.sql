@@ -7,6 +7,7 @@ begin
   assert not has_function_privilege('authenticated', 'public.get_public_session_image_path(text,uuid)', 'execute');
   assert not has_function_privilege('anon', 'public.record_public_session_event(text,uuid,text,uuid,jsonb,integer)', 'execute');
   assert not has_function_privilege('anon', 'public.consume_public_session_rate_limit(text,text,text,integer,integer,integer)', 'execute');
+  assert not has_function_privilege('anon', 'public.request_session_estimate(text,uuid,integer,uuid[])', 'execute');
   assert not has_table_privilege('authenticated', 'public.session_event_requests', 'select');
   assert not has_table_privilege('anon', 'public.public_session_rate_limits', 'select');
 end;
@@ -24,6 +25,7 @@ declare
   token text := replace(gen_random_uuid()::text, '-', '');
   rotated text := replace(gen_random_uuid()::text, '-', '');
   request uuid := gen_random_uuid();
+  pricing uuid := gen_random_uuid();
   opened uuid := gen_random_uuid();
   opened_again uuid := gen_random_uuid();
   version integer;
@@ -97,7 +99,31 @@ begin
   assert (select count(*) from public.session_events where session_id = session and event_type = 'revisit') = 1;
   assert (select count(*) from public.session_events where session_id = session and event_type = 'session_opened' and metadata->>'isRevisit' = 'true') = 1;
 
+  begin
+    perform public.request_session_estimate(token, gen_random_uuid(), saved, array[foreign_product]);
+    raise exception 'Unlisted item accepted';
+  exception when sqlstate 'PT422' then null;
+  end;
+  begin
+    perform public.request_session_estimate(token, gen_random_uuid(), saved - 1, array[product]);
+    raise exception 'Stale request accepted';
+  exception when sqlstate 'PT409' then null;
+  end;
+  version := saved;
+  saved := public.request_session_estimate(token, pricing, version, array[product]);
+  assert saved = version + 1;
+  assert public.request_session_estimate(token, pricing, version, array[product]) = saved;
+  assert public.request_session_estimate(token, gen_random_uuid(), saved, array[product]) = saved;
+  assert (select count(*) from public.session_events where session_id = session and event_type = 'estimate_requested') = 1;
+  assert public.get_public_session_state(token)->'requestedProductIds' = jsonb_build_array(product);
+  assert (select metadata->'items'->0->>'sku' from public.session_events where session_id = session and event_type = 'estimate_requested') = 'SESSION-1';
+
   update public.sessions set public_access = 'revoked' where id = session;
+  begin
+    perform public.request_session_estimate(token, pricing, version, array[product]);
+    raise exception 'Revoked request accepted';
+  exception when sqlstate 'PT404' then null;
+  end;
   update public.sessions set status = 'active' where id = session;
   assert public.get_public_session_state(token) is null;
   assert public.get_public_session_image_path(token, image) is null;

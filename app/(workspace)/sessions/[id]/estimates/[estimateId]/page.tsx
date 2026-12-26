@@ -12,8 +12,9 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
   const estimate = await getEstimate(context, id, estimateId);
   if (!estimate) notFound();
 
-  const [source, library, documents] = await Promise.all([
+  const [source, library, documents, previous] = await Promise.all([
     getSelectionSource(context, id), getEstimateLibrary(context), listEstimateDocuments(context, estimate.id),
+    estimate.revised_from ? getEstimate(context, id, estimate.revised_from) : null,
   ]);
   if (!source) notFound();
   const { session } = source;
@@ -26,9 +27,10 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
   });
   return (
     <EstimateWorksheet
-      key={estimate.id}
+      key={estimate.id + estimate.status + Boolean(estimate.quote_token)}
       estimate={estimate}
       vendorId={context.vendor.id}
+      revisionNote={previous?.change_request}
       session={{ title: session.title, customerName: session.customer_name, status: session.status }}
       library={library}
       notes={notes}

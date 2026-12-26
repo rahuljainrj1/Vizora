@@ -1,12 +1,13 @@
 "use client";
 
+import { ProductPhoto } from "./rail-picker";
 import { useEffect, useRef, useState } from "react";
 import {
   backsplashFinishes, cabinetFinishes, floorFinishes, wallFinish, worktopFinishes, type MaterialAsset,
 } from "@/lib/product-assets/materials";
 import { mountKitchen } from "@/lib/kitchen-rendering/viewport";
 import { resolveSelection } from "./material-snapshots";
-import { finishGroups, type CatalogueSelection, type FinishField, type KitchenDesign } from "./designs";
+import { surfaceLabel, type CatalogueSelection, type FinishField, type KitchenDesign } from "./designs";
 import styles from "./kitchen-scene.module.css";
 
 type Status = "loading" | "ready" | "error" | "unavailable";
@@ -26,7 +27,15 @@ export function useCatalogueFinish(workspaceId: string, field: FinishField, refe
   return result?.retry === retry || result?.material ? result?.material : undefined;
 }
 
-export default function KitchenViewport({ design, reset, workspaceId }: { design: KitchenDesign; reset: number; workspaceId: string }) {
+export default function KitchenViewport(props: { design: KitchenDesign; reset: number; workspaceId: string; preview?: (url:string|null)=>void }) {
+  const { design,workspaceId } = props;
+  if (design.layout==="gallery" && design.railProduct?.photoOnly) {
+    return <ProductPhoto key={design.railProduct.id} design={design} scope={workspaceId}/>;
+  }
+  return <RenderViewport {...props}/>;
+}
+
+function RenderViewport({ design, reset, workspaceId, preview }: { design: KitchenDesign; reset: number; workspaceId: string; preview?: (url:string|null)=>void }) {
   const container = useRef<HTMLDivElement>(null);
   const renderer = useRef<ReturnType<typeof mountKitchen> | null>(null);
   const [status, setStatus] = useState<Status>("loading");
@@ -34,7 +43,7 @@ export default function KitchenViewport({ design, reset, workspaceId }: { design
   const [samples, setSamples] = useState<number | null>(null);
   const [reload, setReload] = useState(0);
   const [textureRetry, setTextureRetry] = useState(0);
-  const { layout, room, cabinet, worktop, backsplash, floor, lighting, camera, catalogue } = design;
+  const { layout, railing, spare, room, cabinet, worktop, backsplash, floor, lighting, camera, catalogue } = design;
   const cabinetAsset = useCatalogueFinish(workspaceId, "cabinet", catalogue?.cabinet, textureRetry);
   const worktopAsset = useCatalogueFinish(workspaceId, "worktop", catalogue?.worktop, textureRetry);
   const backsplashAsset = useCatalogueFinish(workspaceId, "backsplash", catalogue?.backsplash, textureRetry);
@@ -48,10 +57,11 @@ export default function KitchenViewport({ design, reset, workspaceId }: { design
 
   useEffect(() => {
     try {
+      preview?.(null);
       const current = mountKitchen(container.current!, layout, (state: Status, labels: string[]) => {
         setStatus(state);
         setFailed(labels);
-      }, room);
+      }, room, railing, spare, preview);
       renderer.current = current;
       return () => {
         renderer.current = null;
@@ -62,7 +72,7 @@ export default function KitchenViewport({ design, reset, workspaceId }: { design
       // WebGL can be unavailable or disabled on an otherwise supported browser.
       queueMicrotask(() => setStatus("unavailable"));
     }
-  }, [layout, room, reload]);
+  }, [layout, railing, spare, room, reload, preview]);
 
   useEffect(() => {
     renderer.current?.assign({
@@ -72,18 +82,18 @@ export default function KitchenViewport({ design, reset, workspaceId }: { design
       floor: catalogue?.floor ? floorAsset ?? null : floorFinishes[floor],
       wall: catalogue?.wall ? wallAsset ?? null : wallFinish,
     });
-  }, [layout, room, reload, textureRetry, cabinet, worktop, backsplash, floor, catalogue, cabinetAsset, worktopAsset, backsplashAsset, floorAsset, wallAsset]);
-  useEffect(() => { renderer.current?.setLighting(lighting); }, [layout, room, reload, lighting]);
-  useEffect(() => { renderer.current?.setView(camera); }, [layout, room, reload, camera, reset]);
+  }, [layout, railing, spare, room, reload, textureRetry, cabinet, worktop, backsplash, floor, catalogue, cabinetAsset, worktopAsset, backsplashAsset, floorAsset, wallAsset]);
+  useEffect(() => { renderer.current?.setLighting(lighting); }, [layout, railing, spare, room, reload, lighting]);
+  useEffect(() => { renderer.current?.setView(camera); }, [layout, railing, spare, room, reload, camera, reset]);
 
   const missingFinishes = [
     ...failed,
-    ...unavailable.map(([field]) => `saved catalogue finish for ${finishGroups[field].label.toLowerCase()}`),
+    ...unavailable.map(([field]) => `saved catalogue finish for ${surfaceLabel(layout, field).toLowerCase()}`),
   ];
 
   return (
     <div className={styles.viewport}>
-      {!room && status === "ready" && !awaitingCatalogue && !unavailable.length && (
+      {status === "ready" && !awaitingCatalogue && !unavailable.length && (
         <div className={styles.photo}>
           {samples === -1 && <span role="alert">Photo mode unavailable on this device</span>}
           {samples !== null && samples >= 0 && <span>{samples === 0 ? "Preparing…" : samples === 128 ? "Photo ready" : samples + " / 128 samples"}</span>}
@@ -95,7 +105,7 @@ export default function KitchenViewport({ design, reset, workspaceId }: { design
       )}
       <div ref={container} className={styles.canvas} />
       {(status === "loading" || (awaitingCatalogue && status === "ready")) &&
-        <span className={styles.status} role="status">Loading kitchen finishes…</span>}
+        <span className={styles.status} role="status">Loading finishes…</span>}
       {(status === "error" || status === "unavailable" || unavailable.length > 0) && (
         <div className={styles.status} role="alert">
           {status === "unavailable" ? "The 3D preview is unavailable." : `Couldn’t load ${missingFinishes.join(", ")}.`}

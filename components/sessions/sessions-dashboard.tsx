@@ -1,5 +1,8 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
+import { SessionSale } from "./session-sale";
+import { SessionReminder } from "@/components/app/reminders";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Table, TableCell } from "@/components/ui/table";
@@ -43,7 +46,7 @@ import { SelectionSummary } from "@/components/sessions/selection-summary";
 import { SessionEstimates } from "@/components/sessions/session-estimates";
 import { apiFetch, workspaceFetch } from "@/lib/client-api";
 import { useQueueSessionStatus } from "@/components/app/session-sync";
-import { useInvalidateWorkspaceQueries, useSessionsQuery } from "@/lib/queries";
+import { queryKeys, useInvalidateWorkspaceQueries, useSessionsQuery } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import type {
   CustomerSession,
@@ -78,10 +81,11 @@ function EmptySessions() {
   />;
 }
 
-export function SessionsDashboard({ appUrl, initialStatus = "active", initialSessionId }: {
+export function SessionsDashboard({ appUrl, initialStatus = "active", initialSessionId, initialTab = "overview" }: {
   appUrl: string;
   initialStatus?: "active" | "all";
   initialSessionId?: string;
+  initialTab?: string;
 }) {
   const {
     data = null,
@@ -90,6 +94,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
     isPaused,
     refetch,
   } = useSessionsQuery();
+  const queries = useQueryClient();
   const invalidateWorkspaceQueries = useInvalidateWorkspaceQueries();
   const queueSessionStatus = useQueueSessionStatus();
   const { pushToast } = useToast();
@@ -186,6 +191,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
         body: JSON.stringify({ action, expectedAccess: session.public_access, expectedToken: session.share_token }),
       });
       setRevokeTarget(null);
+      void queries.invalidateQueries({queryKey: queryKeys.reminders});
       await refetch();
       pushToast({ tone: "success", title: `Customer link ${updated.public_access}` });
     } catch (error) {
@@ -285,7 +291,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                 </EmptyState>
               </div> : <Table stackOnTouch aria-label="Customer sessions" className="w-full desktop:min-w-[820px] border-collapse text-left">
                   <thead role="rowgroup">
-                    <tr role="row">{["Session / Project", "Customer", "Salesperson", "Selections", "Estimate", "Status", "Updated"].map((heading) =>
+                    <tr role="row">{["Session / Project", "Customer", "Salesperson", "Selections", "Sale", "Status", "Updated"].map((heading) =>
                       <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-(--vizora-table-cell-inline) py-2 text-caption font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
                     </tr>
                   </thead>
@@ -305,7 +311,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                         <TableCell label="Customer" className={cell}>{session.customer_name || "—"}</TableCell>
                         <TableCell label="Salesperson" className={cell}>{session.assigned_salesperson || "—"}</TableCell>
                         <TableCell label="Selections" className={cn(cell, "tabular-nums")}>{session.products.length} {session.products.length === 1 ? "item" : "items"}</TableCell>
-                        <TableCell label="Estimate" className={cn(cell, "text-[var(--ink-muted)]")}>—</TableCell>
+                        <TableCell label="Sale" className={cell}>{session.sale?.result === "won" ? "Won" : session.sale ? "Lost" : "—"}</TableCell>
                         <TableCell label="Status" className={cell}><Badge size="compact" variant={state.variant}>{state.label}</Badge></TableCell>
                         <TableCell label="Updated" className={cn(cell, "whitespace-nowrap text-[var(--ink-secondary)]")}>{formatDate(session.updated_at)}</TableCell>
                       </tr>;
@@ -342,6 +348,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
           </div>
           {selectedSession && <SessionDetail
             key={selectedSession.id}
+            initialTab={selectedSession.id === initialSessionId ? initialTab : "overview"}
             actionsRef={sessionActions}
             session={selectedSession}
             url={sessionUrl(selectedSession)}
@@ -388,6 +395,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
 }
 
 function SessionDetail({
+  initialTab,
   session,
   url,
   busyAction,
@@ -401,6 +409,7 @@ function SessionDetail({
   onArchive,
   onReopen,
 }: {
+  initialTab: string;
   session: CustomerSessionSummary;
   url: string;
   busyAction: string | null;
@@ -418,7 +427,7 @@ function SessionDetail({
     `Here is your Vizora showroom session: ${url}`,
   );
   const isBusy = Boolean(busyAction?.startsWith(`${session.id}:`));
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState(initialTab);
   const state = availability[session.status] ?? availability.archived;
   const published = session.public_access === "published";
   const summary = [
@@ -494,6 +503,8 @@ function SessionDetail({
 
         <TabsContent value="overview" className={panel}>
           <div className="grid gap-4">
+            {session.sale_version !== undefined && <SessionSale session={session} />}
+            {!session.sale && session.status === "active" && <SessionReminder id={session.id} name={session.customer_name || session.title} />}
             <section className={cn(card, "grid gap-3.5 p-4 shadow-[0_4px_16px_rgba(17,17,17,0.03)]")}>
               <h3 className={sectionLabel}>Session summary</h3>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
@@ -521,7 +532,7 @@ function SessionDetail({
         </TabsContent>
 
         <TabsContent value="estimates" className={panel}>
-          <SessionEstimates sessionId={session.id} vendorId={session.vendor_id} />
+          <SessionEstimates estimateRequest={session.estimateRequest} sessionId={session.id} vendorId={session.vendor_id} />
         </TabsContent>
       </Tabs>
       <footer className="flex shrink-0 items-center justify-between gap-2.5 border-t border-[var(--border-rule)] bg-[var(--bg-page)] px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

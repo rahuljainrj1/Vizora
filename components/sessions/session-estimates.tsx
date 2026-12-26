@@ -10,28 +10,28 @@ import { Card } from "@/components/ui/card";
 import { useSessionEstimates } from "./use-session-estimates";
 import { Button } from "@/components/ui/button";
 import { workspaceFetch } from "@/lib/client-api";
+import type { EstimateRequest } from "@/lib/types";
 import type { EstimateReference } from "@/lib/estimates/service";
 
-export function SessionEstimates({ sessionId, vendorId }: { sessionId: string; vendorId: string }) {
+export function SessionEstimates({ sessionId, vendorId, estimateRequest }: { sessionId: string; vendorId: string; estimateRequest?: EstimateRequest }) {
   const router = useRouter();
   const path = `/sessions/${sessionId}/estimates`;
   const api = `/api${path}`;
   const drafts = useSessionEstimates(sessionId, vendorId);
-  const request = useRef<number | null>(null);
+  const linked = estimateRequest && drafts.data?.find(d => d.request_event_id === estimateRequest.id);
   const active = useRef(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
 
-  async function create(revision: number) {
+  async function create(revision: number, requestId?: string) {
     if (active.current) return;
     active.current = true;
-    request.current ??= revision;
     setBusy(true);
     setFailure("");
     try {
       const estimate = await workspaceFetch<EstimateReference>(vendorId, api, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision: request.current }),
+        body: JSON.stringify({ revision, requestId }),
       });
       void drafts.refetch();
       router.push(`${path}/${estimate.id}`);
@@ -44,6 +44,22 @@ export function SessionEstimates({ sessionId, vendorId }: { sessionId: string; v
 
   return (
     <section aria-label="Estimates" className="grid gap-2">
+      {estimateRequest && <Card className="grid gap-3 border-accent p-4">
+        <div>
+          <h3 className="text-h4 font-semibold">Customer estimate request</h3>
+          <p className="text-caption text-body">{new Date(estimateRequest.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</p>
+        </div>
+        <ul className="grid max-h-56 gap-2 overflow-y-auto text-detail">
+          {estimateRequest.items.map(item => <li key={item.id} className="grid [overflow-wrap:anywhere]">
+            <strong>{item.name}</strong><span className="text-caption text-body">{[item.sku, item.finish].filter(Boolean).join(" · ")}</span>
+          </li>)}
+        </ul>
+        {linked ? <Button asChild><Link href={path + "/" + linked.id}>Open requested estimate</Link></Button> :
+          <Button disabled={!drafts.data || drafts.isError || drafts.isPaused || busy}
+            onClick={() => void create((drafts.data?.[0]?.revision ?? 0) + 1, estimateRequest.id)}>
+            Prepare requested estimate
+          </Button>}
+      </Card>}
       {drafts.isPaused && <p role="status" className="text-detail text-muted">Offline. Reconnect to check the latest estimates.</p>}
       {drafts.isPending && !drafts.isPaused && <p role="status" className="text-detail text-muted">Loading estimates…</p>}
       {drafts.isError && <ErrorState title="Couldn’t load estimates" description="Try loading the estimate list again." onRetry={() => void drafts.refetch()} />}
@@ -56,7 +72,7 @@ export function SessionEstimates({ sessionId, vendorId }: { sessionId: string; v
           )}
           <Button variant={drafts.data[0] ? "outline" : "default"} loading={busy}
             onClick={() => void create((drafts.data[0]?.revision ?? 0) + 1)}>
-            {failure ? "Retry estimate creation" : drafts.data[0] ? "Create New Draft" : "Create Estimate"}
+            {estimateRequest ? "New draft from confirmed items" : failure ? "Retry estimate creation" : drafts.data[0] ? "Create New Draft" : "Create Estimate"}
           </Button>
         </div>
       )}
@@ -79,7 +95,7 @@ export function SessionEstimates({ sessionId, vendorId }: { sessionId: string; v
                     <span className="flex flex-wrap items-center gap-2 text-detail font-semibold">
                       EST-{draft.estimate_number}
                       {index === 0 && <Badge variant="accent">Latest</Badge>}
-                      <Badge variant="outline" className="capitalize">{draft.status}</Badge>
+                      <Badge variant="outline" className="capitalize">{draft.status.replaceAll("_", " ")}</Badge>
                     </span>
                     <span className="text-caption text-muted">
                       Revision {draft.revision} · <time dateTime={draft.created_at}>

@@ -3,7 +3,10 @@ import { ArrowUpRight } from "lucide-react";
 import { WorkspacePage } from "@/components/app/workspace-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getShowroomInsights } from "@/lib/supabase/showroom-insights";
+import { insightStart, type InsightDays } from "@/lib/showroom-insights";
+import { teamPerformance } from "@/lib/owner-metrics";
+import { TeamReport } from "./team-report";
+import { getOverdueReminders, getShowroomInsights } from "@/lib/supabase/showroom-insights";
 import { requireVendorPage } from "@/lib/supabase/auth";
 
 const number = new Intl.NumberFormat("en-IN");
@@ -13,14 +16,23 @@ const share = (part?: number, whole?: number) =>
   part === undefined || !whole ? null : `${Math.round((part / whole) * 100)}%`;
 
 
-export default async function AnalyticsPage() {
+export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const context = await requireVendorPage();
-  const insights = await getShowroomInsights(context, 30, new Date()).catch(() => null);
+  const period = Number((await searchParams).days);
+  const days: InsightDays = period === 7 || period === 90 ? period : 30;
+  const bucket = days === 7 ? "day" : days === 30 ? "3 days" : "week";
+  const now = new Date();
+  const [insights, reminders] = await Promise.all([
+    getShowroomInsights(context, days, now).catch(() => null),
+    getOverdueReminders(context, now).catch(() => null),
+  ]);
+  const report = insights?.sessions.some(s => s.sale_version !== undefined)
+    ? teamPerformance(insights.sessions, reminders, insightStart(days, now), now, days) : null;
 
   const metrics = [
-    { label: "Sessions started", value: insights?.started, note: "Last 30 days" },
-    { label: "Sessions viewed", value: insights?.viewed, note: share(insights?.viewed, insights?.started), of: "of started" },
-    { label: "Sessions with interest", value: insights?.interested, note: share(insights?.interested, insights?.viewed), of: "of viewed" },
+    { label: "Sessions started", value: insights?.started, note: `Last ${days} days` },
+    { label: "New sessions opened", value: insights?.newlyViewed, note: share(insights?.newlyViewed, insights?.started), of: "of new sessions" },
+    { label: "Opened with interest", value: insights?.newlyInterested, note: share(insights?.newlyInterested, insights?.newlyViewed), of: "of new sessions opened" },
     { label: "Active sessions", value: insights?.active, note: "Open right now" },
   ];
 
@@ -38,9 +50,14 @@ export default async function AnalyticsPage() {
 
           <div>
             <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Analytics</h2>
-            <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Showroom conversion velocity, deal size, and product selection trends.</p>
+            <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Interest includes shortlists, notes, discussions and estimate activity.</p>
           </div>
 
+          <nav aria-label="Reporting period" className="flex flex-wrap gap-2">
+            {[7,30,90].map(n => <Button key={n} asChild size="chip" variant={days === n ? "ink" : "outline"}>
+              <Link href={`/analytics?days=${n}`} aria-current={days === n ? "page" : undefined}>{n} days</Link>
+            </Button>)}
+          </nav>
         </header>
 
         {!insights && (
@@ -49,7 +66,7 @@ export default async function AnalyticsPage() {
           </p>
         )}
 
-        <dl aria-label="Showroom analytics summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <dl aria-label="Showroom analytics summary" className="grid grid-cols-2 gap-3 desktop:grid-cols-4">
           {metrics.map(({ label, value, note, of }) => (
             <Card key={label} className="min-w-0 p-4 sm:p-5">
               <dt className="text-caption font-medium text-muted">{label}</dt>
@@ -62,11 +79,12 @@ export default async function AnalyticsPage() {
             </Card>
           ))}
         </dl>
+        {report && <TeamReport key={days} report={report} days={days} unavailable={!reminders} />}
 
         <div className="grid gap-4 xl:grid-cols-2">
           <Card>
             <CardHeader className="border-b border-hairline p-4 sm:px-5 sm:py-4">
-              <CardTitle className="text-detail">Session activity</CardTitle>
+              <CardTitle className="text-detail">Session activity · All sessions</CardTitle>
             </CardHeader>
             <CardContent className="p-4 sm:p-5">
               {hasActivity ? (
@@ -74,13 +92,13 @@ export default async function AnalyticsPage() {
                   <div className="mb-4 flex gap-4 text-caption text-muted">
                     <span className="inline-flex items-center gap-2"><i className="size-2 rounded-sm bg-ink/25" />Started</span>
                     <span className="inline-flex items-center gap-2"><i className="size-2 rounded-sm bg-accent" />Viewed</span>
-                    <span className="ml-auto tabular-nums">Peak {number.format(peak)} a day</span>
+                    <span className="ml-auto tabular-nums">Peak {number.format(peak)} per {bucket}</span>
                   </div>
                   <div className="relative">
                     <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid grid-rows-4">
                       {[0, 1, 2, 3].map(i => <div key={i} className="border-t border-hairline" />)}
                     </div>
-                    <ul aria-label="Daily session activity" className="relative flex h-48 items-end gap-1 border-b border-hairline">
+                    <ul aria-label={`Session activity per ${bucket}`} className="relative flex h-48 items-end gap-1 border-b border-hairline">
                       {trend.map(b => (
                         <li
                           key={b.date}
@@ -102,7 +120,7 @@ export default async function AnalyticsPage() {
               ) : (
                 <p className="text-detail text-muted">
                   {insights ? (
-                    <>No sessions yet. <Link className="font-medium text-ink underline underline-offset-2" href="/sessions">Start a session</Link> and share it with a customer to see activity here.</>
+                    <>No activity in the last {days} days. <Link className="font-medium text-ink underline underline-offset-2" href="/sessions">Start a session</Link> and share it with a customer to see activity here.</>
                   ) : "Activity is unavailable."}
                 </p>
               )}
@@ -113,7 +131,7 @@ export default async function AnalyticsPage() {
             <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-hairline p-4 sm:px-5 sm:py-4">
               <div>
                 <CardTitle className="text-detail">Most shortlisted products</CardTitle>
-                <p className="mt-1 text-caption text-muted">Number of customer sessions that shortlisted each product</p>
+                <p className="mt-1 text-caption text-muted">Sessions with a shortlist or selection update in the last {days} days</p>
               </div>
               <Button asChild variant="ghost" size="sm">
                 <Link href="/products">Products <ArrowUpRight size={14} aria-hidden="true" /></Link>

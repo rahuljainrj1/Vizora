@@ -37,7 +37,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/sess
     if (contentLength > 16_384) throw new VendorAccessError("Customer action is too large.", 413);
     const input = sessionEventSchema.safeParse(await request.json().catch(() => null));
     if (!input.success) throw new VendorAccessError("Invalid customer action.", 422);
-    if (input.data.eventType === "note_added") {
+    if (input.data.eventType === "note_added" || input.data.eventType === "estimate_requested") {
       const rate = await consumePublicSessionLimit(token.slice(0, 128), clientAddress(request.headers), "note");
       if (!rate.allowed) return rateLimitedResponse(rate.retryAfter);
     }

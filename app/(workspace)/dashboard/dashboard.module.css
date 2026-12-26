@@ -34,7 +34,7 @@
 .chart { height:196px; display:flex; align-items:stretch; justify-content:space-between; gap:5px; list-style:none; padding:12px 2px 0; border-bottom:1px solid var(--chart-grid); background:repeating-linear-gradient(to bottom, var(--chart-grid) 0 1px, transparent 1px 42px); }
 .chart li { position:relative; min-width:0; flex:1; display:flex; justify-content:center; align-items:stretch; }
 .barPair { width:100%; height:100%; display:flex; justify-content:center; align-items:flex-end; gap:3px; }
-.barPair i { display:block; width:min(18px,38%); min-height:2px; border-radius:4px 4px 1px 1px; background:var(--chart-mint); }
+.barPair i { display:block; width:min(18px,38%); border-radius:4px 4px 1px 1px; background:var(--chart-mint); }
 .barPair i+i { width:min(7px,20%); background:var(--chart-taupe); }
 .chart small { position:absolute; bottom:-22px; white-space:nowrap; color:var(--ink-secondary); font-size: var(--vizora-text-micro); }
 .empty { padding:22px 0; color:var(--ink-secondary); font-size: var(--vizora-text-detail); }
@@ -115,4 +115,129 @@
   .sessionRow :global([data-slot="badge"]) { grid-area: state; }
   .sessionRow time { grid-area: updated; justify-self: end; }
   .sessionRow > svg { grid-area: arrow; }
+}
+
+.filters, .task, .product {
+  padding: var(--vizora-space-3) var(--vizora-card-padding);
+  font-size: var(--vizora-text-detail);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vizora-space-2);
+  padding-block: var(--vizora-space-3);
+  border-bottom: 1px solid var(--border-rule);
+}
+.columns, .task {
+  display: grid;
+  grid-template-columns: var(--vizora-space-8) minmax(0, 1.15fr) minmax(0, 1fr) 8.5rem;
+  gap: var(--vizora-space-3);
+  align-items: center;
+}
+.task:hover, .task:focus-visible { background: var(--bg-row-selected); }
+.task:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: -2px; }
+.symbol {
+  display: grid;
+  place-items: center;
+  width: var(--vizora-space-8);
+  height: var(--vizora-space-8);
+  background: var(--bg-chip);
+  border-radius: var(--vizora-radius-chip);
+}
+.identity, .reason { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.task small { color: var(--ink-secondary); font-size: var(--vizora-text-caption); }
+.next { display: flex; gap: var(--vizora-space-1); align-items: center; font-weight: var(--vizora-weight-semibold); }
+.track { margin-top: var(--vizora-space-2); background: var(--bg-chip); border-radius: var(--vizora-radius-pill); }
+.track span { display: block; height: 6px; background: var(--chart-taupe); border-radius: inherit; }
+.lowerCard, .chartCard { container-type: inline-size; }
+.lowerHeader { flex-wrap: wrap; }
+
+.filterCount, .rank {
+  font-size: var(--vizora-text-caption);
+  font-variant-numeric: tabular-nums;
+}
+.filterCount { opacity: .85; }
+.rank { color: var(--ink-secondary); }
+.columns {
+  padding: var(--vizora-space-2) var(--vizora-card-padding);
+  background: var(--bg-chip);
+  color: var(--body);
+  font-size: var(--vizora-text-caption);
+  font-weight: var(--vizora-weight-medium);
+  border-bottom: 1px solid var(--border-rule);
+}
+.columns > :first-child { grid-column: 2; }
+.columns > :last-child, .next { justify-self: end; }
+.identity, .reason { gap: var(--vizora-space-1); }
+.identity strong {
+  font-size: var(--vizora-text-reading);
+  font-weight: var(--vizora-weight-semibold);
+  color: var(--ink-primary);
+}
+.identity small:empty { display: none; }
+.reason > span { font-weight: var(--vizora-weight-medium); }
+.symbol[data-priority="0"] { background: var(--status-info-bg); color: var(--status-info-ink); }
+.symbol[data-priority="1"], .symbol[data-priority="2"] { background: var(--accent-soft); color: var(--ink-primary); }
+.next { color: var(--ink-primary); font-size: var(--vizora-text-action); }
+.next svg { flex: none; color: var(--accent); }
+.task:is(:hover,:focus-visible) .next { text-decoration: underline; text-underline-offset: 3px; }
+.metricValue { font-variant-numeric: tabular-nums; }
+@container (width < 580px) {
+  .columns { display: none; }
+  .task {
+    grid-template-columns: var(--vizora-space-8) minmax(0, 1fr) auto;
+    grid-template-areas: "icon name action" "icon reason action";
+    gap: var(--vizora-space-1) var(--vizora-space-3);
+  }
+  .symbol { grid-area: icon; align-self: start; }
+  .identity { grid-area: name; }
+  .reason {
+    grid-area: reason;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--vizora-space-2);
+  }
+  .next { grid-area: action; }
+}
+@container (width < 481px) {
+  .filters, .task, .product { padding-inline: var(--vizora-space-3); }
+  .task {
+    grid-template-columns: var(--vizora-space-8) minmax(0, 1fr);
+    grid-template-areas: "icon name" "icon reason" ". action";
+  }
+  .next {
+    justify-self: start;
+    margin-top: var(--vizora-space-1);
+  }
+}
+
+.metricCard[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.metricCard:enabled { cursor: pointer; }
+.metricCard .metricValue { overflow-wrap: anywhere; max-width: 100%; }
+.metricCard .metricContext { margin-top: auto; color: var(--body); }
+
+.taskRow { display: flex; align-items: center; }
+.taskRow .task { min-width: 0; flex: 1; }
+.taskRow > button { width: 4rem; flex: none; margin-right: var(--vizora-card-padding); }
+.columns[data-completion="true"] { margin-right: calc(4rem + var(--vizora-card-padding)); }
+.taskRow > .scheduleAction { width: var(--vizora-touch-size); margin-right: var(--vizora-space-1); }
+.columns[data-schedule="true"] { margin-right: calc(4rem + var(--vizora-card-padding) + var(--vizora-touch-size) + var(--vizora-space-1)); }
+@container (width < 730px) {
+  .columns[data-completion="true"] { display: none; }
+  .taskRow:has(button) .task {
+    grid-template-columns: var(--vizora-space-8) minmax(0, 1fr);
+    grid-template-areas: "icon name" "icon reason" ". action";
+    gap: var(--vizora-space-1) var(--vizora-space-2);
+  }
+  .taskRow:has(button) .symbol { grid-area: icon; align-self: start; }
+  .taskRow:has(button) .identity { grid-area: name; }
+  .taskRow:has(button) .reason { grid-area: reason; }
+  .taskRow:has(button) .next { grid-area: action; justify-self: start; }
+}
+@container (width < 420px) {
+  .taskRow:has(.scheduleAction) { display: grid; grid-template-columns: 1fr auto; }
+  .taskRow:has(.scheduleAction) .task { grid-column: 1 / -1; padding-bottom: var(--vizora-space-1); }
+  .taskRow:has(.scheduleAction) > button { margin-bottom: var(--vizora-space-2); }
+  .taskRow > .scheduleAction { justify-self: end; }
 }

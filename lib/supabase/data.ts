@@ -1,4 +1,4 @@
-import { selectionEventTypes, sessionAccessSchema } from "@/lib/schemas/session";
+import { requestedIds, requestedItems, selectionEventTypes, sessionAccessSchema } from "@/lib/schemas/session";
 import type { z } from "zod";
 import { readAll } from "./read-all";
 import { customerDecisionSchema, type CustomerDecision } from "@/lib/estimates/selection";
@@ -503,7 +503,7 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
     client.from("session_products").select("*").eq("vendor_id", vendor.id).order("sort_order"),
     readAll<SessionEvent>((from, to) => client.from("session_events").select("*")
       .eq("vendor_id", vendor.id)
-      .in("event_type", [...selectionEventTypes, "session_opened", "revisit"])
+      .in("event_type", [...selectionEventTypes, "session_opened", "revisit", "estimate_requested"])
       .order("selection_version", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false }).order("id", { ascending: false })
       .range(from, to).returns<SessionEvent[]>()),
@@ -536,12 +536,16 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
         .map((item) => productById.get(item.product_id))
         .filter((product): product is ProductWithImages => Boolean(product));
       const sessionEvents = eventsBySession.get(session.id) ?? [];
+      const request = sessionEvents.find(event => event.event_type === "estimate_requested");
+      const items = request && requestedItems.safeParse(getRecordMetadata(request.metadata).items);
       // Replay oldest first so the latest customer choice wins.
       const state = getSessionInteractionState(sessionEvents.slice().reverse());
 
       return {
         ...session,
         products,
+        estimateRequest: request && items?.success
+          ? { id: request.id, createdAt: request.created_at, items: items.data } : undefined,
         shortlisted_product_ids: state.shortlistedProductIds,
         discussed_product_ids: state.discussedProductIds,
         revisit_count: sessionEvents.filter(
@@ -751,6 +755,8 @@ async function getSharedVendor(client: SupabaseAdmin, vendorId: string) {
 }
 
 type PublicSessionState = {
+  canRequestEstimate?: boolean;
+  requestedProductIds?: string[];
   id: string;
   vendor_id: string;
   title: string;
@@ -785,6 +791,8 @@ function publicSelection(session: PublicSessionState) {
     event.event_type === "comparison_changed" || event.event_type === "compare_opened");
   const comparisonIds = latestComparison ? getRecordMetadata(latestComparison.metadata).compareIds : [];
   return {
+    canRequestEstimate: session.canRequestEstimate,
+    requestedProductIds: session.requestedProductIds,
     selectionVersion: session.selectionVersion,
     shortlistedProductIds: state.shortlistedProductIds,
     discussedProductIds: state.discussedProductIds,
@@ -839,6 +847,21 @@ export async function recordCustomerSessionEvent(token: string, input: SessionEv
   if (!isCustomerToken(token)) throw new VendorAccessError("This customer link is unavailable.", 404);
   const client = getSupabaseAdmin();
   const { eventType, productId, visitorKey } = input;
+  if (eventType === "estimate_requested") {
+    const ids = requestedIds.safeParse(input.metadata.productIds);
+    if (!ids.success || input.expectedVersion === undefined || productId != null) {
+      throw new VendorAccessError("Check the products in your request.", 422);
+    }
+    const { data, error } = await client.rpc("request_session_estimate", {
+      p_token: token, p_request_id: input.requestId, p_expected_version: input.expectedVersion,
+      p_ids: ids.data.sort(),
+    });
+    if (error?.code === "PT404") throw new VendorAccessError("This session is unavailable.", 404);
+    if (error?.code === "PT409" || error?.code === "PT422") throw new VendorAccessError("Review the latest selections.", 409);
+    assertNoError(error);
+    if (!Number.isInteger(data)) throw new Error("Missing request receipt");
+    return { requestId: input.requestId, selectionVersion: data as number };
+  }
   const metadata: Record<string, unknown> = visitorKey ? { visitorKey } : {};
   const compareIds = eventType === "compare_opened" || eventType === "comparison_changed"
     ? input.metadata.compareIds : undefined;

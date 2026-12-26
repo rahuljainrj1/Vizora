@@ -11,6 +11,9 @@ import type { CustomerSessionSummary, SessionActivityEvent } from "@/lib/types";
 import { useSessionEstimates } from "./use-session-estimates";
 
 const activityLabels: Record<SessionActivityEvent["event_type"], string> = {
+  estimate_accepted: "Estimate accepted",
+  estimate_changes_requested: "Estimate changes requested",
+  estimate_requested: "Estimate requested",
   session_opened: "Session opened",
   product_viewed: "Product viewed",
   product_shortlisted: "Shortlist updated",
@@ -36,7 +39,7 @@ function customerActivity(session: CustomerSessionSummary, events: SessionActivi
   return events.map((event) => ({
     id: event.id,
     label: activityLabels[event.event_type],
-    note: event.event_type === "note_added" ? event.note ?? undefined : undefined,
+    note: event.event_type === "note_added" || event.event_type === "estimate_changes_requested" ? event.note ?? undefined : undefined,
     at: event.created_at,
     detail: [event.product_id && names.get(event.product_id), "Customer link"].filter(Boolean).join(" · "),
   }));

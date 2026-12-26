@@ -20,5 +20,5 @@ export function isOwnerOnlyWorkspacePath(pathname: string) {
 }
 
 export function isSalesWorkspacePath(pathname: string) {
-  return pathname === "/sessions" || pathname.startsWith("/sessions/");
+  return pathname === "/dashboard" || pathname === "/sessions" || pathname.startsWith("/sessions/");
 }

@@ -1,8 +1,11 @@
 "use client";
 
+import { RailPicker, useRails, linkedRail } from "./rail-picker";
+import styles from "./studio.module.css";
+import { systems, partLabels } from "@/lib/kitchen-rendering/railings";
 import { Radio } from "@/components/ui/radio";
 import { buttonVariants, FilterPill } from "@/components/ui/button";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import { Columns2, RotateCcw } from "lucide-react";
 import { Label } from "@/components/ui/label";
@@ -13,7 +16,7 @@ import type { CatalogueReference } from "@/lib/product-assets/materials";
 import { captureSelection } from "./material-snapshots";
 import { CatalogueFinishes } from "./catalogue-finishes";
 import {
-  cameraPresets, cameraSchema, defaultFinishes, designSchema, finishFields, finishGroups, layouts, photoLayoutLabel,
+  viewLabels, surfaceLabel, cameraSchema, defaultFinishes, designSchema, finishFields, finishGroups, layouts, photoLayoutLabel,
   lightingPresets, lightingSchema, selectFinish, type FinishField, type KitchenDesign,
 } from "./designs";
 
@@ -60,16 +63,47 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
   const [presenting, setPresenting] = useState(present);
   const [design, setDesign] = useState(initialDesign);
   const [surface, setSurface] = useState<FinishField>("cabinet");
-  const [showCatalogue, setShowCatalogue] = useState(true);
+  const [showCatalogue, setShowCatalogue] = useState(initialDesign.layout !== "gallery");
+  const inventory = useRails(workspaceId,design.layout==="gallery");
+  const preview = useRef<string|null>(null);
+  const onPreview = useCallback((url:string|null)=>{ preview.current=url; },[]);
+  const options = design.options ?? [];
+  const [activeOption, setActiveOption] = useState(-1);
+  const gallery = design.layout==="gallery";
+  const photoOnly = design.layout==="gallery" && !!design.railProduct?.photoOnly;
+  function optionLabel(item:KitchenDesign) {
+    if(item.layout==="gallery")return item.railProduct?.sku || item.spare || item.railing || "CBP-01";
+    return item.catalogue?.cabinet?.snapshot?.name || finishGroups.cabinet.finishes[item.cabinet].label;
+  }
+  function withLink(item:KitchenDesign) {
+    if(item.layout!=="gallery" || item.railProduct)return item;
+    const sku=item.spare || item.railing || "CBP-01";
+    const matches=inventory?.products.filter(p=>p.sku===sku && p.documentId && (!item.spare || p.parent===(item.railing || "CBP-01")));
+    if(matches?.length!==1)return item;
+    return {...item,railProduct:linkedRail(matches[0]).railProduct};
+  }
+  function restoreOption(index:number){
+    setDesign({...options[index],options,preview:undefined,name:design.name,id:design.id});
+    setActiveOption(index);
+    setComparison(null);
+    setShowOriginal(false);
+    setFeedback(null);
+  }
   const [reset, setReset] = useState(0);
   const [comparison, setComparison] = useState<KitchenDesign | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
+  const displayed = showOriginal && comparison ? comparison : design;
   const [applying, setApplying] = useState(false);
   const applyingRequest = useRef<AbortController | null>(null);
   useEffect(() => () => applyingRequest.current?.abort(), []);
   const [feedback, setFeedback] = useState<{ message: string; error: boolean } | null>(null);
 
   function updateDesign(values: Partial<KitchenDesign>) {
+    setActiveOption(-1);
+    if ("railProduct" in values || "layout" in values) {
+      setShowOriginal(false);
+      setComparison(null);
+    }
     setDesign((current) => ({ ...current, ...values }));
     setFeedback(null);
   }
@@ -78,6 +112,7 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
     if (applyingRequest.current) return;
     const controller = new AbortController();
     applyingRequest.current = controller;
+    setActiveOption(-1);
     setApplying(true);
     setFeedback(null);
     try {
@@ -99,7 +134,11 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (applyingRequest.current || showOriginal) return;
-    const result = designSchema.safeParse(design);
+    if (gallery && design.railProduct && !inventory?.products.some(row=>row.id===design.railProduct?.id && row.sku===design.railProduct?.sku)) {
+      setFeedback({message:"Check the linked product before saving. It could not be verified in this workspace.",error:true});
+      return;
+    }
+    const result = designSchema.safeParse(withLink(design));
     if (!result.success) {
       setFeedback({ message: result.error.issues[0].message, error: true });
       return;
@@ -118,20 +157,37 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
 
   return (
     <section className="vizora-reference-controls flex min-h-[calc(100dvh-var(--vizora-header-inset))] flex-col bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)] desktop:h-[calc(100dvh-var(--vizora-header-inset))]">
-      <h1 className="sr-only">Kitchen editor</h1>
-      <div className="flex min-h-0 flex-1 flex-col desktop:flex-row">
-        <section aria-label="Kitchen preview" className="relative flex min-w-0 flex-1 flex-col bg-[#e3ddd2]">
-          <div className="relative min-h-[max(19rem,48dvh)] flex-1 desktop:min-h-0">
-            <KitchenViewport workspaceId={workspaceId} reset={reset} design={showOriginal && comparison
-              ? { ...comparison, layout: design.layout, room: design.room, camera: design.camera, lighting: design.lighting } : design} />
+      <h1 className="sr-only">Design Studio</h1>
+      <div className={styles.workspace}>
+        <section aria-label={design.layout === "gallery" ? "Railing preview" : "Kitchen preview"} className={styles.stage}>
+          <div className={styles.toolbar}>
+            <div className={styles.pills}>
+              {options.map((option,i)=><button key={i} type="button" aria-pressed={i===activeOption} disabled={applying} onClick={()=>restoreOption(i)}>
+                {String.fromCharCode(65+i)} · {optionLabel(option)}
+              </button>)}
+              {options.length<4 && <button type="button" disabled={applying || showOriginal} onClick={()=>{
+                const copy=withLink({...design,preview:photoOnly ? undefined : preview.current ?? undefined,options:undefined});
+                setDesign({...design,options:[...options,copy]});setActiveOption(options.length);
+              }}>+ Keep option</button>}
+            </div>
+            <span>{options.length} / 4 options</span>
+          </div>
+          <div className={styles.frame}>
+            <KitchenViewport workspaceId={workspaceId} reset={reset} design={showOriginal ? {...design,cabinet:displayed.cabinet,worktop:displayed.worktop,backsplash:displayed.backsplash,wall:displayed.wall,floor:displayed.floor,catalogue:displayed.catalogue} : design} preview={onPreview} />
+            {!comparison && <div className={styles.badge}><i/>{gallery?"Gallery":"Kitchen"} · {optionLabel(displayed)}</div>}
+            {!photoOnly && <button className={styles.chip} type="button" onClick={()=>{setShowCatalogue(!!design.catalogue?.[surface]);document.querySelector('[aria-label="Surface"]')?.scrollIntoView({block:"center"});}}>
+              {!displayed.catalogue?.[surface] && <span style={{backgroundImage:'url("'+(finishGroups[surface].finishes as Record<string,{maps:{albedo:string}}>)[displayed[surface]].maps.albedo+'")'}}/>}
+              <span>{displayed.catalogue?.[surface]?.snapshot?.name || (finishGroups[surface].finishes as Record<string,{label:string}>)[displayed[surface]].label}
+              <small>{surfaceLabel(design.layout,surface)}</small></span>
+            </button>}
             {comparison && <span className="absolute left-3 top-3 inline-flex items-center rounded-3xl border border-[var(--border-card)] bg-[var(--bg-surface)] px-[9px] py-0.5 text-caption font-semibold text-[var(--ink-secondary)]">
               {showOriginal ? "Original finishes" : "Current finishes"}
             </span>}
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2 border-t border-[var(--border-card)] bg-[var(--bg-surface)] p-2.5" aria-label="View controls" role="group">
+          <div className={styles.controls} hidden={photoOnly} aria-label="View controls" role="group">
             <Label htmlFor="kitchen-view" className="sr-only">Camera view</Label>
             <Select id="kitchen-view" className={cn(fieldPill, "w-auto min-w-36")} value={design.camera} onChange={(event) => updateDesign({ camera: cameraSchema.parse(event.target.value) })}>
-              {Object.entries(cameraPresets).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              {Object.entries(viewLabels(design.layout, design.spare)).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </Select>
             <button type="button" title="Reset view" aria-label="Reset view" className={cn(btnSecondary, "w-[34px] px-0")} onClick={() => {
               updateDesign({ camera: "main" });
@@ -159,9 +215,20 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
               }}>Restore original finishes</button>
             </>}
           </div>
+          <div className={styles.strip}>
+            {options.map((option,i)=><div key={i} data-active={i===activeOption}>
+              <button type="button" disabled={applying} onClick={()=>restoreOption(i)}>
+                {!option.railProduct?.photoOnly && <span className={styles.sample} style={{backgroundImage:'url("'+(option.preview || finishGroups.cabinet.finishes[option.cabinet].maps.albedo)+'")'}}/>}
+                <strong>{optionLabel(option)}</strong>
+                <small>{option.railProduct?.photoOnly ? "Supplier image" : [finishGroups.worktop.finishes[option.worktop].label,lightingPresets[option.lighting]].join(" · ")}</small>
+              </button>
+              <button type="button" aria-label={"Remove option "+(i+1)} onClick={()=>updateDesign({options:options.filter((_,j)=>i!==j)})}>×</button>
+            </div>)}
+            {!options.length && <span>Keep up to four combinations, then save your design.</span>}
+          </div>
         </section>
 
-        <form id="kitchen-design" onSubmit={save} className="flex shrink-0 flex-col gap-5 border-t border-[var(--border-card)] bg-[var(--bg-surface)] p-5 desktop:w-[min(40%,20rem)] desktop:overflow-y-auto desktop:border-l desktop:border-t-0">
+        <form id="kitchen-design" onSubmit={save} className={styles.inspector}>
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={btnAccent} disabled={applying || showOriginal}>Save design</button>
             <button type="button" className={btnSecondary} disabled={applying || showOriginal} onClick={() => setPresenting(true)}>Present</button>
@@ -177,12 +244,33 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
               {Object.entries(layouts).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </Select>
           </div>}
+          {gallery && <RailPicker inventory={inventory} design={withLink(design)} change={updateDesign}/>}
+          {gallery && <details className={styles.reference}><summary>3D catalogue references</summary><div className="grid gap-2">
+            <Label htmlFor="system" className={fieldLabel}>Railing system</Label>
+            <Select id="system" className={cn(fieldPill, "w-full desktop:h-[34px]")}
+              value={design.railing ?? "CBP-01"} onChange={e => updateDesign({
+                railProduct:undefined, railing: designSchema.shape.railing.parse(e.target.value), spare: undefined, camera: "main",
+              })}>
+              {Object.entries(systems).map(([code, item]) => <option key={code} value={code}>{item.supplier} · {code}</option>)}
+            </Select>
+            <Label htmlFor="spare" className={fieldLabel}>Assembly or spare part</Label>
+            <Select id="spare" className={cn(fieldPill, "w-full desktop:h-[34px]")}
+              value={design.spare ?? ""} onChange={e => updateDesign({railProduct:undefined, spare: e.target.value || undefined, camera: "main"})}>
+              <option value="">Complete railing</option>
+              {systems[design.railing ?? "CBP-01"].parts.map((sku,i) =>
+                <option key={sku} value={sku}>{partLabels[i]} · {sku}</option>)}
+            </Select>
+            <p className="text-caption text-[var(--ink-secondary)]">
+              Catalogue p. {systems[design.railing ?? "CBP-01"].page} · Reconstructed for visualisation. Verify dimensions before fabrication.
+            </p>
+          </div></details>}
+          {!photoOnly && <>
           <div className="grid gap-3 border-t border-[var(--border-rule)] pt-4">
             <h2 className={sectionLabel}>Materials</h2>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Surface">
               {finishFields.map((field) => (
                 <FilterPill key={field} active={field === surface} onClick={() => setSurface(field)}>
-                  {finishGroups[field].label}
+                  {surfaceLabel(design.layout, field)}
                 </FilterPill>
               ))}
             </div>
@@ -193,11 +281,12 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
             {showCatalogue ? (
               <CatalogueFinishes key={surface} surface={surface} selected={design.catalogue?.[surface]}
                 pending={applying || showOriginal} onSelect={applyCatalogue} />
-            ) : <fieldset disabled={applying || showOriginal} className="grid gap-1.5">
-              <legend className="sr-only">{finishGroups[surface].label} finish</legend>
+            ) : <fieldset disabled={applying || showOriginal} className={styles.swatches}>
+              <legend className="sr-only">{surfaceLabel(design.layout, surface)} finish</legend>
               {Object.entries(finishGroups[surface].finishes).map(([id, finish]) => (
                 <label key={id} className="flex cursor-pointer items-center gap-2.5 rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-2 text-label transition-colors hover:border-[var(--border-input)] motion-reduce:transition-none has-checked:border-[var(--accent-tan)] has-checked:ring-1 has-checked:ring-[var(--accent-tan)]">
                   <Radio name={surface} value={id} checked={!design.catalogue?.[surface] && design[surface] === id} onChange={() => {
+                    setActiveOption(-1);
                     setDesign((current) => selectFinish(current, surface, id));
                     setFeedback(null);
                   }} />
@@ -217,21 +306,23 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
           </div>
           <section aria-label="Design selection summary" className="grid gap-3 border-t border-[var(--border-rule)] pt-4">
             <h2 className={sectionLabel}>Selected finishes</h2>
+            {gallery && <p className="text-detail">{optionLabel(displayed)} · {withLink(displayed).railProduct ? "Catalogue selection":"3D reference"}</p>}
             <dl className="grid gap-3.5 text-detail">
               {finishFields.map((field) => {
-                const visibleDesign = showOriginal && comparison ? comparison : design;
+                const visibleDesign = displayed;
                 const selection = visibleDesign.catalogue?.[field];
                 const snapshot = selection?.snapshot;
                 const finishes = finishGroups[field].finishes as Record<string, { label: string }>;
                 return (
                   <div key={field} className="grid gap-1">
-                    <dt className="text-caption text-[var(--ink-muted)]">{finishGroups[field].label}</dt>
+                    <dt className="flex justify-between text-caption text-[var(--ink-muted)]">{surfaceLabel(design.layout, field)}
+                    <button type="button" className="underline" onClick={event=>{setSurface(field);setShowCatalogue(!!selection);event.currentTarget.form?.querySelector('[aria-label="Surface"]')?.scrollIntoView({block:"center"});}}>Replace</button></dt>
                     <dd className="flex items-center justify-between gap-2">
                       <span className="min-w-0 break-words font-medium text-[var(--ink-primary)]">{snapshot
                         ? [snapshot.name, snapshot.variant, `SKU ${snapshot.sku}`].filter(Boolean).join(" · ")
                         : selection ? `Saved product ${selection.productId}` : finishes[visibleDesign[field]].label}</span>
                       {selection && <button type="button" className={cn(btnChip, "shrink-0")} disabled={applying || showOriginal}
-                        aria-label={`Clear ${finishGroups[field].label} selection`}
+                        aria-label={`Clear ${surfaceLabel(design.layout, field)} selection`}
                         onClick={() => {
                           setDesign((current) => selectFinish(current, field, defaultFinishes[field]));
                           setFeedback(null);
@@ -241,7 +332,7 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
                 );
               })}
             </dl>
-          </section>
+          </section></>}
           {applying && <p className="text-detail text-[var(--ink-secondary)]" role="status">Preparing catalogue finish…</p>}
           {feedback && (
             <p role={feedback.error ? "alert" : "status"}

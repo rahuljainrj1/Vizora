@@ -33,6 +33,8 @@ export const sessionEventReceiptSchema = z.object({
 
 export const publicSelectionSchema = z.object({
   selectionVersion: z.number().int().nonnegative(),
+  canRequestEstimate: z.boolean().optional(),
+  requestedProductIds: z.array(z.uuid()).optional(),
   shortlistedProductIds: z.array(z.string()),
   discussedProductIds: z.array(z.string()),
   decisionsByProduct: z.record(z.string(), customerDecisionSchema),
@@ -40,10 +42,18 @@ export const publicSelectionSchema = z.object({
   comparisonProductIds: z.array(z.string()),
 });
 
+export const requestedIds = z.array(z.uuid()).min(1).max(300)
+  .refine(ids => new Set(ids).size === ids.length);
+
+export const requestedItems = z.array(z.object({
+  id: z.uuid(), name: z.string(), sku: z.string().nullable(), finish: z.string().nullable(),
+})).min(1).max(300);
+
 export const sessionEventSchema = z.object({
   requestId: z.uuid(),
   expectedVersion: z.number().int().nonnegative().optional(),
   eventType: z.enum([
+    "estimate_requested",
     "session_opened",
     "product_viewed",
     "product_shortlisted",

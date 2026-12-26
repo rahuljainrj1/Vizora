@@ -62,6 +62,10 @@ export type Worksheet = { pricing: Pricing; lines: EstimateLine[] };
 export type Estimate = {
   id: string;
   estimate_number: number;
+  quote_token?: string | null;
+  responded_at?: string | null;
+  change_request?: string | null;
+  revised_from?: string | null;
   session_id: string;
   revision: number;
   status: string;

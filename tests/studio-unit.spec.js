@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { BoxGeometry, Raycaster, Texture, TextureLoader, Vector3 } from "three";
+import { Box3, BoxGeometry, Raycaster, Texture, TextureLoader, Vector3 } from "three";
 import { catalogueOptions } from "../lib/product-assets/catalogue-materials";
 import { cabinetFinishes, materialAssetSchema, supportsSurface, worktopFinishes } from "../lib/product-assets/materials";
 import { fitPhotoRoom, photoRoomSchema } from "../lib/kitchen-rendering/photo-layout";
@@ -83,7 +83,8 @@ test("photo designs persist distinct room geometry and expose material surfaces"
   });
   try {
     expect(rooms.map(({ surfaces }) => surfaces.floor[0].geometry.parameters.width)).toEqual([3.5, 5]);
-    expect(rooms.map(({ surfaces }) => surfaces.cabinet.length)).toEqual([1, 2]);
+    expect(rooms.map(({ surfaces }) => surfaces.cabinet.filter(mesh => mesh.name === "cabinet").length)).toEqual([1, 2]);
+    expect(rooms.map(({ surfaces }) => surfaces.cabinet.filter(mesh => mesh.name === "Inset front").length)).toEqual([3, 6]);
     expect(rooms[1].surfaces.worktop[0].position.z).toBe(0.6);
   } finally {
     rooms.forEach((room) => room.dispose());
@@ -177,4 +178,73 @@ test("superseded loads dispose their late textures", async () => {
   } finally {
     TextureLoader.prototype.loadAsync = original;
   }
+});
+
+test("gallery keeps its glass separate from selectable architectural finishes", () => {
+  const design = designSchema.parse({ ...sampleDesigns[0], layout: "gallery" });
+  const gallery = buildKitchen(design.layout);
+  try {
+    const rail = gallery.root.getObjectByName("Gallery balustrade");
+    const panels = rail.children.filter(mesh => mesh.name === "Laminated glass panel");
+    expect(panels).toHaveLength(3);
+    expect(panels.every(mesh => mesh.material.transparent)).toBe(true);
+    expect(rail.getObjectByName("Extruded base channel")).toBeTruthy();
+    expect(rail.getObjectByName("Continuous handrail")).toBeTruthy();
+    expect(gallery.root.getObjectByName("Sink drain")).toBeUndefined();
+    for (const surface of Object.values(gallery.surfaces)) {
+      expect(surface.length).toBeGreaterThan(0);
+      expect(surface.some(mesh => panels.includes(mesh))).toBe(false);
+    }
+  } finally {
+    gallery.dispose();
+  }
+});
+
+test("catalogue assemblies and isolated spares preserve supplier identity and section size", () => {
+  for (const [code, page, width, height, skus] of [
+    ["CBP-01", 3, 68, 103, ["CBP 01 BRT","CBP 01 Cover","CBP 01 EC Bottom","CBP 01 EC Slotted"]],
+    ["BRCV 63100", 6, 68.8, 103, ["BR 63100","SC 63100","EC 63100 F","EC 63100 SL"]],
+    ["BRCV 82100", 7, 84.5, 101.5, ["BR 82100","SC 82100","EC 82100 F","EC 82100 SL"]],
+  ]) {
+    const design = { ...sampleDesigns[0], layout: "gallery", railing: code };
+    expect(designSchema.safeParse({...design, spare:"unrelated"}).success).toBe(false);
+    for (const spare of ["", ...skus]) {
+      const saved = designSchema.parse({...design, spare});
+      const gallery = buildKitchen(saved.layout, saved.railing, saved.spare);
+      try {
+        const rail = gallery.root.getObjectByName("Gallery balustrade");
+        expect(rail.userData.page).toBe(page);
+        for (const sku of spare ? [spare] : skus) {
+          expect(rail.getObjectByName(sku).userData.parent).toBe(code);
+        }
+        if (spare) expect(rail.children).toHaveLength(1);
+        if (spare === skus[2] || spare === skus[3]) {
+          const size = new Box3().setFromObject(rail).getSize(new Vector3());
+          expect(Math.abs(size.z*1000-width)).toBeLessThan(0.5);
+          expect(Math.abs(size.y*1000-height)).toBeLessThan(0.5);
+        }
+      } finally { gallery.dispose(); }
+    }
+  }
+});
+
+test("handrail matching uses one published parent from the same document and page", async () => {
+  const {resolveHandrails}=await import("../lib/catalogue/approved-railings.mjs");
+  const part={sku:"CHR-3 End Cap",page:14,documentId:"core",supplier:"CORE"};
+  const main={...part,sku:"CHR-3 Round"};
+  expect(resolveHandrails([part,main])[0].parent).toBe(main.sku);
+  expect(resolveHandrails([part,main,main])[0].parent).toBeUndefined();
+  expect(resolveHandrails([part,{...main,documentId:"other"}])[0].parent).toBeUndefined();
+  expect(resolveHandrails([part,{...main,page:17}])[0].parent).toBeUndefined();
+  expect(resolveHandrails([{...part,parent:"existing"},main])[0].parent).toBe("existing");
+});
+
+test("saved Studio options retain distinct approved product IDs and configurations",()=>{
+  const source={...sampleDesigns[0],layout:"gallery",railing:"CBP-01",railProduct:{
+    id:productId,sku:"CBP-01",documentId:materialId,photoOnly:false,
+  }};
+  const parsed=designSchema.parse({...source, options:[source,{...source,cabinet:"walnut"}]});
+  expect(parsed.options[0].railProduct.id).toBe(productId);
+  expect(parsed.options[1].cabinet).toBe("walnut");
+  expect(designSchema.safeParse({...source,options:Array(5).fill(source)}).success).toBe(false);
 });
