@@ -269,7 +269,8 @@ function checkProductWrite(error: { code: string; message: string } | null) {
   assertNoError(error);
 }
 
-export async function saveProduct({ client, vendor }: VendorContext, input: ProductInput, productId?: string) {
+export async function saveProduct({ client, vendor }: VendorContext, input: ProductInput, target?: string | { createId: string }) {
+  const productId = typeof target === "string" ? target : undefined;
   if (!productId && !input.sku) throw new VendorAccessError("SKU is required.", 422);
 
   await Promise.all([
@@ -336,17 +337,19 @@ export async function saveProduct({ client, vendor }: VendorContext, input: Prod
     return data as Product;
   }
 
-  const { count, error: countError } = await client
-    .from("products")
-    .select("id", { count: "exact", head: true })
-    .eq("vendor_id", vendor.id);
-  assertNoError(countError);
+  // Read one row from products_vendor_order_idx. Counting the catalogue
+  // also reuses existing positions after a product has been removed.
+  const { data: last, error: orderError } = await client.from("products")
+    .select("display_order").eq("vendor_id", vendor.id)
+    .order("display_order", { ascending: false }).limit(1).maybeSingle();
+  assertNoError(orderError);
 
   const { data, error } = await client
     .from("products")
     .insert({
       ...payload,
-      display_order: count ?? 0,
+      ...(typeof target === "object" ? { id: target.createId } : {}),
+      display_order: (last?.display_order ?? -1) + 1,
     })
     .select("*")
     .single();

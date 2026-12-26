@@ -144,7 +144,7 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
       setDialogOpen(false);
       setCreatedProductId(undefined);
       setEditingProduct(null);
-      await invalidateWorkspaceQueries();
+      void invalidateWorkspaceQueries();
       pushToast({
         tone: "success",
         title: editingProduct ? "Product updated" : "Product created",

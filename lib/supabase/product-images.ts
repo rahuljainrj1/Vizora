@@ -9,9 +9,17 @@ function safeFileName(name: string) {
     .replace(/^-+|-+$/g, "");
 }
 
-// Call only after creating the product or checking its workspace ownership.
+// Existing products must have passed the workspace ownership check.
 export async function storeProductImages(
-  { client, vendor }: VendorContext, productId: string, files: File[], existingCount: number,
+  context: VendorContext, productId: string, files: File[], existingCount: number,
+) {
+  const batch = await stageProductImages(context, productId, files, existingCount);
+  return batch.attach();
+}
+
+// For new products the caller must supply a fresh server-generated ID.
+export async function stageProductImages(
+  { client, vendor }: VendorContext, productId: string, files: File[], existingCount = 0,
 ) {
   const bucket = client.storage.from("product-images");
   const uploaded: string[] = [];
@@ -39,10 +47,15 @@ export async function storeProductImages(
       throw failure.reason;
     }
   }
-  const { data, error } = await client.from("product_images").insert(rows).select("*");
-  if (error) {
-    if (error.code) await cleanup();
-    throw new Error(error.message);
-  }
-  return (data as ProductImage[]).sort((a, b) => a.sort_order - b.sort_order);
+  return {
+    discard: cleanup,
+    async attach() {
+      const { data, error } = await client.from("product_images").insert(rows).select("*");
+      if (error) {
+        if (error.code) await cleanup();
+        throw new Error(error.message);
+      }
+      return (data as ProductImage[]).sort((a, b) => a.sort_order - b.sort_order);
+    },
+  };
 }

@@ -8,6 +8,7 @@ import { Check, ChevronDown, Plus, Search, Trash2, Upload, X } from "lucide-reac
 import { cloneElement, isValidElement, useEffect, useId, useMemo, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
+import { prepareProductPhoto } from "@/lib/image-compression";
 import { productHexPattern, readProductColour } from "@/lib/product-colour";
 import { cn } from "@/lib/utils";
 import type { Category, ProductImage, ProductWithImages } from "@/lib/types";
@@ -425,6 +426,7 @@ export function ProductFormDialog({
                     className="sr-only"
                     onChange={event => {
                       const added = Array.from(event.target.files ?? []);
+                      added.forEach(file => { void prepareProductPhoto(file); });
                       setFiles(current => [...current, ...added]);
                       event.target.value = "";
                     }}
