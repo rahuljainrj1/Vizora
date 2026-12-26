@@ -57,21 +57,13 @@ export async function getShowroomInsights({ client, vendor }: VendorContext, day
   };
 }
 
-export async function getOwnerQuotes({ client, vendor, access }: VendorContext) {
+export async function getOwnerDocuments({ client, vendor, access }: VendorContext) {
   if (access !== "owner") throw new Error("Owner access required");
-  return Promise.all([
-    readPages<Quote>(cursor => {
-      const query = client.from("estimates")
-        .select("id,session_id,revision,version,status,currency:worksheet->pricing->>currency,amount:totals->>grandTotal")
-        .eq("vendor_id", vendor.id).order("id").limit(pageSize);
-      return (cursor ? query.gt("id", cursor) : query).overrideTypes<Quote[], { merge: false }>();
-    }),
-    readPages<ReadyPdf>(cursor => {
+  return readPages<ReadyPdf>(cursor => {
       const query = client.from("estimate_documents").select("id,estimate_id,estimate_version")
         .eq("vendor_id", vendor.id).eq("status", "ready").order("id").limit(pageSize);
       return cursor ? query.gt("id", cursor) : query;
-    }),
-  ]);
+  });
 }
 
 export function getOverdueReminders({ client, vendor, access }: VendorContext, now: Date) {
@@ -81,5 +73,14 @@ export function getOverdueReminders({ client, vendor, access }: VendorContext, n
       .eq("vendor_id", vendor.id).is("closed_at", null).lte("due_at", now.toISOString())
       .order("id").limit(pageSize);
     return cursor ? query.gt("id", cursor) : query;
+  });
+}
+
+export function getWorkspaceQuotes({ client, vendor }: Pick<VendorContext, "client" | "vendor">) {
+  return readPages<Quote>(cursor => {
+      const query = client.from("estimates")
+        .select("id,session_id,revision,version,status,responded_at,change_request,revised_from,currency:worksheet->pricing->>currency,amount:totals->>grandTotal")
+        .eq("vendor_id", vendor.id).order("id").limit(pageSize);
+      return (cursor ? query.gt("id", cursor) : query).overrideTypes<Quote[], { merge: false }>();
   });
 }

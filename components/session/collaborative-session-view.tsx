@@ -2,6 +2,8 @@
 
 /* eslint-disable @next/next/no-img-element */
 
+import Link from "next/link";
+import studio from "./customer/studio.module.css";
 import { Card } from "@/components/ui/card";
 import { Table } from "@/components/ui/table";
 import { Select } from "@/components/ui/select";
@@ -68,16 +70,15 @@ const studioTokens = {
   "--cs-shadow-chip": "0 10px 15px rgba(0, 0, 0, 0.07)",
 } as CSSProperties;
 
-const btn = "inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-4 text-[13px] font-medium transition-[background-color,border-color,color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 sm:h-9 [&_svg]:size-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cs-accent)]";
+const btn = "inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-4 text-[13px] font-medium transition-[background-color,border-color,color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 desktop:h-9 [&_svg]:size-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cs-accent)]";
 const btnPrimary = `${btn} bg-[var(--cs-accent)] text-white hover:bg-[var(--cs-accent-hover)]`;
 const btnDark = `${btn} bg-[var(--cs-ink)] text-white hover:bg-black`;
 const btnOutline = `${btn} border border-[var(--cs-line)] bg-[var(--cs-surface)] text-[var(--cs-ink)] hover:bg-[var(--cs-subtle)]`;
-const pill = "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[20px] border px-3.5 text-[13px] font-medium transition-colors duration-150 motion-reduce:transition-none sm:h-8 [&_svg]:size-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cs-accent)]";
+const pill = "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[20px] border px-3.5 text-[13px] font-medium transition-colors duration-150 motion-reduce:transition-none desktop:h-8 [&_svg]:size-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cs-accent)]";
 const pillOn = "border-[var(--cs-ink-active)] bg-[var(--cs-surface)] text-[var(--cs-ink-active)]";
 const pillOff = "border-[var(--cs-rule)] bg-[var(--cs-surface)] text-[var(--cs-body)] hover:border-[#bbbbbb] hover:text-[var(--cs-ink)]";
 const panel = "rounded-[10px] border border-[var(--cs-rule)] bg-[var(--cs-surface)] shadow-[var(--cs-shadow-panel)]";
 const eyebrow = "text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--cs-muted)]";
-const chipBase = "inline-flex items-center gap-1 rounded-full px-[9px] py-0.5 text-[11px] font-semibold leading-4";
 
 function getVisitorKey(token: string) {
   try {
@@ -107,7 +108,7 @@ export function CollaborativeSessionView({
   onShortlistChange,
 }: {
   bundle: CollaborativeSessionBundle;
-  customerTab?: "products" | "shortlist" | "compare" | "notes";
+  customerTab?: "products" | "shortlist" | "compare" | "notes" | "estimates";
   demoPath?: string;
   embedded?: boolean;
   setupDemo?: boolean;
@@ -163,8 +164,6 @@ export function CollaborativeSessionView({
   const focusProduct =
     (focusId ? visibleProducts.find((product) => product.id === focusId) : undefined) ?? activeGroup?.products[0];
   const focusedId = focusProduct?.id;
-  const summaryGroups = groupProducts(categories, shortlistedProducts);
-  const categoryCount = groupProducts(categories, products).length;
   const compareFull = compareIds.length >= MAX_COMPARE_PRODUCTS;
   const compareHint = compareFull
     ? "Compare is full. Deselect an option to add another."
@@ -313,12 +312,12 @@ export function CollaborativeSessionView({
 
   // Customer view: a product counts as viewed when it is shown in the main preview.
   useEffect(() => {
-    if (demoPath || embedded || !focusedId) return;
+    if (demoPath || embedded || customerTab !== "products" || shortlistOnly || !focusedId) return;
     if (viewedProducts.current.has(focusedId)) return;
     viewedProducts.current.add(focusedId);
     recordEvent("product_viewed", focusedId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [demoPath, embedded, focusedId]);
+  }, [demoPath, embedded, focusedId, customerTab, shortlistOnly]);
 
   async function submitAction(productId: string, action: PendingAction) {
     if (writing.current) return;
@@ -455,6 +454,10 @@ export function CollaborativeSessionView({
   }
 
   function chooseProduct(product: SharedProduct) {
+    const stage = productList.current?.querySelector("[data-preview]");
+    if (stage && stage.getBoundingClientRect().bottom < 190) {
+      stage.scrollIntoView({ block: "center" });
+    }
     setActiveCategory(categoryName(categories, product));
     setFocusId(product.id);
   }
@@ -645,8 +648,17 @@ export function CollaborativeSessionView({
   const focusPending = focusProduct ? isPending(focusProduct.id) : false;
   const focusError = focusProduct ? eventError[focusProduct.id] ?? "" : "";
   const focusDiscussed = focusProduct ? discussedIds.has(focusProduct.id) : false;
-  const shortlistProgress = categoryCount ? Math.round((summaryGroups.length / categoryCount) * 100) : 0;
   const page = "vizora-page [--vizora-page-limit:90rem]";
+
+  const syncStatus = !demoPath && (offline || checking || saveStatus || needsRefresh) && (
+        <div className={cn(page, "flex flex-wrap items-center gap-3 border-b border-[var(--cs-rule)] py-2 text-[12px] text-[var(--cs-body)]")}>
+          <p role="status" className="min-w-0 flex-1">
+            {offline ? "Offline. Changes are waiting to be sent." : checking ? "Syncing latest selections…" : saveStatus}
+          </p>
+          {needsRefresh && <button type="button" className={btnOutline} disabled={offline || checking} onClick={() => void refreshSelection()}>Refresh selections</button>}
+          {queuedIds.includes("__comparison__") && <button type="button" className={btnOutline} disabled={offline || checking || needsRefresh || Boolean(Object.keys(pending).length)} onClick={() => { const action = queued.current["__comparison__"]; if (action) void submitAction("__comparison__", action); }}>Retry comparison</button>}
+        </div>
+      );
 
   if (customerTab === "compare") {
     const selectedProducts = compareIds
@@ -655,6 +667,7 @@ export function CollaborativeSessionView({
 
     return (
       <main style={studioTokens} className="customer-selection min-h-svh bg-[var(--cs-page)] pb-10 text-[14px] leading-[1.5] text-[var(--cs-ink)]">
+        {syncStatus}
         <section className={cn(page, "space-y-6 py-6 sm:py-8")}>
           <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--cs-rule)] pb-5">
             <div className="min-w-0">
@@ -672,13 +685,20 @@ export function CollaborativeSessionView({
                   <article key={product.id} className="relative rounded-[10px] border border-[var(--cs-rule)] bg-white p-4 shadow-[var(--cs-shadow-panel)]">
                     <button type="button" onClick={() => toggleCompare(product.id)} aria-label={`Remove ${product.name} from comparison`} className="absolute right-6 top-6 z-10 rounded-full border border-[var(--cs-rule)] bg-white px-3 py-1 text-xs text-[var(--cs-body)] hover:text-[var(--cs-ink)]">Remove</button>
                     {image ? <img src={image.public_url} alt={image.alt_text ?? product.name} className="mb-4 aspect-[3/2] w-full rounded-lg object-cover" /> : <div className="mb-4 aspect-[3/2] rounded-lg bg-[var(--cs-stone)]" />}
-                    <h2 className="pr-20 font-semibold">{product.name}</h2>
+                    <h2 className="font-medium [overflow-wrap:anywhere]">{product.name}</h2>
+                    <p className="mt-1 text-xs text-[var(--cs-body)]">{favoriteIds.has(product.id) ? statusLabels[decisions[product.id] ?? "selected"] : "Under review"}</p>
                     {product.sku && <p className="mt-1 text-xs text-[var(--cs-muted)]">SKU: {product.sku}</p>}
                     <div className="mt-4 divide-y divide-[var(--cs-row)] border-t border-[var(--cs-row)]">
                       <ComparisonLine label="Material" value={product.material_type} />
                       <ComparisonLine label="Finish" value={product.finish_color} />
                       <ComparisonLine label="Category" value={categoryName(categories, product)} />
                     </div>
+                    <button className={cn(btnOutline, "mt-4 w-full")} aria-pressed={favoriteIds.has(product.id)}
+                      disabled={isPending(product.id)} onClick={() => toggleFavorite(product.id)}>
+                      <Heart className={favoriteIds.has(product.id) ? "fill-current" : undefined} />
+                      {favoriteIds.has(product.id) ? "Saved" : "Save to shortlist"}
+                    </button>
+                    {eventError[product.id] && <p role="alert" className="mt-2 text-xs text-danger">{eventError[product.id]}</p>}
                   </article>
                 );
               })}
@@ -711,11 +731,12 @@ export function CollaborativeSessionView({
   if (customerTab === "notes") {
     return (
       <main style={studioTokens} className="customer-selection min-h-svh bg-[var(--cs-page)] pb-10 text-[14px] leading-[1.5] text-[var(--cs-ink)]">
+        {syncStatus}
         <section className={cn(page, "space-y-5 py-6 sm:py-8")}>
           <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--cs-rule)] pb-5">
             <div><p className={eyebrow}>Session discussion</p><h1 className="mt-1 text-[25px] font-semibold tracking-[-0.6px] sm:text-[30px]">Notes</h1><p className="mt-2 text-[13px] text-[var(--cs-body)]">Questions and notes saved against products in this session.</p></div>
           </header>
-          <div className="grid gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
             {products.map((product) => {
               const notes = notesByProduct[product.id] ?? [];
               const draft = noteDrafts[product.id] ?? "";
@@ -741,273 +762,166 @@ export function CollaborativeSessionView({
   }
 
 
+  const base = `/session/${session.share_token}`;
+  const requestControl = !demoPath && bundle.canRequestEstimate && (eligibleProducts.length > 0 || requested.length > 0) ? (
+    <EstimateRequestButton products={eligibleProducts} previous={requested} showroom={vendor.business_name}
+      disabled={offline || checking || needsRefresh || queuedIds.length > 0 || Object.keys(pending).length > 0}
+      send={requestEstimate} />
+  ) : null;
+  const browse = demoPath
+    ? <button type="button" className={btnPrimary} onClick={() => setShortlistFilter(false)}>Browse products</button>
+    : <Link className={btnPrimary} href={base}>Browse products</Link>;
+  const compareSaved = canCompareShortlist && <button type="button" className={btnOutline} aria-haspopup="dialog"
+    onClick={event => openComparison(event, shortlistedProducts.map(product => product.id))}><Scale />Compare selections</button>;
+  const decision = (product: SharedProduct) => <Select aria-label={`Decision for ${product.name}`} disabled={isPending(product.id)}
+    value={decisions[product.id] ?? "selected"} onChange={event => changeDecision(product.id,event.target.value as CustomerDecision)}>
+    {customerDecisions.map(option => <option key={option} value={option}>{statusLabels[option]}</option>)}
+  </Select>;
+
   return (
-    <main
-      style={studioTokens}
-      className="customer-selection min-h-svh bg-[var(--cs-page)] pb-[calc(var(--vizora-space-10)+var(--vizora-safe-bottom))] text-[14px] leading-[1.5] text-[var(--cs-ink)]"
-    >
-      {!demoPath && (offline || checking || saveStatus || needsRefresh) && (
-        <div className={cn(page, "flex flex-wrap items-center gap-3 border-b border-[var(--cs-rule)] py-2 text-[12px] text-[var(--cs-body)]")}>
-          <p role="status" className="min-w-0 flex-1">
-            {offline ? "Offline. Changes are waiting to be sent." : checking ? "Syncing latest selections…" : saveStatus}
-          </p>
-          {needsRefresh && <button type="button" className={btnOutline} disabled={offline || checking} onClick={() => void refreshSelection()}>Refresh selections</button>}
-          {queuedIds.includes("__comparison__") && <button type="button" className={btnOutline} disabled={offline || checking || needsRefresh || Boolean(Object.keys(pending).length)} onClick={() => { const action = queued.current["__comparison__"]; if (action) void submitAction("__comparison__", action); }}>Retry comparison</button>}
-        </div>
-      )}
+    <main style={studioTokens} className="customer-selection min-h-svh bg-[var(--cs-page)] pb-10 text-[14px] leading-normal text-[var(--cs-ink)]">
+      {syncStatus}
 
-
-      <section ref={productList} aria-label="Product selection workspace" className={cn(page, "py-5 sm:py-7")}>
-        {/* Workspace navigation */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className={eyebrow}>Customer workspace</p>
-            <h1 className="mt-1 text-h1 font-semibold tracking-[-0.6px]">Design Studio</h1>
-            <p className="mt-1 text-reading text-[var(--cs-body)]">Explore products, review details and save your preferred options.</p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={!shortlistOnly}
-              onClick={() => setShortlistFilter(false)}
-              className={cn(pill, !shortlistOnly ? pillOn : pillOff)}
-            >
-              All products
-              <span className="tabular-nums">{products.length}</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={shortlistOnly}
-              onClick={() => setShortlistFilter(true)}
-              className={cn(pill, shortlistOnly ? pillOn : pillOff)}
-            >
-              <Heart aria-hidden="true" />
-              Shortlist
-              <span className="tabular-nums">{shortlistedProducts.length}</span>
-            </button>
-          </div>
-        </div>
-
-        {!demoPath && bundle.canRequestEstimate && (eligibleProducts.length > 0 || requested.length > 0) && (
-          <div className={cn(panel, "mb-4 flex flex-wrap items-center justify-between gap-3 p-4")}>
-            <div className="min-w-0 flex-1 basis-56">
-              <h2 className="text-h4 font-semibold">{requested.length ? "Your estimate request" : "Ready for pricing?"}</h2>
-              <p className="text-detail text-[var(--cs-body)]">{requested.length ? "Changing your shortlist won’t change the request you sent." : "Ask for prices on any shortlisted items you’re considering."}</p>
+      <section ref={productList} aria-label="Product selection workspace" className={cn(page,"py-5 desktop:py-7")}>
+        {customerTab === "estimates" ? (
+          <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-8 rounded-[16px] bg-[#211322] p-5 text-white [overflow-wrap:anywhere] min-[481px]:p-8 desktop:grid-cols-[1fr_1.25fr] desktop:p-12">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] justify-items-start gap-4">
+              <span className="rounded-full bg-white/10 px-3 py-1 text-xs">{vendor.business_name}</span>
+              <h1 className="text-[32px] font-medium leading-tight tracking-tight">{requested.length ? "Your estimate request" : "Request an estimate"}</h1>
+              <p className="max-w-sm text-[15px] text-white/80">{!bundle.canRequestEstimate ? "Contact the showroom to discuss pricing for this selection." : requested.length
+                ? "Your request is with the showroom. Shortlist changes won’t update it until you send a new request."
+                : eligibleProducts.length ? "Choose the products you want priced. The showroom will send a separate link to review the estimate."
+                : "Save products in Design Studio to request pricing. Excluded items and requests for alternatives are left out."}</p>
+              <Link href={eligibleProducts.length ? base + "/shortlist" : base} className={btnOutline}>{eligibleProducts.length ? "Review selections" : "Explore products"}</Link>
             </div>
-            <EstimateRequestButton
-              products={eligibleProducts}
-              previous={requested} showroom={vendor.business_name}
-              disabled={offline || checking || needsRefresh || queuedIds.length > 0 || Object.keys(pending).length > 0}
-              send={requestEstimate}
-            />
+            <section className="min-w-0 rounded-xl bg-[var(--cs-chip)] p-5 text-[var(--cs-ink)] sm:p-7">
+              <h2 className="text-lg font-medium">{session.title}</h2>
+              <p className="mb-4 text-xs text-[var(--cs-body)]">{requested.length ? "Last request" : "Ready for pricing"}</p>
+              <ul className="divide-y divide-[var(--cs-rule)] border-y border-[var(--cs-rule)]">
+                {(requested.length ? products.filter(item => requested.includes(item.id)) : eligibleProducts).map(item =>
+                  <li key={item.id} className="flex flex-wrap justify-between gap-2 py-3"><strong className="font-medium">{item.name}</strong>
+                    <span className="text-[var(--cs-body)]">{item.finish_color || categoryName(categories,item)}</span></li>)}
+              </ul>
+              <div className="mt-5">{requestControl || <p>{bundle.canRequestEstimate ? "No items ready for pricing." : "Contact the showroom for pricing."}</p>}</div>
+            </section>
           </div>
-        )}
-        {grouped.length === 0 || !focusProduct || !activeGroup ? (
-          <div className={cn(panel, "grid min-h-64 place-items-center px-5 py-12 text-center")}>
-            <div className="max-w-sm">
-              <div className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--cs-subtle)]">
-                <Heart className="size-5 text-[var(--cs-muted)]" />
-              </div>
-              <h2 className="mt-4 text-[17px] font-semibold">
-                {shortlistOnly ? "Your shortlist is empty" : "No products available"}
-              </h2>
-              <p className="mt-2 text-[13px] text-[var(--cs-body)]">
-                {shortlistOnly
-                  ? "Save products while browsing. Your choices will appear here for review."
-                  : "There are no products in this selection yet."}
-              </p>
-              {shortlistOnly && (
-                <button
-                  type="button"
-                  className={cn(btnPrimary, "mt-4")}
-                  onClick={() => setShortlistFilter(false)}
-                >
-                  Browse products
-                </button>
-              )}
-            </div>
+        ) : shortlistOnly ? (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 [overflow-wrap:anywhere]">
+            <header className="flex flex-wrap items-center justify-between gap-3">
+              <div><h1 className="text-2xl font-medium tracking-tight">Shortlisted materials</h1>
+                <p className="mt-1 text-[var(--cs-body)]">{shortlistedProducts.length} saved · {session.title}</p></div>
+              <div className="flex flex-wrap gap-2">{compareSaved}{requestControl}{demoPath && browse}</div>
+            </header>
+            {!shortlistedProducts.length && <div className={cn(panel,"grid justify-items-center gap-4 p-10 text-center")}><Heart /><h2>Your shortlist is empty</h2>{!demoPath && browse}</div>}
+            <ul className="grid min-w-0 gap-4 min-[481px]:grid-cols-2 desktop:grid-cols-4">
+              {shortlistedProducts.map(product => {
+                const image = getProductImage(product);
+                return <li key={product.id} className={cn(panel,"grid min-w-0 content-start gap-3 p-3")}>
+                  <button className="relative aspect-square overflow-hidden rounded-md bg-[var(--cs-stone)]" aria-label={`Zoom ${product.name} image`} disabled={!image}
+                    onClick={event => {dialogTrigger.current = event.currentTarget; setZoomProduct(product);}}>
+                    {image ? <img className="size-full object-cover" src={image.public_url} alt={image.alt_text || product.name} loading="lazy" /> : <ImageIcon className="mx-auto" />}
+                  </button>
+                  <div><h2 className="font-medium">{product.name}</h2><p className="text-xs text-[var(--cs-body)]">{[categoryName(categories,product),product.material_type,product.finish_color].filter(Boolean).join(" · ")}</p></div>
+                  {decision(product)}
+                  <div className="flex flex-wrap gap-2">
+                    <button className={btnOutline} disabled={isPending(product.id)} onClick={() => toggleFavorite(product.id)}>Remove</button>
+                    <button className={btnOutline} aria-pressed={compareIds.includes(product.id)} disabled={compareFull && !compareIds.includes(product.id)} onClick={() => toggleCompare(product.id)}>{compareIds.includes(product.id) ? "In comparison" : "Compare"}</button>
+                  </div>
+                  {eventError[product.id] && <p role="alert">{eventError[product.id]}</p>}
+                </li>;
+              })}
+            </ul>
           </div>
+        ) : !focusProduct || !activeGroup ? (
+          <div className={cn(panel,"p-10 text-center")}>No products available in this selection yet.</div>
         ) : (
-          <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
-            {/* Main product workspace */}
-            <div className="min-w-0 space-y-4">
-              {/* Category selector */}
-              {!shortlistOnly && (
-                <div className="flex min-w-0 items-center gap-2 overflow-x-auto pb-1">
-                  {grouped.map((group) => {
-                    const active = group.name === activeGroup.name;
-                    const selectedCount = group.products.filter((product) =>
-                      favoriteIds.has(product.id)
-                    ).length;
-
-                    return (
-                      <button
-                        key={group.name}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => {
-                          setActiveCategory(group.name);
-                          setFocusId(null);
-                        }}
-                        className={cn(
-                          "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3.5 text-[13px] transition-colors",
-                          active
-                            ? "border-[var(--cs-ink)] bg-[var(--cs-ink)] text-white"
-                            : "border-[var(--cs-rule)] bg-white text-[var(--cs-body)] hover:border-[#bcbcbc] hover:text-[var(--cs-ink)]"
-                        )}
-                      >
-                        {group.name}
-                        <span className={cn(
-                          "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
-                          active ? "bg-white/15 text-white" : "bg-[var(--cs-subtle)]"
-                        )}>
-                          {selectedCount}/{group.products.length}
-                        </span>
-                      </button>
-                    );
+          <div className={studio.workspace}>
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+              <h1 className="sr-only">Design Studio</h1>
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <div className="flex min-w-0 gap-2 overflow-x-auto py-1" role="group" aria-label="Product options">
+                  {activeGroup.products.map((product,index) => <button key={product.id} className={cn(pill,product.id === focusProduct.id ? pillOn : pillOff)}
+                    aria-pressed={product.id === focusProduct.id} onClick={() => chooseProduct(product)}>
+                    Option {index < 26 ? String.fromCharCode(65+index) : index+1} · <span className="max-w-36 truncate">{product.finish_color || product.name}</span>
+                  </button>)}
+                </div>
+                {demoPath ? <button className={btnOutline} onClick={() => setShortlistFilter(true)}>{shortlistedProducts.length} saved</button>
+                  : <Link href={base + "/shortlist"} className="shrink-0 text-xs text-[var(--cs-body)] hover:underline">{shortlistedProducts.length} saved</Link>}
+              </div>
+              <article className={cn(panel,"p-2 min-[481px]:p-4")}>
+                <div data-preview className={studio.stage}>
+                  {focusImage ? <img key={focusProduct.id} src={focusImage.public_url} alt={focusImage.alt_text || focusProduct.name} className={studio.stageImage} />
+                    : <div className="grid h-full place-items-center text-[var(--cs-muted)]"><ImageIcon size={36}/></div>}
+                  <span className="absolute left-3 top-3 flex max-w-[70%] items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-medium">
+                    <span className="size-1.5 shrink-0 rounded-full bg-[var(--cs-accent)]" /><span className="truncate">{activeGroup.name}{focusProduct.finish_color && " · " + focusProduct.finish_color}</span>
+                  </span>
+                  {focusImage && <button className="absolute right-3 top-3 grid size-11 place-items-center rounded-full bg-white shadow-sm" aria-label={`Zoom ${focusProduct.name} image`}
+                    onClick={event => { dialogTrigger.current = event.currentTarget; setZoomProduct(focusProduct); }}><Maximize2 size={16}/></button>}
+                  <div className={studio.material}>
+                    {focusImage && <img src={focusImage.public_url} alt="" />}
+                    <div className="min-w-0"><h2 className="truncate font-medium">{focusProduct.name}</h2>
+                      <p className="truncate text-xs text-[var(--cs-body)]">{[focusProduct.material_type,focusProduct.finish_color].filter(Boolean).join(" · ") || activeGroup.name}</p>
+                    </div>
+                  </div>
+                </div>
+              </article>
+              <div className={studio.strip} role="group" aria-label="Configuration options">
+                {activeGroup.products.map(product => {
+                  const image = getProductImage(product);
+                  const active = product.id === focusProduct.id;
+                  return <button key={product.id} onClick={() => chooseProduct(product)} aria-label={`View ${product.name}`} aria-pressed={active}
+                    className={cn("min-w-0 overflow-hidden rounded-[10px] border bg-white p-2 text-left",active ? "border-[var(--cs-ink)] ring-1 ring-[var(--cs-ink)]" : "border-[var(--cs-rule)]")}>
+                    {image ? <img src={image.public_url} alt="" loading="lazy" className="aspect-[23/14] w-full rounded-md object-cover" /> : <span className="block aspect-[23/14] rounded-md bg-[var(--cs-stone)]" />}
+                    <span className="mt-2 flex items-center justify-between gap-1"><span className="truncate font-medium">{product.name}</span>{favoriteIds.has(product.id) && <Heart size={14} className="shrink-0 fill-current text-[var(--cs-accent)]"/>}</span>
+                    <span className="block truncate text-xs text-[var(--cs-body)]">{product.finish_color || product.material_type || activeGroup.name}</span>
+                  </button>;
+                })}
+              </div>
+            </div>
+            <aside className={cn(studio.controls,"grid min-w-0 gap-4")}>
+              <section className={cn(panel,"min-w-0 p-4 sm:p-5")}>
+                <header className="flex items-center justify-between gap-3"><h2 className="text-base font-medium">Finish</h2><span className="truncate text-xs text-[var(--cs-body)]">{activeGroup.name}</span></header>
+                <div className="my-4 flex gap-1 overflow-x-auto border-b border-[var(--cs-row)] pb-3" role="group" aria-label="Categories">
+                  {grouped.map(group => <button key={group.name} aria-pressed={group.name === activeGroup.name} onClick={() => chooseProduct(group.products[0])}
+                    className="min-h-11 shrink-0 rounded-md px-3 text-[13px] text-[var(--cs-body)] aria-pressed:bg-[var(--cs-subtle)] aria-pressed:text-black desktop:min-h-8">{group.name}</button>)}
+                </div>
+                <div className={studio.swatches} role="group" aria-label="Finishes">
+                  {activeGroup.products.map(product => {
+                    const image = getProductImage(product);
+                    return <button className="min-w-0" key={product.id} aria-label={`Preview ${product.name}`} aria-pressed={product.id === focusProduct.id} onClick={() => chooseProduct(product)}>
+                      <span className={studio.swatch}>{image ? <img src={image.public_url} alt="" loading="lazy" /> : <ImageIcon size={18}/>}</span>
+                      <span className="mt-1.5 block truncate text-xs" title={product.name}>{product.finish_color || product.name}</span>
+                    </button>;
                   })}
                 </div>
-              )}
-
-              {/* Main preview */}
-              <article className={cn(panel, "overflow-hidden")}>
-                <div className="relative bg-[var(--cs-stone)]">
-                  <div className="relative aspect-[16/10] max-h-[58svh] w-full overflow-hidden sm:aspect-[16/9] sm:max-h-[620px]">
-                    {focusImage ? (
-                      <img
-                        key={focusProduct.id}
-                        src={focusImage.public_url}
-                        alt={focusImage.alt_text ?? focusProduct.name}
-                        decoding="async"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="grid h-full place-items-center text-[var(--cs-muted)]">
-                        <ImageIcon className="size-9" aria-hidden="true" />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="absolute left-3 top-3 flex flex-wrap gap-2 sm:left-4 sm:top-4">
-                    <span className="rounded-md border border-white/70 bg-white/95 px-3 py-1.5 text-[11px] font-semibold shadow-sm">
-                      {categoryName(categories, focusProduct)}
-                    </span>
-                    {focusFavorite && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--cs-ink)] px-3 py-1.5 text-[11px] font-medium text-white">
-                        <Heart className="size-3 fill-current" />
-                        Shortlisted
-                      </span>
-                    )}
-                  </div>
-
-                  {focusImage && (
-                    <button
-                      type="button"
-                      aria-label={`Zoom ${focusProduct.name} image`}
-                      aria-haspopup="dialog"
-                      className="absolute right-3 top-3 grid size-10 place-items-center rounded-lg border border-white/80 bg-white/95 shadow-sm hover:bg-white sm:right-4 sm:top-4"
-                      onClick={(event) => {
-                        dialogTrigger.current = event.currentTarget;
-                        setZoomProduct(focusProduct);
-                      }}
-                    >
-                      <Maximize2 className="size-4" aria-hidden="true" />
-                    </button>
-                  )}
-
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 via-black/20 to-transparent px-4 pb-4 pt-16 sm:px-5 sm:pb-5">
-                    <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-white/75">
-                      Currently viewing
-                    </p>
-                    <h2 className="mt-1 break-words text-[19px] font-semibold leading-tight text-white sm:text-[24px]">
-                      {focusProduct.name}
-                    </h2>
-                    <p className="mt-1 text-[12px] text-white/80">
-                      {[focusProduct.material_type, focusProduct.finish_color].filter(Boolean).join(" · ") || "Product details on request"}
-                    </p>
-                  </div>
+                <details className="mt-4 border-t border-[var(--cs-row)] pt-3 text-xs text-[var(--cs-body)]">
+                  <summary className="cursor-pointer">{activeGroup.products.length} options · Product details</summary>
+                  <p className="mt-2">{[focusProduct.sku,focusProduct.material_type,focusProduct.finish_color].filter(Boolean).join(" · ")}</p>
+                  <p>{focusProduct.description}</p><p>{focusProduct.tags.join(" · ")}</p>
+                </details>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" aria-pressed={focusFavorite} disabled={focusPending} onClick={() => toggleFavorite(focusProduct.id)} className={cn(focusFavorite ? btnDark : btnPrimary,"grow")}><Heart className={cn(focusFavorite && "fill-current")} />{focusFavorite ? "Saved" : "Save to shortlist"}</button>
+                  <button type="button" aria-pressed={focusInCompare} aria-disabled={compareFull && !focusInCompare} onClick={() => toggleCompare(focusProduct.id)} className={cn(btnOutline, "grow", focusInCompare && "border-[var(--cs-ink)] bg-[var(--cs-subtle)]", "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}><Scale />{focusInCompare ? "Added to compare" : "Add to compare"}</button>
                 </div>
+                {focusFavorite && <label className="mt-4 grid gap-1.5 text-xs font-semibold text-[var(--cs-body)]">Your decision{decision(focusProduct)}</label>}
+                {focusError && <p role="alert" className="mt-3 text-xs text-[var(--destructive,#b04a4a)]">{focusError}</p>}
+                {queuedIds.includes(focusProduct.id) && <button type="button" className={cn(btnOutline, "mt-3 w-full")} disabled={offline || checking || needsRefresh || Boolean(Object.keys(pending).length)} onClick={() => { const action = queued.current[focusProduct.id]; if (action) void submitAction(focusProduct.id, action); }}>Retry change</button>}
 
-              </article>
-
-              {/* Product options */}
-              {!shortlistOnly && (
-                <section className={cn(panel, "p-4 sm:p-5")}>
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-[15px] font-semibold">Product options</h3>
-                      <p className="mt-0.5 text-[12px] text-[var(--cs-body)]">
-                        Select a product to view its details.
-                      </p>
-                    </div>
-                    <span className="text-[12px] tabular-nums text-[var(--cs-muted)]">
-                      {activeGroup.products.length} options
-                    </span>
-                  </div>
-
-                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                    {activeGroup.products.map((product) => {
-                      const focused = product.id === focusProduct.id;
-                      const shortlisted = favoriteIds.has(product.id);
-                      const image = getProductImage(product);
-
-                      return (
-                        <li key={product.id} className="min-w-0">
-                          <button
-                            type="button"
-                            aria-pressed={focused}
-                            aria-label={`View ${product.name}`}
-                            onClick={() => setFocusId(product.id)}
-                            className={cn(
-                              "group block w-full overflow-hidden rounded-lg border text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cs-accent)]",
-                              focused
-                                ? "border-[var(--cs-ink)] ring-1 ring-[var(--cs-ink)]"
-                                : "border-[var(--cs-rule)] hover:border-[#a8a8a8]"
-                            )}
-                          >
-                            <span className="relative block aspect-[4/3] overflow-hidden bg-[var(--cs-subtle)]">
-                              {image ? (
-                                <img
-                                  loading="lazy"
-                                  decoding="async"
-                                  src={image.public_url}
-                                  alt=""
-                                  className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.025]"
-                                />
-                              ) : (
-                                <span className="grid h-full place-items-center text-[var(--cs-muted)]">
-                                  <ImageIcon className="size-5" />
-                                </span>
-                              )}
-                              {shortlisted && (
-                                <span className="absolute right-2 top-2 grid size-6 place-items-center rounded-full bg-white shadow-sm">
-                                  <Heart className="size-3.5 fill-current text-[var(--cs-accent)]" />
-                                  <span className="sr-only">Shortlisted</span>
-                                </span>
-                              )}
-                              {focused && (
-                                <span className="absolute bottom-2 left-2 rounded bg-[var(--cs-ink)] px-2 py-1 text-[10px] font-medium text-white">
-                                  Viewing
-                                </span>
-                              )}
-                            </span>
-                            <span className="block min-w-0 p-2.5">
-                              <span className="block line-clamp-2 break-words text-[12px] font-semibold leading-snug">
-                                {product.name}
-                              </span>
-                              <span className="mt-1 block truncate text-[11px] text-[var(--cs-muted)]">
-                                {product.finish_color || product.material_type || "View details"}
-                              </span>
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              )}
-
+              </section>
+              <section className={cn(panel,"min-w-0 p-4 sm:p-5")}>
+                <header className="flex items-center justify-between gap-2"><h2 className="text-base font-medium">Selection summary</h2><span className="text-xs text-[var(--cs-body)]">{shortlistedProducts.length} saved</span></header>
+                <div className="my-3 max-h-64 divide-y divide-[var(--cs-row)] overflow-y-auto border-y border-[var(--cs-rule)]">
+                  {!shortlistedProducts.length && <p className="py-4 text-[13px] text-[var(--cs-body)]">Save your preferred options to compare them or request pricing.</p>}
+                  {shortlistedProducts.map(product => <button key={product.id} onClick={() => chooseProduct(product)} className="flex w-full items-center justify-between gap-3 py-3 text-left text-[13px]">
+                    <span className="min-w-0"><span className="block truncate font-medium">{categoryName(categories,product)}</span><span className="block truncate text-xs text-[var(--cs-body)]">{product.name}</span></span>
+                    <span className="shrink-0 text-xs">{statusLabels[decisions[product.id] ?? "selected"]}</span>
+                  </button>)}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">{compareSaved}{requestControl}</div>
+                {phoneDigits && <a className="mt-2 inline-flex min-h-11 items-center gap-2 text-[13px] text-[var(--cs-accent)]" href={`https://wa.me/${phoneDigits}`}><MessageCircle size={16}/>Ask the showroom</a>}
+              </section>
+            </aside>
+            <div className={studio.discussion}>
               {/* Discussion and notes */}
               <section className={cn(panel, "p-4 sm:p-5")}>
                 <div className="flex items-start gap-3">
@@ -1077,188 +991,8 @@ export function CollaborativeSessionView({
                   </div>
                 </div>
               </section>
+
             </div>
-
-            {/* Decision summary */}
-            <aside className="min-w-0 space-y-4 xl:sticky xl:top-4">
-              <section className={cn(panel, "p-4 sm:p-5")}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className={eyebrow}>Product inspector</p>
-                    <h2 className="mt-1 break-words text-[18px] font-semibold">{focusProduct.name}</h2>
-                    {focusProduct.sku && <p className="mt-1 break-all text-xs text-[var(--cs-muted)]">SKU: {focusProduct.sku}</p>}
-                  </div>
-                  {focusDiscussed && <span className={cn(chipBase, "shrink-0 bg-[var(--cs-ok-bg)] text-[var(--cs-ok-ink)]")}><CheckCircle2 className="size-3" />Discussed</span>}
-                </div>
-
-                <dl className="mt-4 grid grid-cols-2 gap-3 border-y border-[var(--cs-row)] py-4">
-                  <div className="min-w-0"><dt className="text-[11px] text-[var(--cs-muted)]">Material</dt><dd className="mt-1 break-words text-[13px] font-semibold">{focusProduct.material_type || "On request"}</dd></div>
-                  <div className="min-w-0"><dt className="text-[11px] text-[var(--cs-muted)]">Finish</dt><dd className="mt-1 break-words text-[13px] font-semibold">{focusProduct.finish_color || "On request"}</dd></div>
-                  <div className="col-span-2 min-w-0"><dt className="text-[11px] text-[var(--cs-muted)]">Category</dt><dd className="mt-1 break-words text-[13px] font-semibold">{categoryName(categories, focusProduct)}</dd></div>
-                </dl>
-
-                {focusProduct.description && <p className="mt-4 text-[13px] leading-6 text-[var(--cs-body)]">{focusProduct.description}</p>}
-                {focusProduct.tags.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{focusProduct.tags.map((tag) => <span key={tag} className="rounded-md border border-[var(--cs-rule)] bg-white px-2.5 py-1 text-[11px] text-[var(--cs-body)]">{tag}</span>)}</div>}
-
-                <div className="mt-4 grid gap-2">
-                  <button type="button" aria-pressed={focusFavorite} disabled={focusPending} onClick={() => toggleFavorite(focusProduct.id)} className={focusFavorite ? btnPrimary : btnDark}><Heart className={cn(focusFavorite && "fill-current")} />{focusFavorite ? "Saved" : "Save to shortlist"}</button>
-                  <button type="button" aria-pressed={focusInCompare} aria-disabled={compareFull && !focusInCompare} onClick={() => toggleCompare(focusProduct.id)} className={cn(btnOutline, focusInCompare && "border-[var(--cs-ink)] bg-[var(--cs-subtle)]", "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}><Scale />{focusInCompare ? "Added to compare" : "Add to compare"}</button>
-                </div>
-                {focusFavorite && <label className="mt-4 grid gap-1.5 text-xs font-semibold text-[var(--cs-body)]">Your decision<Select aria-label={`Decision for ${focusProduct.name}`} disabled={focusPending} value={decisions[focusProduct.id] ?? "selected"} onChange={(event) => changeDecision(focusProduct.id, event.target.value as CustomerDecision)}>{customerDecisions.map((option) => <option key={option} value={option}>{statusLabels[option]}</option>)}</Select></label>}
-                {focusError && <p role="alert" className="mt-3 text-xs text-[var(--destructive,#b04a4a)]">{focusError}</p>}
-                {queuedIds.includes(focusProduct.id) && <button type="button" className={cn(btnOutline, "mt-3 w-full")} disabled={offline || checking || needsRefresh || Boolean(Object.keys(pending).length)} onClick={() => { const action = queued.current[focusProduct.id]; if (action) void submitAction(focusProduct.id, action); }}>Retry change</button>}
-              </section>
-
-              <section className={cn(panel, "overflow-hidden")}>
-                <div className="border-b border-[var(--cs-rule)] p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className={eyebrow}>Your selections</p>
-                      <h2 className="mt-1 text-[18px] font-semibold tracking-[-0.3px]">
-                        Decision summary
-                      </h2>
-                    </div>
-                    <span className="grid size-10 place-items-center rounded-full bg-[var(--cs-subtle)] text-[14px] font-semibold tabular-nums">
-                      {shortlistedProducts.length}
-                    </span>
-                  </div>
-
-                  <div className="mt-4">
-                    <div className="flex items-center justify-between text-[12px]">
-                      <span className="text-[var(--cs-body)]">Categories covered</span>
-                      <span className="font-semibold tabular-nums">
-                        {summaryGroups.length} / {categoryCount}
-                      </span>
-                    </div>
-                    <div
-                      role="progressbar"
-                      aria-label="Categories with a shortlisted product"
-                      aria-valuemin={0}
-                      aria-valuemax={categoryCount}
-                      aria-valuenow={summaryGroups.length}
-                      className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--cs-row)]"
-                    >
-                      <div
-                        className="h-full rounded-full bg-[var(--cs-accent)] transition-[width]"
-                        style={{ width: `${shortlistProgress}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {shortlistedProducts.length === 0 ? (
-                  <div className="px-5 py-7 text-center">
-                    <Heart className="mx-auto size-6 text-[var(--cs-muted)]" />
-                    <p className="mt-3 text-[13px] font-semibold">Nothing shortlisted yet</p>
-                    <p className="mt-1 text-[12px] leading-5 text-[var(--cs-body)]">
-                      Add products as you explore. Your shortlist will become your decision summary.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="divide-y divide-[var(--cs-row)]">
-                    {summaryGroups.map((group) => (
-                      <div key={group.name} className="p-4">
-                        <div className="mb-2 flex items-center justify-between gap-2">
-                          <h3 className="text-[12px] font-semibold">{group.name}</h3>
-                          <span className="text-[11px] text-[var(--cs-muted)]">
-                            {group.products.length} selected
-                          </span>
-                        </div>
-                        <ul className="grid gap-2">
-                          {group.products.map((product) => {
-                            const image = getProductImage(product);
-                            const active = product.id === focusProduct.id;
-
-                            return (
-                              <li key={product.id}>
-                                <button
-                                  type="button"
-                                  onClick={() => chooseProduct(product)}
-                                  aria-current={active ? "true" : undefined}
-                                  className={cn(
-                                    "grid w-full grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border p-2 text-left transition-colors",
-                                    active
-                                      ? "border-[var(--cs-accent)] bg-[var(--cs-subtle)]"
-                                      : "border-transparent hover:border-[var(--cs-rule)] hover:bg-[var(--cs-chip)]"
-                                  )}
-                                >
-                                  <span className="aspect-square overflow-hidden rounded-md bg-[var(--cs-stone)]">
-                                    {image && (
-                                      <img
-                                        src={image.public_url}
-                                        alt=""
-                                        loading="lazy"
-                                        className="h-full w-full object-cover"
-                                      />
-                                    )}
-                                  </span>
-                                  <span className="min-w-0">
-                                    <span className="block truncate text-[12px] font-semibold">
-                                      {product.name}
-                                    </span>
-                                    <span className="mt-1 block truncate text-[11px] text-[var(--cs-body)]">
-                                      {statusLabels[decisions[product.id] ?? "selected"]}
-                                    </span>
-                                  </span>
-                                  <span className="text-[var(--cs-muted)]">
-                                    {/* <Icon name="chevron-right" /> */}
-                                  </span>
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="border-t border-[var(--cs-rule)] bg-[var(--cs-chip)] p-4">
-                  <div className="flex items-center justify-between gap-3 text-[12px]">
-                    <span className="text-[var(--cs-body)]">Products selected</span>
-                    <span className="font-semibold tabular-nums">
-                      {shortlistedProducts.length} / {products.length}
-                    </span>
-                  </div>
-                  {canCompareShortlist && (
-                    <button
-                      type="button"
-                      className={cn(btnDark, "mt-3 w-full")}
-                      aria-haspopup="dialog"
-                      onClick={(event) =>
-                        openComparison(event, shortlistedProducts.map((product) => product.id))
-                      }
-                    >
-                      <Scale />
-                      Compare shortlisted products
-                    </button>
-                  )}
-                </div>
-              </section>
-
-              {phoneDigits && (
-                <section className={cn(panel, "p-4")}>
-                  <div className="flex items-center gap-3">
-                    <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--cs-subtle)]">
-                      <MessageCircle className="size-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-[13px] font-semibold">Need help deciding?</h3>
-                      <p className="mt-0.5 text-[11px] text-[var(--cs-body)]">
-                        Contact the showroom directly.
-                      </p>
-                    </div>
-                  </div>
-                  <a
-                    href={`https://wa.me/${phoneDigits}`}
-                    className={cn(btnOutline, "mt-3 w-full")}
-                  >
-                    <MessageCircle />
-                    Ask the showroom
-                  </a>
-                </section>
-              )}
-            </aside>
           </div>
         )}
       </section>

@@ -4,6 +4,9 @@ export type Quote = {
   id: string;
   session_id: string;
   revision: number;
+  responded_at?: string | null;
+  change_request?: string | null;
+  revised_from?: string | null;
   version: number;
   status: string;
   currency: string;
@@ -22,10 +25,7 @@ function money(amount: bigint, currency: string) {
 }
 
 export function ownerMetrics(sessions: InsightSession[], shortlisted: string[], estimates: Quote[], documents: ReadyPdf[], days: number): OwnerMetric[] | null {
-  const latest = new Map<string, Quote>();
-  for (const estimate of estimates) {
-    if ((latest.get(estimate.session_id)?.revision ?? 0) < estimate.revision) latest.set(estimate.session_id, estimate);
-  }
+  const latest = latestQuotes(estimates);
   const ready = new Set(documents.map(pdf => pdf.estimate_id + ":" + pdf.estimate_version));
   const selected = new Set(shortlisted);
   const totals = new Map<string, bigint>();
@@ -104,12 +104,13 @@ export function salesMetrics(sessions: InsightSession[], start: Date, now: Date,
 export function teamPerformance(sessions: InsightSession[], reminders: {session_id: string; due_at: string}[] | null,
   start: Date, now: Date, days: number) {
   const due = new Map(reminders?.map(r => [r.session_id, Date.parse(r.due_at)]));
-  const groups = new Map<string, {name: string; sessions: InsightSession[]; overdue: (Row & {time: number})[]}>();
+  type Group = {name: string; sessions: InsightSession[]; overdue: (Row & {time: number})[]};
+  const groups = new Map<string, Group>();
   const losses = new Map<string, Row[]>();
   for (const session of sessions) {
     const name = session.assigned_salesperson?.trim().replace(/\s+/g, " ") || "";
     const key = name.toLowerCase();
-    const group = groups.get(key) ?? {name: name || "Unassigned", sessions: [] as InsightSession[], overdue: [] as (Row & {time: number})[]};
+    const group: Group = groups.get(key) ?? {name: name || "Unassigned", sessions: [], overdue: []};
     groups.set(key, group);
     group.sessions.push(session);
     const time = due.get(session.id);
@@ -120,7 +121,7 @@ export function teamPerformance(sessions: InsightSession[], reminders: {session_
         detail: minutes ? age + " overdue" : "Due now", action: "Follow up", href: "/sessions?status=all&session=" + session.id});
     }
   }
-  const team = [...groups.values()].map(group => {
+  const team = [...groups].map(([key, group]) => {
     const [sales, rate, won, lost] = salesMetrics(group.sessions, start, now, days);
     const byId = new Map(group.sessions.map(s => [s.id, s]));
     for (const row of lost.rows) {
@@ -131,9 +132,66 @@ export function teamPerformance(sessions: InsightSession[], reminders: {session_
       losses.set(sale.reason, rows);
     }
     const overdue = group.overdue.sort((a,b) => a.time - b.time);
-    return { name: group.name, value: sales.value, rate: rate.value, won: won.value, lost: lost.value,
+    return { key, name: group.name, value: sales.value, rate: rate.value, won: won.value, lost: lost.value,
       overdue: reminders ? overdue.length : null, rows: [...overdue, ...rate.rows] };
   }).filter(group => group.rows.length).sort((a,b) => (b.overdue ?? 0) - (a.overdue ?? 0) || b.rows.length - a.rows.length || a.name.localeCompare(b.name));
   const reasons = [...losses].map(([name, rows]) => ({name, rows})).sort((a,b) => b.rows.length - a.rows.length);
   return {team, reasons, totalLost: reasons.reduce((sum, item) => sum + item.rows.length, 0)};
+}
+
+function latestQuotes(estimates: Quote[]) {
+  const latest = new Map<string, Quote>();
+  for (const estimate of estimates) {
+    if ((latest.get(estimate.session_id)?.revision ?? 0) < estimate.revision) latest.set(estimate.session_id, estimate);
+  }
+  return latest;
+}
+
+export function pendingOrders(sessions: InsightSession[], estimates: Quote[]) {
+  const latest = latestQuotes(estimates);
+  const totals = new Map<string, bigint>();
+  const rows = sessions.flatMap(session => {
+    const quote = latest.get(session.id);
+    if (session.status !== "active" || session.sale || session.sale_version === undefined ||
+        quote?.status !== "accepted" || !quote.responded_at || !Number.isFinite(Date.parse(quote.responded_at))) return [];
+    const { amount, currency, revision } = quote;
+    const valid = amount && /^\d{1,12}\.\d{2}$/.test(amount) && ["INR","USD","GBP","EUR"].includes(currency);
+    const cents = valid ? BigInt(amount.replace(".", "")) : BigInt(0);
+    if (valid) totals.set(currency, (totals.get(currency) ?? BigInt(0)) + cents);
+    return [{
+      id: session.id, title: session.title, customer_name: session.customer_name, sale_version: session.sale_version,
+      assigned: session.assigned_salesperson, estimateId: quote.id, acceptedAt: quote.responded_at,
+      label: valid ? money(cents, currency) : "Check total",
+      accepted: valid ? {amount, currency, revision} : undefined,
+    }];
+  }).sort((a,b) => Date.parse(a.acceptedAt) - Date.parse(b.acceptedAt) || a.id.localeCompare(b.id));
+  const value = rows.every(row => row.accepted) ? [...totals].map(([code,total]) => money(total, code)).join(" / ") : "";
+  return {rows, value};
+}
+
+// Drafts keep the customer's request open. A newer published revision supersedes it.
+export function pendingRevisions(sessions: InsightSession[], estimates: Quote[]) {
+  const latest = latestQuotes(estimates);
+  const published = latestQuotes(estimates.filter(q => q.status !== "draft"));
+  const handledIds = new Set<string>();
+  const active = new Set(sessions.filter(s => s.status === "active" && !s.sale).map(s => s.id));
+  for (const quote of estimates) {
+    if (active.has(quote.session_id) && quote.status === "changes_requested" &&
+        published.get(quote.session_id)?.id !== quote.id) handledIds.add(quote.id);
+  }
+  const rows = sessions.flatMap(session => {
+    const request = published.get(session.id);
+    if (!active.has(session.id) || request?.status !== "changes_requested" ||
+        !request.responded_at || !Number.isFinite(Date.parse(request.responded_at))) return [];
+    handledIds.add(request.id);
+    const current = latest.get(session.id);
+    const draft = current?.status === "draft" && current.revision > request.revision ? current : null;
+    return [{
+      id: session.id, title: session.title, customer_name: session.customer_name,
+      assigned: session.assigned_salesperson, estimateId: request.id, requestedAt: request.responded_at,
+      note: request.change_request?.trim() || "Review the customer’s request",
+      draftId: draft?.id, linked: draft?.revised_from === request.id, revision: request.revision,
+    }];
+  }).sort((a,b) => Date.parse(a.requestedAt) - Date.parse(b.requestedAt) || a.id.localeCompare(b.id));
+  return { rows, handledIds };
 }

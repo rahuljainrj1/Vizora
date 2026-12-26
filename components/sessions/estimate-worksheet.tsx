@@ -145,6 +145,10 @@ export function EstimateWorksheet(props: Props) {
 }
 
 function WorksheetEditor({ estimate, revisionNote, vendorId, session, library, notes, documents }: Props) {
+  // The worksheet mounts after hydration, after the browser normally resolves fragments.
+  useEffect(() => {
+    if (window.location.hash === "#step-share") document.getElementById("step-share")?.scrollIntoView();
+  }, []);
   const key = `vizora:estimate:v1:${vendorId}:${estimate.id}`;
   const path = `/sessions/${estimate.session_id}/estimates/${estimate.id}`;
   const [confirmed, setConfirmed] = useState(estimate);
@@ -310,7 +314,7 @@ function WorksheetEditor({ estimate, revisionNote, vendorId, session, library, n
               <strong>{confirmed.status === "accepted" ? "Customer accepted" : "Customer requested changes"} · {new Date(confirmed.responded_at).toLocaleString()}</strong>
               {confirmed.change_request && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{confirmed.change_request}</p>}
               {confirmed.status === "accepted" && <Link className="w-fit font-medium underline" href={`/sessions?status=all&session=${estimate.session_id}`}>Review sale outcome</Link>}
-              <a href="#step-share" className="w-fit underline">Review sharing options</a>
+              <a href="#step-share" className="w-fit underline">{confirmed.status === "changes_requested" ? "Go to revision options" : "Review sharing options"}</a>
             </div>}
             {failure && <Alert>{failure}</Alert>}
             {storageFailed && <Alert>Browser recovery storage is unavailable. Save before leaving this page.</Alert>}

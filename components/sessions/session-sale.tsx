@@ -27,14 +27,18 @@ export function SessionSale({ session }: { session: CustomerSession }) {
   </Card>;
 }
 
-function SaleForm({ session, close }: { session: CustomerSession; close: () => void }) {
+export function SaleForm({ session, close, accepted }: {
+  session: Pick<CustomerSession, "sale" | "sale_version" | "vendor_id" | "id" | "title" | "customer_name">;
+  close: () => void;
+  accepted?: { currency: string; amount: string; revision: number };
+}) {
   const { sale, vendor_id, id } = session;
   const router = useRouter();
   const cache = useQueryClient();
-  const quotes = useSessionEstimates(id, vendor_id);
+  const quotes = useSessionEstimates(id, vendor_id, !accepted);
   const [result, setResult] = useState<string>(sale?.result ?? "won");
-  const [currency, setCurrency] = useState<string>(sale?.result === "won" ? sale.currency : "INR");
-  const [amount, setAmount] = useState(sale?.result === "won" ? sale.amount : "");
+  const [currency, setCurrency] = useState<string>(sale?.result === "won" ? sale.currency : accepted?.currency ?? "INR");
+  const [amount, setAmount] = useState(sale?.result === "won" ? sale.amount : accepted?.amount ?? "");
   const [reason, setReason] = useState<string>(sale?.result === "lost" ? sale.reason : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -54,6 +58,7 @@ function SaleForm({ session, close }: { session: CustomerSession; close: () => v
       close();
     } catch (e) {
       void cache.invalidateQueries({ queryKey: queryKeys.sessions });
+      router.refresh();
       setError(e instanceof Error ? e.message : "Couldn’t save the outcome.");
       setBusy(false);
     }
@@ -70,7 +75,8 @@ function SaleForm({ session, close }: { session: CustomerSession; close: () => v
           {value:"won",label:"Won"}, {value:"lost",label:"Lost"}, ...(sale ? [{value:"open",label:"Reopen session"}] : []),
         ]} />
         {result === "won" && <>
-          {options.length > 0 && <OptionSelect label="Copy estimate total" placeholder="Copy an estimate total" value="" onValueChange={value => {
+          {accepted && <p className="text-caption text-body">Accepted revision {accepted.revision} · {accepted.currency} {accepted.amount}. Check the final order value before confirming.</p>}
+          {!accepted && options.length > 0 && <OptionSelect label="Copy estimate total" placeholder="Copy an estimate total" value="" onValueChange={value => {
             const quote = options.find(q => q.id === value);
             if (quote?.grand_total) { setCurrency(quote.currency); setAmount(quote.grand_total); }
           }} options={options.map(q => ({value:q.id,label:"Rev " + q.revision + " · " + q.status + " · " + q.currency + " " + q.grand_total}))} />}

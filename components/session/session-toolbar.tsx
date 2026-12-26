@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutGrid,
+  FileText,
   Bookmark,
   GitCompareArrows,
   MessageSquare,
@@ -21,20 +22,21 @@ interface SessionToolbarProps {
   customerName?: string;
   viewerCount: number;
   share?: boolean;
+  canRequestEstimate?: boolean;
 }
 
-export function SessionToolbar({ sessionId, sessionTitle, showroom, customerName, viewerCount, share = false }: SessionToolbarProps) {
+export function SessionToolbar({ sessionId, sessionTitle, showroom, customerName, viewerCount, share = false, canRequestEstimate = false }: SessionToolbarProps) {
   const pathname = usePathname();
   const basePath = `/session/${sessionId}`;
 
   const tabs = [
     {
-      label: "Products",
+      label: share ? "Design Studio" : "Products",
       href: basePath,
       icon: LayoutGrid,
     },
     {
-      label: "Shortlist",
+      label: share ? "My Selections" : "Shortlist",
       href: `${basePath}/shortlist`,
       icon: Bookmark,
     },
@@ -43,6 +45,7 @@ export function SessionToolbar({ sessionId, sessionTitle, showroom, customerName
       href: `${basePath}/compare`,
       icon: GitCompareArrows,
     },
+    ...(share ? [{ label: "Estimates", href: `${basePath}/estimates`, icon: FileText }] : []),
     {
       label: "Notes",
       href: `${basePath}/notes`,
@@ -53,7 +56,7 @@ export function SessionToolbar({ sessionId, sessionTitle, showroom, customerName
   return (
     <header className="sticky top-0 z-40 border-b border-[#e5e5e5] bg-white/95 backdrop-blur">
       <div className="mx-auto flex min-h-16 max-w-[1440px] flex-wrap items-center gap-x-6 px-4 sm:px-6 lg:px-8">
-        <div className="order-1 flex min-w-0 flex-1 items-center gap-3 py-2.5 sm:gap-4 desktop:order-none">
+        <div className="order-1 flex min-w-0 flex-1 items-center gap-3 py-2.5 sm:gap-4 min-[1180px]:order-none">
           <Link href={basePath} aria-label="Vizora home" className="flex shrink-0 items-center gap-2 text-[#292826]">
             <span className="grid size-8 place-items-center rounded-md bg-[#292826] text-sm font-semibold text-white">V</span>
             <span className="text-lg font-semibold tracking-tight">Vizora</span>
@@ -62,14 +65,15 @@ export function SessionToolbar({ sessionId, sessionTitle, showroom, customerName
           <SessionContext className="hidden min-w-0 min-[640px]:block" sessionTitle={sessionTitle} showroom={showroom} customerName={customerName} compact />
         </div>
 
-        <div className="order-2 ml-auto flex shrink-0 items-center gap-2 desktop:order-none desktop:ml-0">
-          <ViewerGroup count={viewerCount} />
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-2 min-[1180px]:ml-0">
+          <div className="hidden min-[1320px]:block"><ViewerGroup count={viewerCount} /></div>
           {share && <ShareSelectionButton path={basePath} compactOnMobile />}
+          {share && canRequestEstimate && <Link href={`${basePath}/estimates`} className="inline-flex min-h-11 items-center rounded-full bg-[#5c6c88] px-3 text-xs font-medium text-white hover:bg-[#4d5c76] desktop:min-h-9 min-[1180px]:px-4">Request estimate</Link>}
         </div>
 
         <SessionContext className="order-3 w-full min-w-0 min-[640px]:hidden" sessionTitle={sessionTitle} showroom={showroom} customerName={customerName} />
 
-        <nav aria-label="Session workspace" className="order-4 -mx-4 flex w-[calc(100%+2rem)] min-w-0 items-center gap-0 overflow-x-auto border-t border-[#eeeeee] px-3 min-[481px]:order-3 min-[481px]:gap-1 min-[481px]:px-4 desktop:order-none desktop:mx-0 desktop:w-auto desktop:self-stretch desktop:border-0 desktop:px-0">
+        <nav aria-label="Session workspace" className="order-4 min-[1180px]:order-1 -mx-4 flex w-[calc(100%+2rem)] min-w-0 items-center gap-0 overflow-x-auto border-t border-[#eeeeee] px-3 min-[481px]:gap-1 min-[481px]:px-4 min-[1180px]:mx-0 min-[1180px]:w-auto min-[1180px]:self-stretch min-[1180px]:border-0 min-[1180px]:px-0">
           {tabs.map((tab) => {
             const active =
               tab.href === basePath
@@ -81,16 +85,18 @@ export function SessionToolbar({ sessionId, sessionTitle, showroom, customerName
             return (
               <Link
                 key={tab.href}
+                aria-current={active ? "page" : undefined}
                 href={tab.href}
                 className={cn(
-                  "relative inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-2 text-xs font-medium transition-colors min-[481px]:gap-2 min-[481px]:px-3 min-[481px]:text-sm",
+                  "relative inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-1.5 text-xs font-medium transition-colors min-[640px]:gap-2 min-[640px]:px-3 min-[640px]:text-sm",
                   active
                     ? "border-[#292826] text-[#000]"
                     : "border-transparent text-[#767676] hover:text-[#292826]"
                 )}
               >
-                <Icon className="hidden size-4 min-[481px]:block" />
-                {tab.label}
+                <Icon className="hidden size-4 min-[640px]:block" />
+                <span className={share && tab.href === basePath ? "max-[480px]:sr-only" : undefined}>{tab.label}</span>
+                {share && tab.href === basePath && <span aria-hidden className="min-[481px]:hidden">Studio</span>}
               </Link>
             );
           })}

@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { insightStart, type InsightDays } from "@/lib/showroom-insights";
 import { requireWorkspaceMemberPage } from "@/lib/supabase/auth";
-import { ownerMetrics, salesMetrics } from "@/lib/owner-metrics";
+import { ownerMetrics, salesMetrics, pendingOrders, pendingRevisions } from "@/lib/owner-metrics";
 import { OwnerSummary } from "./owner-summary";
-import { getOwnerQuotes, getShowroomInsights } from "@/lib/supabase/showroom-insights";
+import { PendingOrders } from "./pending-orders";
+import { getWorkspaceQuotes, getOwnerDocuments, getShowroomInsights } from "@/lib/supabase/showroom-insights";
 import { normalizeWorkspaceRole, workspaceRoleCookie } from "@/lib/workspace-role";
 import { Scheduled } from "./scheduled";
 import { FollowUps } from "./follow-ups";
@@ -52,15 +53,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
     </WorkspacePage>;
   }
-  const [insights, review, quotes] = await Promise.all([
+  const [insights, review, documents, estimates] = await Promise.all([
     getShowroomInsights(context, days, now, owner).catch(() => null),
     owner ? context.client.from("catalogue_candidates").select("id", { count: "exact", head: true })
       .eq("vendor_id", context.vendor.id).eq("status", "pending_review") : null,
-    owner ? getOwnerQuotes(context).catch(() => null) : null,
+    owner ? getOwnerDocuments(context).catch(() => null) : null,
+    getWorkspaceQuotes(context).catch(() => null),
   ]);
+  const pending = insights && estimates ? pendingOrders(insights.sessions, estimates) : null;
+  const revisions = insights && estimates ? pendingRevisions(insights.sessions, estimates) : null;
+  const pendingIds = new Set(pending?.rows.map(row => row.estimateId));
+  for (const id of revisions?.handledIds ?? []) pendingIds.add(id);
   const sales = owner && insights?.sessions.some(s => s.sale_version !== undefined)
     ? salesMetrics(insights.sessions, insightStart(days, now), now, days) : null;
-  const summary = insights && quotes ? ownerMetrics(insights.sessions, insights.shortlisted, quotes[0], quotes[1], days) : null;
+  const summary = insights && estimates && documents ? ownerMetrics(insights.sessions, insights.shortlisted, estimates, documents, days) : null;
   const reviewCount = review && !review.error ? review.count ?? 0 : 0;
   const metrics = [
     { label: "Sessions started", value: insights?.started, context: `Last ${days} days` },
@@ -80,11 +86,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>}
 
         {sales && <OwnerSummary name="Sales outcomes" key={context.vendor.id + days} metrics={sales} />}
-        {owner && summary && (sales ? <details>
+        {owner && summary && (sales ? <div className="relative">
+          <Link className="float-right py-2 text-detail font-medium underline underline-offset-2" href={`/analytics?days=${days}`}>Team performance</Link>
+          <details>
           <summary className="cursor-pointer py-2 text-detail font-medium">Estimate pipeline · {summary[0].context}</summary>
           <OwnerSummary key={context.vendor.id + days} metrics={summary} />
-        </details> : <OwnerSummary metrics={summary} />)}
-        {owner && insights && !summary && <p role="alert" className="text-detail text-danger">Estimate totals unavailable. <Link href="/estimates" className="underline">Open estimates</Link></p>}
+        </details></div> : <OwnerSummary metrics={summary} />)}
+        {owner && insights && estimates && !summary && <p role="alert" className="text-detail text-danger">Estimate totals unavailable. <Link href="/estimates" className="underline">Open estimates</Link></p>}
         {!owner && <dl aria-label="Sales activity summary" className={styles.metrics}>
           {metrics.map(item => <Card key={item.label} className={styles.metricCard}>
             <dt className={styles.metricLabel}>{item.label}</dt>
@@ -93,9 +101,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </Card>)}
         </dl>}
 
+        {pending && revisions && <PendingOrders revisions={revisions.rows} key={context.vendor.id} report={pending} vendorId={context.vendor.id} />}
+        {insights && !pending && <p role="alert" className="text-detail text-danger">Couldn’t load estimate responses. Refresh to retry.</p>}
         <Scheduled />
         {insights && <div className={owner ? styles.overview : "min-w-0"}>
-          <FollowUps key={context.vendor.id + days} items={insights.followUps} />
+          <FollowUps key={context.vendor.id + days} items={insights.followUps.filter(item => !item.estimateId || !pendingIds.has(item.estimateId))} />
           {owner && <Card className={styles.lowerCard}>
             <CardHeader className={styles.lowerHeader}>
               <div><CardTitle>Most shortlisted</CardTitle>

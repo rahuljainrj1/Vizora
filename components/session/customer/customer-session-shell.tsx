@@ -20,13 +20,10 @@ export function CustomerSessionShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const customerTab = pathname.endsWith("/shortlist")
-    ? "shortlist"
-    : pathname.endsWith("/compare")
-      ? "compare"
-      : pathname.endsWith("/notes")
-        ? "notes"
-        : "products";
+  const tab = pathname.split("/").at(-1);
+  const customerTab = tab === "estimates" || tab === "shortlist" || tab === "compare" || tab === "notes"
+    ? tab
+    : "products";
   return (
     <div className="min-h-screen bg-[#fafafa] text-[#292826]">
       <SessionToolbar
@@ -36,6 +33,7 @@ export function CustomerSessionShell({
         customerName={bundle?.session.customer_name ?? undefined}
         viewerCount={bundle?.viewerCount ?? 0}
         share={Boolean(bundle)}
+        canRequestEstimate={bundle?.canRequestEstimate}
       />
       {bundle ? <CollaborativeSessionView bundle={bundle} customerTab={customerTab} /> : children}
     </div>

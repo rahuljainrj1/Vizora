@@ -66,9 +66,24 @@ test("customer can save and recover shortlist and comparison state; guarded oper
 
     await workflowPage.goto(shareURL);
     await expect(workflowPage.getByRole("heading", { name: "Design Studio" })).toBeVisible();
-    await expect(workflowPage.getByText("Oak cabinet", { exact: true })).toBeVisible();
+    const originalViewport = workflowPage.viewportSize();
+    for (const width of [375,480,481,1024,1025,1440]) {
+      await workflowPage.setViewportSize({width,height:900});
+      await expect(workflowPage.getByRole("group", { name:"Finishes" })).toBeVisible();
+      expect(await workflowPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    if (originalViewport) await workflowPage.setViewportSize(originalViewport);
+    await workflowPage.getByRole("button",{name:"Preview Walnut cabinet"}).click();
+    await expect(workflowPage.getByRole("heading",{name:"Walnut cabinet"})).toBeVisible();
+    await workflowPage.getByRole("button",{name:"Preview Oak cabinet"}).click();
+    await expect(workflowPage.getByRole("heading",{name:"Oak cabinet"})).toBeVisible();
     await workflowPage.getByRole("button", { name: "Save to shortlist" }).click();
-    await expect(workflowPage.getByText("Saved", { exact: true })).toBeVisible();
+    await expect(workflowPage.getByRole("button",{ name:"Saved", exact:true })).toBeVisible();
+    await workflowPage.getByRole("link",{name:"My Selections"}).click();
+    await expect(workflowPage.getByRole("heading",{name:"Shortlisted materials"})).toBeVisible();
+    await workflowPage.getByRole("link",{name:"Estimates",exact:true}).click();
+    await expect(workflowPage.getByText("Ready for pricing")).toBeVisible();
+    await expect(workflowPage.getByRole("button",{name:"Request estimate"})).toBeVisible();
 
     await workflowPage.getByRole("link", { name: "Compare" }).click();
     await expect(workflowPage.getByRole("heading", { name: "Compare products" })).toBeVisible();

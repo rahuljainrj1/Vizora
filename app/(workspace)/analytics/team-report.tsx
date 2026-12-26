@@ -31,7 +31,7 @@ export function TeamReport({ report, days, unavailable }: {
         {unavailable && <p role="alert" className="text-caption text-danger">Overdue reminders unavailable. Refresh to retry.</p>}
       </CardHeader>
       {!report.team.length && <p className="px-(--vizora-card-padding) pb-4 text-detail">No recorded sales outcomes{unavailable ? "." : " or overdue reminders."}</p>}
-      {report.team.map(person => <details key={person.name} className="border-t border-hairline">
+      {report.team.map(person => <details key={person.key} className="border-t border-hairline">
         <summary className="cursor-pointer px-(--vizora-card-padding) py-3 text-detail hover:bg-surface-card">
           <strong className="[overflow-wrap:anywhere]">{person.name}</strong>
           {!!person.overdue && <span className="ml-2 font-medium text-danger">{person.overdue} overdue</span>}

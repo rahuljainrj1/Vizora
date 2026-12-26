@@ -1,0 +1,73 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: var(--vizora-space-5);
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.workspace > * { min-width: 0; }
+.stage {
+  position: relative;
+  aspect-ratio: 16 / 9.2;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--cs-stone);
+}
+.stageImage { height: 100%; width: 100%; object-fit: cover; }
+.material {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  max-width: calc(100% - 36px);
+  background: var(--cs-chip);
+  border: 1px solid var(--cs-rule);
+  box-shadow: var(--cs-shadow-chip);
+  border-radius: 10px;
+}
+.strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 36px) / 4);
+  gap: 12px;
+  padding: 2px 2px 8px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.strip > button { scroll-snap-align: start; }
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.swatch {
+  display: grid;
+  place-items: center;
+  height: 62px;
+  border-radius: 6px;
+  background: var(--cs-chip);
+  border: 1px solid transparent;
+}
+button[aria-pressed="true"] .swatch { border-color: var(--cs-ink); }
+.swatch img, .material img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+@media (width >= 1025px) {
+  .workspace { grid-template-columns: minmax(0,1fr) clamp(340px,31vw,400px); gap: var(--vizora-space-6); }
+  .controls { grid-area: 1 / 2 / 3 / 3; }
+  .discussion { grid-column: 1; }
+}
+@media (width < 481px) {
+  .stage { aspect-ratio: 4 / 3; }
+  .strip { grid-auto-columns: 44%; }
+  .material { left: 10px; bottom: 10px; padding: 7px 10px; }
+  .material img { width: 30px; height: 30px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stageImage { animation: reveal .4s ease-out; }
+  @keyframes reveal { from { opacity: .35; transform: scale(1.025); } }
+}
