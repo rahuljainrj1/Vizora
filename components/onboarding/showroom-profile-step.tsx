@@ -75,7 +75,30 @@ export function ShowroomProfileStep({ vendor, busy, onSave }: {
     void onSave(Object.fromEntries(new FormData(event.currentTarget)), submitter?.value === "exit");
   }
 
+  function renderFields(items: readonly (typeof fields)[number][]) {
+    return (<div className="vizora-form-grid">
+      {items.map(field => <FormField
+        key={field.name}
+        id={`setup-${field.name}`}
+        className={"wide" in field ? "vizora-form-wide" : undefined}
+        label={<>{field.label}
+          {field.name === "businessName" && <span className="text-accent"> *</span>}
+          {field.name === "website" && <span className="font-normal text-muted"> · Optional</span>}
+        </>}
+      >
+        <Input id={`setup-${field.name}`} name={field.name} defaultValue={values[field.name] ?? ""}
+          type={"type" in field ? field.type : "text"} autoComplete={"autoComplete" in field ? field.autoComplete : undefined}
+          placeholder={"placeholder" in field ? field.placeholder : undefined} required={"required" in field}
+          maxLength={field.name === "address" || field.name === "website" ? 300 : field.name === "email" ? 254 : 120} />
+      </FormField>)}
+    </div>);
+  }
+
   return <form onSubmit={submit} className="grid gap-(--vizora-section-gap)" aria-busy={busy || uploading}>
+    {renderFields(fields.slice(0, 1))}
+    <details className="min-w-0" onInvalidCapture={event => { event.currentTarget.open = true; }}>
+      <summary className="min-h-11 cursor-pointer py-2 text-detail font-semibold">Logo and business details (optional)</summary>
+      <div className="grid gap-4">
     <div className="flex flex-wrap items-center gap-4 rounded-control border border-hairline bg-surface-card px-4 py-3">
       <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-control border border-hairline bg-surface-soft text-h4 font-semibold text-[var(--brand-wordmark)]">
         {logo ? <Image unoptimized src={logo} alt="Showroom logo" width={56} height={56} className="size-full object-contain" /> : vendor.business_name.trim().slice(0, 1).toUpperCase()}
@@ -91,22 +114,9 @@ export function ShowroomProfileStep({ vendor, busy, onSave }: {
       </div>
     </div>
 
-    <div className="vizora-form-grid">
-      {fields.map(field => <FormField
-        key={field.name}
-        id={`setup-${field.name}`}
-        className={"wide" in field ? "vizora-form-wide" : undefined}
-        label={<>{field.label}
-          {field.name === "businessName" && <span className="text-accent"> *</span>}
-          {field.name === "website" && <span className="font-normal text-muted"> · Optional</span>}
-        </>}
-      >
-        <Input id={`setup-${field.name}`} name={field.name} defaultValue={values[field.name] ?? ""}
-          type={"type" in field ? field.type : "text"} autoComplete={"autoComplete" in field ? field.autoComplete : undefined}
-          placeholder={"placeholder" in field ? field.placeholder : undefined} required={"required" in field}
-          maxLength={field.name === "address" || field.name === "website" ? 300 : field.name === "email" ? 254 : 120} />
-      </FormField>)}
-    </div>
+        {renderFields(fields.slice(1))}
+      </div>
+    </details>
     <div className="flex flex-wrap items-center gap-3 border-t border-hairline pt-5">
       <Button variant="ink" type="submit" value="continue" loading={busy} disabled={uploading}>Save and continue</Button>
       <Button type="submit" value="exit" variant="outline" disabled={busy || uploading}>Save and exit</Button>

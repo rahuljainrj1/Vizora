@@ -985,6 +985,27 @@ fixture("resumes onboarding, saves showroom details and signs out of the workspa
   await editor.getByRole("button", {name:"Create product"}).click();
   await expect(editor).toBeHidden();
   await expect(page.getByText("Setup sample added.")).toBeVisible();
+  const sample = page.getByRole("checkbox", { name: /Setup sample/ });
+  await expect(sample).toBeChecked();
+  await sample.uncheck();
+  await expect(page.getByRole("button", {name: "Create customer link (0)"})).toBeDisabled();
+  await sample.check();
+  for (const width of [375, 480, 481, 768, 1024, 1025, 1440]) {
+    await page.setViewportSize({width, height: 900});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.getByLabel("Customer name (optional)").fill("Sample customer");
+  await page.getByRole("button", {name: "Create customer link (1)"}).click();
+  await expect(page.getByRole("button", {name: "Copy link"})).toBeVisible();
+  const link = await page.getByLabel("Customer link", {exact:true}).inputValue();
+  const anonymous = await page.context().browser()!.newPage();
+  try {
+    await anonymous.goto(link);
+    await expect(anonymous.getByRole("button", {name:"Preview Setup sample"})).toBeVisible();
+    await expect(anonymous.getByRole("button", {name:/^Preview /})).toHaveCount(1);
+  } finally {
+    await anonymous.close();
+  }
   expect(setupWrites).toBe(0);
   await page.unroute("**/api/onboarding");
   await page.goto("/onboarding");
@@ -1059,5 +1080,22 @@ fixture("captures authenticated routes across the viewport matrix", async ({ pag
     await page.setViewportSize({ width, height });
     await page.screenshot({ path: info.outputPath(`onboarding-${width}.png`), animations: "disabled" });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+  }
+});
+
+fixture("next action opens customer notes across workspace breakpoints", async ({ page, showroom }) => {
+  await login(page, showroom.owner, "/sessions");
+  const notes = page.getByRole("button", { name: "Read notes", exact: true }).first();
+  for (const width of [375, 480, 481, 1024, 1025, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(notes).toBeVisible();
+    await notes.scrollIntoViewIfNeeded();
+    await expect(notes).toBeInViewport({ ratio: 0.99 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await notes.click();
+    await expect(page.getByRole("tab", { name: "Selections", selected: true })).toBeVisible();
+    await expect(page.getByText("Can installation happen in June?")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   }
 });

@@ -8,6 +8,8 @@ import { ArrowLeft, ArrowRight, Check, FileText, PackagePlus } from "lucide-reac
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { FirstSelection } from "./first-selection";
+import type { FirstProduct } from "@/lib/onboarding/first-selection";
 import { ShowroomProfileStep } from "./showroom-profile-step";
 import { TeamInvitationStep } from "./team-invitation-step";
 import { ProductFormDialog, type ProductFormPayload } from "@/components/products/product-form-dialog";
@@ -22,14 +24,14 @@ const steps = {
   profile: {
     label: "Your showroom",
     guidance: "Set your business identity",
-    title: "Tell us about your showroom.",
-    description: "Let’s create your business workspace.",
+    title: "Check your showroom name.",
+    description: "Customers will see this name when they open your link. You can add a logo and contact details later.",
   },
   catalogue: {
     label: "Organise your catalogue",
     guidance: "Import or add your products",
     title: "Bring your products into Vizora.",
-    description: "Your catalogue is the foundation of every customer selection.",
+    description: "Start with one product. You can share it with a customer before setting up your team or importing a full catalogue.",
   },
   team: {
     label: "Set up your team",
@@ -104,12 +106,13 @@ function Progress({ state, step }: { state: Onboarding; step: SetupStep }) {
   </aside></Card>;
 }
 
-export function OnboardingFlow({ state, step, vendor, facts, invitations, categories }: {
+export function OnboardingFlow({ state, step, vendor, facts, invitations, categories, recent }: {
   state: Onboarding;
   step: SetupStep;
   vendor: Vendor;
   facts: SetupFacts;
   invitations: Invitation[];
+  recent: FirstProduct[];
   categories: { id: string; name: string }[];
 }) {
   const router = useRouter();
@@ -120,6 +123,14 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations, catego
   const [savingProduct, setSavingProduct] = useState(false);
   const [productError, setProductError] = useState("");
   const [partialId, setPartialId] = useState<string>();
+  const [added, setAdded] = useState<FirstProduct[]>([]);
+  const [publishing, setPublishing] = useState(false);
+  const hasChoices = added.length > 0 || recent.length > 0;
+  function openProduct() {
+    setPartialId(undefined);
+    setProductError("");
+    setAdding(true);
+  }
   const [created, setCreated] = useState<{ count: number; name: string }>();
   const invalidate = useInvalidateWorkspaceQueries();
   const activeProducts = Math.max(facts.activeProducts, created?.count ?? 0);
@@ -129,6 +140,7 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations, catego
     setProductError("");
     try {
       const product = await saveProductEntry(payload, files, partialId);
+      setAdded(previous => [product, ...previous.filter(item => item.id !== product.id)]);
       setCreated({ count: activeProducts + 1, name: product.name });
       setAdding(false);
       void invalidate();
@@ -168,8 +180,8 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations, catego
 
   const optionalActions = (label: string, skip: string, eligible: boolean) => (
     <div className="flex flex-wrap items-center gap-3 border-t border-hairline pt-5">
-      {eligible && <Button variant="ink" loading={busy} onClick={() => void save({ action: "complete", step }, setupHref(setupSteps[index + 1]))}>{label}</Button>}
-      <Button variant="outline" disabled={busy} onClick={() => void save({ action: "skip", step }, setupHref(setupSteps[index + 1]))}>{skip}</Button>
+      {eligible && <Button variant={step === "catalogue" ? "outline" : "ink"} disabled={publishing} loading={busy} onClick={() => void save({ action: "complete", step }, setupHref(setupSteps[index + 1]))}>{label}</Button>}
+      {(!eligible || step !== "catalogue") && <Button variant="outline" disabled={busy || publishing} onClick={() => void save({ action: "skip", step }, setupHref(setupSteps[index + 1]))}>{skip}</Button>}
       <Button variant="ghost" asChild><Link href="/sessions">Save and exit</Link></Button>
     </div>
   );
@@ -184,13 +196,20 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations, catego
               {index > 0 && <Link className="inline-flex min-h-8 items-center gap-1.5 text-caption font-medium text-body hover:text-accent" href={setupHref(setupSteps[index - 1])}><ArrowLeft size={14} aria-hidden /> Back</Link>}
             </div>
             <h2 id="setup-heading" className="text-h2 font-semibold tracking-tight">{copy.title}</h2>
-            <p className="max-w-[60ch] text-detail leading-relaxed text-body">{copy.description}</p>
+            <p className="max-w-[60ch] text-detail leading-relaxed text-body">{step === "catalogue" && hasChoices ? "Use your recent products to make a customer link, or open the full catalogue for more options." : copy.description}</p>
           </header>
           {error && <div role="alert" className="rounded-control border border-danger/20 bg-danger-soft p-3 text-detail text-danger">{error}</div>}
           {step === "profile" && <ShowroomProfileStep vendor={vendor} busy={busy} onSave={(profile, exit) =>
             save({ action: "profile", profile }, exit ? "/sessions" : setupHref("catalogue"))} />}
           {step === "catalogue" && <>
+            {hasChoices ? <FirstSelection vendorId={vendor.id} added={added} recent={recent}
+              busy={publishing || busy} setBusy={setPublishing} onAdd={openProduct} /> : (
             <div className="vizora-form-grid">
+              <Card className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-3 p-(--vizora-card-padding)">
+                <PackagePlus size={21} className="text-accent" aria-hidden />
+                <div><h3 className="font-semibold">Add your first sample</h3><p className="mt-1 text-detail leading-relaxed text-body">Only the product name and SKU are required. A photo helps customers recognise the sample.</p></div>
+                <Button variant="ink" disabled={busy} onClick={openProduct}>Add a product <ArrowRight size={15} aria-hidden /></Button>
+              </Card>
               <Card className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-3 p-(--vizora-card-padding)">
                 <FileText size={21} className="text-accent" aria-hidden />
                 <div><h3 className="font-semibold">Upload a PDF</h3><p className="mt-1 text-detail leading-relaxed text-body">Import a supplier catalogue, correct extracted details and publish the products you approve.</p></div>
@@ -198,14 +217,7 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations, catego
                   <Link href="/catalogue?tab=documents&setup=1&upload=1">Upload catalogue <ArrowRight size={15} aria-hidden /></Link>
                 </Button>
               </Card>
-              <Card className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-3 p-(--vizora-card-padding)">
-                <PackagePlus size={21} className="text-accent" aria-hidden />
-                <div><h3 className="font-semibold">Add products manually</h3><p className="mt-1 text-detail leading-relaxed text-body">Add a product with its SKU, category, photos, material and finish.</p></div>
-                <Button variant="outline" className="whitespace-normal" disabled={busy} onClick={() => {
-                  setPartialId(undefined);
-                  setProductError("");
-                  setAdding(true);
-                }}>Add a product <ArrowRight size={15} aria-hidden /></Button>
+            </div>)}
                 {adding && <ProductFormDialog open product={null} busy={savingProduct} error={productError}
                   categories={categories} onSubmit={addProduct}
                   onOpenChange={open => {
@@ -215,13 +227,12 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations, catego
                     }
                     setAdding(open);
                   }} />}
-              </Card>
-            </div>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-hairline bg-surface-card px-4 py-3 text-detail text-body">
               <p role="status" className="min-w-0 [overflow-wrap:anywhere]">
                 {created && <strong>{created.name} added. </strong>}
                 {activeProducts ? `${activeProducts} active ${activeProducts === 1 ? "product" : "products"}` : "No active products yet"}
               </p>
+              {hasChoices && <Link className="font-semibold text-accent" href="/catalogue?tab=documents&setup=1&upload=1">Upload catalogue</Link>}
               <Link className="font-semibold text-accent underline-offset-4 hover:underline" href="/catalogue?tab=review&setup=1">Review imports</Link>
             </div>
             {optionalActions("Continue to team setup", "Skip for now", activeProducts > 0)}

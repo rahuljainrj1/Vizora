@@ -112,6 +112,7 @@ export type CatalogSession = {
 };
 
 export type CustomerSession = {
+  follow_up_handled_through?: string | null;
   sale?: import("./sale").Sale | null;
   sale_version?: number;
   id: string;
@@ -154,6 +155,7 @@ export type SessionEventType =
   | "revisit";
 
 export type SessionEvent = {
+  selection_version?: number | null;
   vendor_id: string;
   id: string;
   session_id: string;
@@ -172,6 +174,7 @@ export type EstimateRequest = {
 };
 
 export type CustomerSessionSummary = CustomerSession & {
+  nextAction?: import("./sales-action").SalesAction | null;
   estimateRequest?: EstimateRequest;
   products: ProductWithImages[];
   shortlisted_product_ids: string[];

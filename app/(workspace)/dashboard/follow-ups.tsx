@@ -4,22 +4,17 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useReminders } from "@/components/app/reminders";
 import { CalendarClock, ArrowRight, FileText, Bookmark, MessageSquare, MessagesSquare, RotateCcw, Link2 } from "lucide-react";
-import type { summarizeShowroom } from "@/lib/showroom-insights";
+import { actionHref, type SalesAction } from "@/lib/sales-action";
+import type { FollowUp } from "@/lib/showroom-insights";
 import { Pagination } from "@/components/ui/pagination";
 import { completeFollowUp } from "./actions";
 import { Button, FilterPill } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import styles from "./dashboard.module.css";
 
-type Items = ReturnType<typeof summarizeShowroom>["followUps"];
+type Items = (FollowUp & { action: SalesAction })[];
 const pageSize = 5;
-const actions = [
-  { icon: MessageSquare, label: "Read notes", tab: "customer" },
-  { icon: Bookmark, label: "Review choices", tab: "customer" },
-  { icon: MessagesSquare, label: "Review items", tab: "customer" },
-  { icon: RotateCcw, label: "View activity", tab: "activity" },
-  { icon: Link2, label: "Check link", tab: "overview" },
-];
+const icons = [MessageSquare, Bookmark, MessagesSquare, RotateCcw, Link2];
 const groups = [
   { label: "All", matches: () => true },
   { label: "Estimates", matches: (p: number) => p < 0 },
@@ -68,13 +63,12 @@ export function FollowUps({ items }: { items: Items }) {
       <span>Customer</span><span>Reason</span><span>Next action</span>
     </div>}
     {filtered.length ? <ul className={styles.compactList}>
-      {filtered.slice(start, start + pageSize).map(({ session, priority, status, time, estimateId }) => {
-        const { icon: Icon, label, tab } = priority < 0
-          ? { icon: FileText, label: estimateId ? "View response" : "View request", tab: "estimates" } : actions[priority];
+      {filtered.slice(start, start + pageSize).map(({ session, priority, status, time, action }) => {
+        const Icon = priority < 0 ? FileText : icons[priority];
         const scheduled = reminders.rows.find(row => row.session_id === session.id);
         const name = session.customer_name || session.title;
         return <li key={session.id} className={styles.taskRow}>
-          <Link className={styles.task} href={estimateId ? `/sessions/${session.id}/estimates/${estimateId}` : `/sessions?status=all&session=${session.id}&tab=${tab}`}>
+          <Link className={styles.task} href={actionHref(session.id, action)}>
             <span className={styles.symbol} data-priority={priority}><Icon size={17} aria-hidden /></span>
             <span className={styles.identity}>
               <strong>{session.customer_name || session.title}</strong>
@@ -83,7 +77,7 @@ export function FollowUps({ items }: { items: Items }) {
             <span className={styles.reason}><span>{status}</span>
               <small>{priority === 4 ? "Created " : "Last activity "}<time dateTime={time}>{date.format(new Date(time))}</time></small>
             </span>
-            <span className={styles.next}>{label} <ArrowRight size={14} aria-hidden /></span>
+            <span className={styles.next}>{action.label} <ArrowRight size={14} aria-hidden /></span>
           </Link>
           {reminders.enabled && session.sale && <span aria-hidden="true" />}
           {reminders.enabled && !session.sale && <Button size="icon" variant="ghost" className={styles.scheduleAction}

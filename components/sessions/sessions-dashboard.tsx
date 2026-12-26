@@ -2,7 +2,8 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { SessionSale } from "./session-sale";
-import { SessionReminder } from "@/components/app/reminders";
+import { actionHref, salesAction, withReminder } from "@/lib/sales-action";
+import { SessionReminder, useReminders, dueLabel } from "@/components/app/reminders";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Table, TableCell } from "@/components/ui/table";
@@ -103,6 +104,12 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   const searchRef = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [status, setStatus] = useState<string>(initialStatus);
+  const [selectedTab, setSelectedTab] = useState(initialTab);
+  const { rows, now } = useReminders();
+  const reminders = useMemo(() => new Map(rows.map(row => [row.session_id, row])), [rows]);
+  const actions = useMemo(() => new Map((data?.sessions ?? []).map(session => [
+    session.id, session.status === "active" ? withReminder(session.nextAction === undefined ? salesAction(session) : session.nextAction, reminders.get(session.id)?.due_at, now) : null,
+  ])), [data?.sessions, reminders, now]);
   const [selectedId, setSelectedId] = useState<string | null>(initialSessionId ?? null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<CustomerSessionSummary | null>(null);
@@ -119,6 +126,9 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
         const matchesQuery = normalized
           ? [
               session.title,
+              session.assigned_salesperson ?? "",
+              actions.get(session.id)?.label ?? "",
+              actions.get(session.id)?.reason ?? "",
               session.customer_name ?? "",
               session.products.map((product) => product.name).join(" "),
               session.products.map((product) => product.sku).join(" "),
@@ -131,16 +141,18 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
       })
       .sort(
         (first, second) =>
+          (status === "active" ? (actions.get(first.id)?.rank ?? 99) - (actions.get(second.id)?.rank ?? 99) : 0) ||
           new Date(second.updated_at).getTime() -
           new Date(first.updated_at).getTime(),
       );
-  }, [data?.sessions, query, status]);
+  }, [data?.sessions, query, status, actions]);
 
   const selectedSession =
     filteredSessions.find((session) => session.id === selectedId) ??
     null;
 
-  function openSession(id: string) {
+  function openSession(id: string, tab = "overview") {
+    setSelectedTab(tab);
     if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
     setSelectedId(id);
   }
@@ -218,6 +230,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
         },
       );
       await invalidateWorkspaceQueries();
+      setSelectedTab("overview");
       setSelectedId(result.session.id);
       setStatus("active");
       setQuery("");
@@ -279,7 +292,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                     <FilterPill key={option.value} active={status === option.value} onClick={() => setStatus(option.value)}>{option.label}</FilterPill>
                   ))}
                 </div>
-                <Input ref={searchRef} type="search" aria-label="Filter sessions" maxLength={120} value={query} placeholder="Filter sessions..."
+                <Input ref={searchRef} type="search" aria-label="Filter sessions" maxLength={120} value={query} placeholder="Customer, action or SKU"
                   onChange={(event) => setQuery(event.target.value)} className={"sm:w-[190px]"} />
               </div>
               <p className="sr-only" aria-live="polite">{filteredSessions.length} {filteredSessions.length === 1 ? "session" : "sessions"}</p>
@@ -291,13 +304,16 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                 </EmptyState>
               </div> : <Table stackOnTouch aria-label="Customer sessions" className="w-full desktop:min-w-[820px] border-collapse text-left">
                   <thead role="rowgroup">
-                    <tr role="row">{["Session / Project", "Customer", "Salesperson", "Selections", "Sale", "Status", "Updated"].map((heading) =>
+                    <tr role="row">{["Session / Project", "Customer", "Salesperson", "Selections", "Next action", "Status", "Updated"].map((heading) =>
                       <th role="columnheader" key={heading} scope="col" className="border-b border-[var(--border-rule)] bg-[var(--bg-chip)] px-(--vizora-table-cell-inline) py-2 text-caption font-semibold whitespace-nowrap text-[var(--ink-muted)] select-none">{heading}</th>)}
                     </tr>
                   </thead>
                   <tbody role="rowgroup">
                     {filteredSessions.map((session) => {
                       const active = selectedId === session.id;
+                      const action = actions.get(session.id);
+                      const scheduled = reminders.get(session.id);
+                      const actionStyle = "inline-flex min-h-11 items-center text-left font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring";
                       const state = availability[session.status] ?? availability.archived;
                       return <tr role="row" key={session.id}
                         onClick={(event) => { if (!(event.target as HTMLElement).closest("button,a")) openSession(session.id); }}
@@ -306,12 +322,22 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                         <th role="rowheader" scope="row" className={cn(cell, "font-normal")}>
                           <button type="button" aria-expanded={active} onClick={() => openSession(session.id)}
                             className="block text-left font-semibold break-words touch-layout:min-h-11 text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring">{session.title}</button>
-                          <span className="block text-caption text-[var(--ink-muted)]">{session.id.slice(0, 8)}</span>
+                          {session.sale && <span className="block text-caption text-body">{session.sale.result === "won" ? "Won" : "Lost"}</span>}
                         </th>
                         <TableCell label="Customer" className={cell}>{session.customer_name || "—"}</TableCell>
                         <TableCell label="Salesperson" className={cell}>{session.assigned_salesperson || "—"}</TableCell>
                         <TableCell label="Selections" className={cn(cell, "tabular-nums")}>{session.products.length} {session.products.length === 1 ? "item" : "items"}</TableCell>
-                        <TableCell label="Sale" className={cell}>{session.sale?.result === "won" ? "Won" : session.sale ? "Lost" : "—"}</TableCell>
+                        <TableCell label="Next action" className={cell}>
+                          {action ? <div className="grid min-w-0 justify-items-start">
+                            {action.estimateId
+                              ? <Link className={actionStyle} href={actionHref(session.id, action)}>{action.label}</Link>
+                              : <button type="button" className={actionStyle} onClick={() => {
+                                  if (action.copyLink) void copy(sessionUrl(session), session.id, "Session link copied");
+                                  else openSession(session.id, action.tab);
+                                }}>{action.copyLink && copiedKey === session.id ? "Copied" : action.label}</button>}
+                            <span className="text-caption text-body">{action.reason}{scheduled && !session.sale ? " · " + dueLabel(scheduled) : ""}</span>
+                          </div> : session.sale ? "Closed" : session.status === "archived" ? "Archived" : "—"}
+                        </TableCell>
                         <TableCell label="Status" className={cell}><Badge size="compact" variant={state.variant}>{state.label}</Badge></TableCell>
                         <TableCell label="Updated" className={cn(cell, "whitespace-nowrap text-[var(--ink-secondary)]")}>{formatDate(session.updated_at)}</TableCell>
                       </tr>;
@@ -320,7 +346,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                 </Table>}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-rule)] px-4 py-2.5 text-caption text-[var(--ink-muted)]">
                 <span>Showing {filteredSessions.length} of {sessions.length} sessions</span>
-                <span>Sorted by last activity</span>
+                <span>{status === "active" ? "Sorted by priority, then last activity" : "Sorted by last activity"}</span>
               </div>
             </section>
           </div>}
@@ -348,7 +374,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
           </div>
           {selectedSession && <SessionDetail
             key={selectedSession.id}
-            initialTab={selectedSession.id === initialSessionId ? initialTab : "overview"}
+            initialTab={selectedTab}
             actionsRef={sessionActions}
             session={selectedSession}
             url={sessionUrl(selectedSession)}

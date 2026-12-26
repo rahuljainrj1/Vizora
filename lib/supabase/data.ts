@@ -1,3 +1,5 @@
+import { sessionActivity, type InsightEvent } from "@/lib/showroom-insights";
+import { salesAction, currentQuotes, type ActionQuote } from "@/lib/sales-action";
 import { savedComparison } from "@/lib/session/comparison";
 import { requestedIds, requestedItems, selectionEventTypes, sessionAccessSchema } from "@/lib/schemas/session";
 import type { z } from "zod";
@@ -497,7 +499,7 @@ export async function createCatalogSession({ client, vendor }: VendorContext, ca
 }
 
 export async function getCustomerSessionSummaries({ client, vendor }: VendorContext) {
-  const [bootstrap, sessionsResult, sessionProductsResult, summaryEvents] = await Promise.all([
+  const [bootstrap, sessionsResult, sessionProductsResult, summaryEvents, quotes] = await Promise.all([
     getVendorBootstrap(client, vendor, false),
     client
       .from("sessions")
@@ -507,12 +509,17 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
     client.from("session_products").select("*").eq("vendor_id", vendor.id).order("sort_order"),
     readAll<SessionEvent>((from, to) => client.from("session_events").select("*")
       .eq("vendor_id", vendor.id)
-      .in("event_type", [...selectionEventTypes, "session_opened", "revisit", "estimate_requested"])
+      .in("event_type", [...selectionEventTypes, "session_opened", "revisit", "estimate_requested", "estimate_accepted", "estimate_changes_requested"])
       .order("selection_version", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false }).order("id", { ascending: false })
       .range(from, to).returns<SessionEvent[]>()),
+    readAll<ActionQuote>((from, to) => client.from("estimates")
+      .select("id,session_id,revision,status").eq("vendor_id", vendor.id)
+      .order("id").range(from, to)).catch(() => null),
   ]);
 
+  const latest = currentQuotes(quotes ?? []);
+  const now = Date.now();
   assertNoError(sessionsResult.error);
   assertNoError(sessionProductsResult.error);
 
@@ -545,9 +552,28 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
       // Replay oldest first so the latest customer choice wins.
       const state = getSessionInteractionState(sessionEvents.slice().reverse());
 
+      const history: InsightEvent[] = [];
+      let viewed = false;
+      for (const event of sessionEvents) {
+        if (event.event_type === "session_opened") { viewed = true; continue; }
+        if (event.event_type === "comparison_changed") continue;
+        const meta = getRecordMetadata(event.metadata);
+        history.push({
+          id: event.id, session_id: session.id, created_at: event.created_at, product_id: event.product_id,
+          event_type: event.event_type, selection_version: event.selection_version,
+          selected: meta.selected === false ? "false" : null,
+          decision: typeof meta.decision === "string" ? meta.decision : null,
+          estimateId: typeof meta.estimateId === "string" && isUuid(meta.estimateId) ? meta.estimateId : null,
+        });
+      }
+      const signal = sessionActivity(session, history, viewed, now).followUps[0];
+      const action = salesAction(session, signal, latest.get(session.id));
       return {
         ...session,
         products,
+        nextAction: !quotes && action && !session.sale
+          ? { label: "Review session", reason: "Estimate status unavailable", tab: "overview", rank: 7 }
+          : action,
         estimateRequest: request && items?.success
           ? { id: request.id, createdAt: request.created_at, items: items.data } : undefined,
         shortlisted_product_ids: state.shortlistedProductIds,

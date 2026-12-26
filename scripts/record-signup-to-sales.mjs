@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 const baseURL = process.env.VIZORA_RECORD_BASE_URL ?? "http://localhost:3360";
 const output = join(process.cwd(), "test-results/videos");
+const quick = process.env.VIZORA_RECORD_FIRST_LINK === "1";
 const mobile = process.env.VIZORA_RECORD_MOBILE === "1";
 const videoName = mobile ? "mobile-sales-workflow-blocked.webm" : "signup-to-sales-sales-outcome-blocked.webm";
 const traceName = mobile ? "mobile-sales-workflow.trace.zip" : "signup-to-sales-sales-outcome.trace.zip";
@@ -41,43 +42,49 @@ try {
   const signupStart = performance.now();
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await page.waitForURL(/\/onboarding/, { timeout: 25_000 });
-  await page.getByLabel("Business category").waitFor();
+  await page.getByLabel(/Showroom \/ business name/).waitFor();
   log.push(`SIGNUP_TO_PROFILE_MS ${Math.round(performance.now() - signupStart)}`);
   stages.push("signup");
-  await page.getByLabel("Business category").fill("Kitchen and bath showroom", { timeout: 15_000 });
-  await page.getByLabel("City").fill("Bengaluru");
-  const profileStart = performance.now();
-  const profileResponsePromise = page.waitForResponse(response => response.url().endsWith("/api/onboarding") && response.request().method() === "PATCH");
-  await page.getByRole("button", { name: "Save and continue" }).click();
-  const profileResponse = await profileResponsePromise;
-  log.push(`${new Date().toISOString()} PROFILE_API ${profileResponse.status()} ${JSON.stringify(await profileResponse.json().catch(() => null))}`);
-  await page.waitForURL(/\/onboarding\?step=catalogue/, { timeout: 15_000 });
-  await page.getByRole("button", { name: "Add a product", exact: true }).waitFor();
-  log.push(`PROFILE_TO_CATALOGUE_MS ${Math.round(performance.now() - profileStart)}`);
-  const body = await page.locator("body").innerText();
-  log.push(`${new Date().toISOString()} FINAL_URL ${page.url()}`);
-  log.push(`${new Date().toISOString()} FINAL_VISIBLE_STATE ${body.replace(/\s+/g, " ").slice(0, 1200)}`);
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
-    const persisted = await admin.from("vendors").select("business_name,city,business_category,onboarding").eq("email", email).single();
-    log.push(`${new Date().toISOString()} PERSISTED_PROFILE ${JSON.stringify({ data: persisted.data, error: persisted.error?.message })}`);
-    if (persisted.error || persisted.data?.onboarding?.steps?.profile?.status !== "completed" || persisted.data?.city !== "Bengaluru") throw new Error("Profile persistence verification failed.");
-  }
-  stages.push("profile-persistence");
+  if (quick) {
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    await page.getByRole("button", { name: "Add a product", exact: true }).waitFor({ timeout: 20_000 });
+  } else {
+    await page.getByText("Logo and business details (optional)").click();
+    await page.getByLabel("Business category").fill("Kitchen and bath showroom", { timeout: 15_000 });
+    await page.getByLabel("City").fill("Bengaluru");
+    const profileStart = performance.now();
+    const profileResponsePromise = page.waitForResponse(response => response.url().endsWith("/api/onboarding") && response.request().method() === "PATCH");
+    await page.getByRole("button", { name: "Save and continue" }).click();
+    const profileResponse = await profileResponsePromise;
+    log.push(`${new Date().toISOString()} PROFILE_API ${profileResponse.status()} ${JSON.stringify(await profileResponse.json().catch(() => null))}`);
+    await page.waitForURL(/\/onboarding\?step=catalogue/, { timeout: 15_000 });
+    await page.getByRole("button", { name: "Add a product", exact: true }).waitFor();
+    log.push(`PROFILE_TO_CATALOGUE_MS ${Math.round(performance.now() - profileStart)}`);
+    const body = await page.locator("body").innerText();
+    log.push(`${new Date().toISOString()} FINAL_URL ${page.url()}`);
+    log.push(`${new Date().toISOString()} FINAL_VISIBLE_STATE ${body.replace(/\s+/g, " ").slice(0, 1200)}`);
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+      const persisted = await admin.from("vendors").select("business_name,city,business_category,onboarding").eq("email", email).single();
+      log.push(`${new Date().toISOString()} PERSISTED_PROFILE ${JSON.stringify({ data: persisted.data, error: persisted.error?.message })}`);
+      if (persisted.error || persisted.data?.onboarding?.steps?.profile?.status !== "completed" || persisted.data?.city !== "Bengaluru") throw new Error("Profile persistence verification failed.");
+    }
+    stages.push("profile-persistence");
 
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await page.getByRole("heading", { name: "Bring your products into Vizora." }).waitFor({ timeout: 10_000 });
-  stages.push("onboarding-refresh");
-  if (mobile) await page.getByRole("button", { name: "Toggle workspace sidebar" }).click();
-  await page.getByRole("button", { name: "Account menu" }).click();
-  await page.getByRole("menuitem", { name: "Sign out" }).click();
-  await page.waitForURL(/\/login/);
-  await page.getByLabel("Work email", { exact: true }).fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.waitForURL(/\/onboarding/);
-  await page.getByRole("heading", { name: "Bring your products into Vizora." }).waitFor({ timeout: 10_000 });
-  stages.push("logout-login-persistence");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: "Bring your products into Vizora." }).waitFor({ timeout: 10_000 });
+    stages.push("onboarding-refresh");
+    if (mobile) await page.getByRole("button", { name: "Toggle workspace sidebar" }).click();
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+    await page.waitForURL(/\/login/);
+    await page.getByLabel("Work email", { exact: true }).fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL(/\/onboarding/);
+    await page.getByRole("heading", { name: "Bring your products into Vizora." }).waitFor({ timeout: 10_000 });
+    stages.push("logout-login-persistence");
+  }
 
   // Manual product creation through the workspace UI.
   await page.getByRole("button", { name: "Add a product", exact: true }).click();
@@ -97,57 +104,67 @@ try {
   };
   await createProduct("Natural Oak Slab Door", `OAK-${Date.now()}-01`, "Natural matte");
   stages.push("manual-product-1");
-  await page.getByRole("button", { name: "Add a product", exact: true }).click();
+  await page.getByRole("button", { name: "Add another product", exact: true }).click();
   await createProduct("Smoked Oak Slab Door", `OAK-${Date.now()}-02`, "Smoked matte");
   stages.push("manual-product-2");
 
-  // Import a real PDF through the catalogue UI; the local catalogue worker consumes the queued job.
-  await page.getByRole("link", { name: "Upload catalogue" }).click();
-  await page.getByRole("dialog", { name: "Upload Catalogue" }).waitFor({ timeout: 20_000 });
-  const upload = page.getByRole("dialog", { name: "Upload Catalogue" });
-  await upload.getByLabel("Browse PDF files").setInputFiles(join(process.cwd(), "tmp/pdfs/vizora-catalog-sample.pdf"));
-  await upload.getByRole("button", { name: "Continue" }).click();
-  await upload.getByLabel("Manufacturer / brand").fill("Vizora Sample Supplier");
-  await upload.getByLabel("Product category").fill("Cabinet finish");
-  await upload.getByRole("button", { name: "Upload and process" }).click();
-  await upload.getByText("Uploaded · Queued").waitFor({ timeout: 40_000 });
-  await upload.getByRole("button", { name: "View uploads" }).click();
-  stages.push("pdf-import-queued");
-  await page.getByRole("heading", { name: "vizora-catalog-sample.pdf", exact: true }).waitFor({ timeout: 30_000 });
-  stages.push("pdf-import-visible");
+  if (quick) {
+    await page.getByLabel("Customer name (optional)").fill("Maya Sharma");
+  } else {
+    // Import a real PDF through the catalogue UI; the local catalogue worker consumes the queued job.
+    await page.getByRole("link", { name: "Upload catalogue" }).click();
+    await page.getByRole("dialog", { name: "Upload Catalogue" }).waitFor({ timeout: 20_000 });
+    const upload = page.getByRole("dialog", { name: "Upload Catalogue" });
+    await upload.getByLabel("Browse PDF files").setInputFiles(join(process.cwd(), "tmp/pdfs/vizora-catalog-sample.pdf"));
+    await upload.getByRole("button", { name: "Continue" }).click();
+    await upload.getByLabel("Manufacturer / brand").fill("Vizora Sample Supplier");
+    await upload.getByLabel("Product category").fill("Cabinet finish");
+    await upload.getByRole("button", { name: "Upload and process" }).click();
+    await upload.getByText("Uploaded · Queued").waitFor({ timeout: 40_000 });
+    await upload.getByRole("button", { name: "View uploads" }).click();
+    stages.push("pdf-import-queued");
+    await page.getByRole("heading", { name: "vizora-catalog-sample.pdf", exact: true }).waitFor({ timeout: 30_000 });
+    stages.push("pdf-import-visible");
 
-  // Complete the remaining real onboarding steps after active manual SKUs exist.
-  await page.goto(`${baseURL}/onboarding?step=catalogue`);
-  await page.getByRole("button", { name: "Continue to team setup" }).click();
-  await page.getByRole("heading", { name: "Bring your team on board." }).waitFor();
-  await page.getByRole("button", { name: "I’ll do this later" }).click();
-  await page.getByRole("heading", { name: "See how Vizora works." }).waitFor();
-  await page.getByRole("button", { name: "Skip demonstration" }).click();
-  await page.getByRole("heading", { name: "Your showroom workspace is ready." }).waitFor();
-  await page.getByRole("button", { name: "Open my dashboard" }).click();
-  await page.waitForURL(/\/dashboard/);
-  stages.push("onboarding-complete");
+    // Complete the remaining real onboarding steps after active manual SKUs exist.
+    await page.goto(`${baseURL}/onboarding?step=catalogue`);
+    await page.getByRole("button", { name: "Continue to team setup" }).click();
+    await page.getByRole("heading", { name: "Bring your team on board." }).waitFor();
+    await page.getByRole("button", { name: "I’ll do this later" }).click();
+    await page.getByRole("heading", { name: "See how Vizora works." }).waitFor();
+    await page.getByRole("button", { name: "Skip demonstration" }).click();
+    await page.getByRole("heading", { name: "Your showroom workspace is ready." }).waitFor();
+    await page.getByRole("button", { name: "Open my dashboard" }).click();
+    await page.waitForURL(/\/dashboard/);
+    stages.push("onboarding-complete");
 
-  // Create and publish a customer session using the manually created products.
-  await page.goto(`${baseURL}/sessions/create`);
-  await page.getByRole("heading", { name: "Create session" }).last().waitFor();
-  await page.getByLabel("Project name").fill("Sharma Residence Kitchen");
-  await page.getByLabel("Customer", { exact: true }).fill("Maya Sharma");
-  await page.getByLabel("Customer email").fill("maya.sharma.customer@example.com");
-  await page.getByLabel("Assigned salesperson").fill("Aarav Mehta");
-  await page.getByRole("button", { name: "Add products" }).first().click();
-  const picker = page.getByRole("region", { name: "Product results" });
-  await picker.getByRole("button", { name: /Natural Oak Slab Door/ }).click();
-  await picker.getByRole("button", { name: /Smoked Oak Slab Door/ }).click();
-  await page.getByRole("button", { name: /Done · 2 selected/ }).click();
+    // Create and publish a customer session using the manually created products.
+    await page.goto(`${baseURL}/sessions/create`);
+    await page.getByRole("heading", { name: "Create session" }).last().waitFor();
+    await page.getByLabel("Project name").fill("Sharma Residence Kitchen");
+    await page.getByLabel("Customer", { exact: true }).fill("Maya Sharma");
+    await page.getByLabel("Customer email").fill("maya.sharma.customer@example.com");
+    await page.getByLabel("Assigned salesperson").fill("Aarav Mehta");
+    await page.getByRole("button", { name: "Add products" }).first().click();
+    const picker = page.getByRole("region", { name: "Product results" });
+    await picker.getByRole("button", { name: /Natural Oak Slab Door/ }).click();
+    await picker.getByRole("button", { name: /Smoked Oak Slab Door/ }).click();
+    await page.getByRole("button", { name: /Done · 2 selected/ }).click();
+  }
+
   const createSessionResponse = page.waitForResponse(r => r.url().endsWith("/api/sessions") && r.request().method() === "POST");
-  await page.getByRole("button", { name: "Create and publish session" }).click();
+  await page.getByRole("button", { name: quick ? "Create customer link (2)" : "Create and publish session" }).click();
   const sessionPayload = await (await createSessionResponse).json();
   const sessionId = sessionPayload.data.session.id;
   const sharedUrl = sessionPayload.data.url;
-  await page.getByText("Session ready", { exact: true }).waitFor();
+  await page.getByText(quick ? "Your customer link is ready" : "Session ready", { exact: true }).waitFor();
+  if (quick) {
+    const elapsed = Math.round(performance.now() - signupStart);
+    log.push(`SIGNUP_TO_FIRST_LINK_MS ${elapsed} TARGET_MS 120000`);
+    if (elapsed > 120000) log.push("First link exceeded two minutes.");
+  }
   await page.getByRole("button", { name: "Copy link" }).click();
-  log.push(`${new Date().toISOString()} CUSTOMER_SHARE ${sharedUrl}`);
+  log.push(`${new Date().toISOString()} CUSTOMER_LINK_READY`);
   stages.push("customer-session-published-and-shared");
 
   // Customer revisit in the same recording after removing owner cookies. No workspace login is present.

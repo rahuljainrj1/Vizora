@@ -1,3 +1,4 @@
+import { currentQuotes, salesAction, actionHref } from "@/lib/sales-action";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -60,6 +61,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     owner ? getOwnerDocuments(context).catch(() => null) : null,
     getWorkspaceQuotes(context).catch(() => null),
   ]);
+  const latest = currentQuotes(estimates ?? []);
+  const signals = new Map(insights?.followUps.map(item => [item.session.id, item]));
+  const actions = new Map(insights?.sessions.map(session => [
+    session.id, salesAction(session, signals.get(session.id), latest.get(session.id)),
+  ]));
   const pending = insights && estimates ? pendingOrders(insights.sessions, estimates) : null;
   const revisions = insights && estimates ? pendingRevisions(insights.sessions, estimates) : null;
   const pendingIds = new Set(pending?.rows.map(row => row.estimateId));
@@ -105,7 +111,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         {insights && !pending && <p role="alert" className="text-detail text-danger">Couldn’t load estimate responses. Refresh to retry.</p>}
         <Scheduled />
         {insights && <div className={owner ? styles.overview : "min-w-0"}>
-          <FollowUps key={context.vendor.id + days} items={insights.followUps.filter(item => !item.estimateId || !pendingIds.has(item.estimateId))} />
+          <FollowUps key={context.vendor.id + days} items={insights.followUps.flatMap(item => {
+            const action = actions.get(item.session.id);
+            if (!action || (item.estimateId && pendingIds.has(item.estimateId))) return [];
+            return [{ ...item, action }];
+          })} />
           {owner && <Card className={styles.lowerCard}>
             <CardHeader className={styles.lowerHeader}>
               <div><CardTitle>Most shortlisted</CardTitle>
@@ -133,15 +143,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <Button asChild size="sm" variant="link" className="px-2"><Link href={sessionsHref}>View all <ArrowUpRight size={14} aria-hidden="true" /></Link></Button>
             </CardHeader>
             {recentSessions.length ? <ul className={styles.sessionList}>
-              {recentSessions.map(session => <li key={session.id}>
-                <Link href={`${sessionsHref}&session=${session.id}`} className={`${styles.sessionRow} ${focusClass}`}>
-                  <span className={styles.sessionIdentity}><strong>{session.customer_name || session.title}</strong>{session.customer_name && <small>{session.title}</small>}</span>
+              {recentSessions.map(session => {
+                const action = actions.get(session.id);
+                return <li key={session.id}>
+                <Link href={action ? actionHref(session.id, action) : `${sessionsHref}&session=${session.id}`} className={`${styles.sessionRow} ${focusClass}`}>
+                  <span className={styles.sessionIdentity}><strong>{session.customer_name || session.title}</strong>{action ? <small>{action.copyLink ? "Share link" : action.label} · {action.reason}</small> : session.customer_name && <small>{session.title}</small>}</span>
                   <span className={styles.sessionStat}>{session.open_count} {session.open_count === 1 ? "view" : "views"}</span>
                   <Badge variant={session.status === "active" ? "accent" : "outline"}>{session.status}</Badge>
                   <time dateTime={session.updated_at}>{dayLabel(session.updated_at.slice(0, 10))}</time>
                   <ArrowRight size={15} aria-hidden="true" />
                 </Link>
-              </li>)}
+              </li>; })}
             </ul> : <CardContent className={styles.lowerEmpty}>Recent sessions are unavailable.</CardContent>}
           </Card>
           <Card className={styles.chartCard}>
