@@ -106,11 +106,12 @@ export async function provisionVendor(user: User) {
     .select("id").eq("accepted_user_id", user.id).eq("status", "accepted").limit(1).maybeSingle();
   if (membershipError) throw new Error(membershipError.message);
   if (membership) return false;
-  const { error } = await client.from("vendors").upsert(
+  const { data: created, error } = await client.from("vendors").upsert(
     { owner_user_id: user.id, business_name: businessName || "My showroom", email: user.email, onboarding: newOnboarding() },
     { onConflict: "owner_user_id", ignoreDuplicates: true },
-  );
+  ).select("id").maybeSingle();
   if (error) throw new Error(error.message);
+  if (created) return true;
   const current = await client.from("vendors").select("onboarding").eq("owner_user_id", user.id).single();
   if (current.error) throw new Error(current.error.message);
   return current.data.onboarding != null && current.data.onboarding.status !== "completed";
@@ -131,6 +132,7 @@ export type VendorContext = {
   vendor: Vendor;
   access?: "owner" | "sales";
   accountEmail?: string;
+  onboarding?: import("@/lib/onboarding/model").Onboarding | null;
 };
 
 async function resolveWorkspace(allowSales: boolean): Promise<VendorContext> {
@@ -145,10 +147,11 @@ async function resolveWorkspace(allowSales: boolean): Promise<VendorContext> {
 
   const client = getSupabaseAdmin();
   const selected = cookieStore.get(selectedWorkspaceCookie)?.value;
-  const { data: owned, error } = await client.from("vendors").select(vendorFields)
+  const { data: owned, error } = await client.from("vendors").select(`${vendorFields},onboarding`)
     .eq("owner_user_id", user.id).maybeSingle();
   if (error) throw new Error(error.message);
-  let data = owned;
+  const { onboarding, ...owner } = owned ?? {};
+  let data = owned ? owner as Vendor : null;
   let access: VendorContext["access"] = "owner";
 
   if (hasEmailOtp(token) && (!owned || (selected && selected !== owned.id))) {
@@ -164,7 +167,7 @@ async function resolveWorkspace(allowSales: boolean): Promise<VendorContext> {
       if (!allowSales) throw new VendorAccessError("This action requires a showroom owner.", 403);
       const result = await client.from("vendors").select(vendorFields).eq("id", member.vendor_id).single();
       if (result.error) throw new Error(result.error.message);
-      data = result.data;
+      data = result.data as Vendor;
       access = "sales";
     }
   }
@@ -173,7 +176,7 @@ async function resolveWorkspace(allowSales: boolean): Promise<VendorContext> {
   if (expectedWorkspace !== null && data.id !== expectedWorkspace) {
     throw new VendorAccessError("The signed-in workspace has changed.", 403);
   }
-  return { client, vendor: data as Vendor, access, accountEmail: user.email };
+  return { client, vendor: data, onboarding: access === "owner" ? onboarding : undefined, access, accountEmail: user.email };
 }
 
 export function requireVendor() {
@@ -184,9 +187,12 @@ export function requireWorkspaceMember() {
   return resolveWorkspace(true);
 }
 
+const pageWorkspace = cache(() => resolveWorkspace(true));
 const resolveWorkspacePage = cache(async function resolveWorkspacePage(allowSales: boolean) {
   try {
-    return await resolveWorkspace(allowSales);
+    const context = await pageWorkspace();
+    if (!allowSales && context.access === "sales") redirect("/sessions");
+    return context;
   } catch (error) {
     if (error instanceof VendorAccessError) {
       if (error.status === 403 && error.message === "This action requires a showroom owner.") redirect("/sessions");

@@ -18,6 +18,10 @@ await context.tracing.start({ screenshots: true, snapshots: true, sources: true 
 const page = await context.newPage();
 const log = [];
 const stages = [];
+page.on("response", response => {
+  const timing = response.headers()["server-timing"];
+  if (timing) log.push(`SERVER_TIMING ${new URL(response.url()).pathname} ${timing}`);
+});
 for (const [event, fn] of [
   ["console", msg => { if (["error", "warning"].includes(msg.type())) log.push(`${new Date().toISOString()} console.${msg.type()} ${msg.text()}`); }],
   ["pageerror", err => log.push(`${new Date().toISOString()} pageerror ${err.message}`)],
@@ -34,17 +38,22 @@ try {
   await page.getByLabel("Showroom name", { exact: true }).fill("Oak & Stone Interiors", { timeout: 15_000 });
   await page.getByLabel("Work email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
+  const signupStart = performance.now();
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await page.waitForURL(/\/onboarding/, { timeout: 25_000 });
+  await page.getByLabel("Business category").waitFor();
+  log.push(`SIGNUP_TO_PROFILE_MS ${Math.round(performance.now() - signupStart)}`);
   stages.push("signup");
   await page.getByLabel("Business category").fill("Kitchen and bath showroom", { timeout: 15_000 });
   await page.getByLabel("City").fill("Bengaluru");
+  const profileStart = performance.now();
   const profileResponsePromise = page.waitForResponse(response => response.url().endsWith("/api/onboarding") && response.request().method() === "PATCH");
   await page.getByRole("button", { name: "Save and continue" }).click();
   const profileResponse = await profileResponsePromise;
   log.push(`${new Date().toISOString()} PROFILE_API ${profileResponse.status()} ${JSON.stringify(await profileResponse.json().catch(() => null))}`);
   await page.waitForURL(/\/onboarding\?step=catalogue/, { timeout: 15_000 });
-  await page.waitForTimeout(1500);
+  await page.getByRole("button", { name: "Add a product", exact: true }).waitFor();
+  log.push(`PROFILE_TO_CATALOGUE_MS ${Math.round(performance.now() - profileStart)}`);
   const body = await page.locator("body").innerText();
   log.push(`${new Date().toISOString()} FINAL_URL ${page.url()}`);
   log.push(`${new Date().toISOString()} FINAL_VISIBLE_STATE ${body.replace(/\s+/g, " ").slice(0, 1200)}`);
@@ -71,7 +80,7 @@ try {
   stages.push("logout-login-persistence");
 
   // Manual product creation through the workspace UI.
-  await page.goto(`${baseURL}/products/manage?add=1&setup=1`);
+  await page.getByRole("button", { name: "Add a product", exact: true }).click();
   await page.getByRole("dialog", { name: "Add product" }).waitFor({ timeout: 15_000 });
   const createProduct = async (name, sku, finish) => {
     const dialog = page.getByRole("dialog", { name: "Add product" });
@@ -79,17 +88,21 @@ try {
     await dialog.getByLabel("SKU").fill(sku);
     await dialog.getByLabel("Material").fill("Oak veneer");
     await dialog.getByLabel("Finish").fill(finish);
+    const wood = name.startsWith("Natural") ? "oak_veneer_01" : "black_oak_veneer";
+    await dialog.locator('input[type="file"]').setInputFiles(join(process.cwd(), "public/materials", wood, "albedo.jpg"));
+    const started = performance.now();
     await dialog.getByRole("button", { name: "Create product" }).click();
     await dialog.waitFor({ state: "hidden", timeout: 20_000 });
+    log.push(`PHOTO_PRODUCT_MS ${wood} ${Math.round(performance.now() - started)}`);
   };
   await createProduct("Natural Oak Slab Door", `OAK-${Date.now()}-01`, "Natural matte");
   stages.push("manual-product-1");
-  await page.getByRole("button", { name: "Add product", exact: true }).click();
+  await page.getByRole("button", { name: "Add a product", exact: true }).click();
   await createProduct("Smoked Oak Slab Door", `OAK-${Date.now()}-02`, "Smoked matte");
   stages.push("manual-product-2");
 
   // Import a real PDF through the catalogue UI; the local catalogue worker consumes the queued job.
-  await page.goto(`${baseURL}/catalogue?tab=documents&setup=1&upload=1`);
+  await page.getByRole("link", { name: "Upload catalogue" }).click();
   await page.getByRole("dialog", { name: "Upload Catalogue" }).waitFor({ timeout: 20_000 });
   const upload = page.getByRole("dialog", { name: "Upload Catalogue" });
   await upload.getByLabel("Browse PDF files").setInputFiles(join(process.cwd(), "tmp/pdfs/vizora-catalog-sample.pdf"));
@@ -105,7 +118,7 @@ try {
 
   // Complete the remaining real onboarding steps after active manual SKUs exist.
   await page.goto(`${baseURL}/onboarding?step=catalogue`);
-  await page.getByRole("button", { name: "Continue to catalogue" }).click();
+  await page.getByRole("button", { name: "Continue to team setup" }).click();
   await page.getByRole("heading", { name: "Bring your team on board." }).waitFor();
   await page.getByRole("button", { name: "I’ll do this later" }).click();
   await page.getByRole("heading", { name: "See how Vizora works." }).waitFor();
@@ -144,14 +157,21 @@ try {
   await page.goto(sharedUrl);
   await page.getByRole("button", { name: "Save to shortlist", exact: true }).waitFor({ timeout: 20_000 });
   for (const productName of ["Natural Oak Slab Door", "Smoked Oak Slab Door"]) {
-    await page.getByText(productName, { exact: true }).first().click();
-    await page.getByRole("button", { name: "Save to shortlist" }).click();
+    await page.getByRole("button", { name: `Preview ${productName}`, exact: true }).click();
     await page.getByRole("button", { name: "Add to compare" }).click();
-    await page.getByLabel(`Decision for ${productName}`).selectOption("confirmed");
+    await page.getByRole("button", { name: "Added to compare" }).waitFor();
   }
   await page.getByRole("link", { name: "Compare" }).click();
   await page.getByRole("heading", { name: /Compare/ }).waitFor();
   await page.reload();
+  await page.getByText("2 / 3 selected", { exact: true }).waitFor();
+  for (const name of ["Natural Oak Slab Door", "Smoked Oak Slab Door"]) {
+    const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name, exact: true }) });
+    await card.getByRole("button", { name: "Confirm this choice" }).click();
+    await card.getByRole("button", { name: "Undo confirmation" }).waitFor();
+  }
+  await page.reload();
+  await page.getByRole("button", { name: "Undo confirmation" }).nth(1).waitFor();
   await page.goto(`${sharedUrl}/shortlist`);
   await page.getByText("Natural Oak Slab Door", { exact: true }).first().waitFor();
   await page.getByText("Smoked Oak Slab Door", { exact: true }).first().waitFor();
@@ -160,8 +180,6 @@ try {
   // Verify customer decisions were persisted by the public session APIs.
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
-    const user = (await admin.auth.admin.listUsers({ perPage: 1000 })).data.users.find(item => item.email === email);
-    const vendor = (await admin.from("vendors").select("id").eq("owner_user_id", user.id).single()).data;
     const events = await admin.from("session_events").select("event_type,product_id,metadata").eq("session_id", sessionId).eq("event_type", "product_decision");
     log.push(`${new Date().toISOString()} CUSTOMER_DECISIONS ${JSON.stringify({ data: events.data, error: events.error?.message })}`);
     if (events.error || (events.data ?? []).filter(event => event.metadata?.decision === "confirmed").length < 2) throw new Error("Customer confirmation events were not persisted.");

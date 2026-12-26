@@ -1,19 +1,13 @@
 export async function compressImage(file: File, maxSize = 1800, quality = 0.82) {
   if (!file.type.startsWith("image/")) return file;
 
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-
+  const dataUrl = URL.createObjectURL(file);
   const image = await new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = dataUrl;
-  });
+  }).finally(() => URL.revokeObjectURL(dataUrl));
 
   const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
   const width = Math.round(image.width * scale);

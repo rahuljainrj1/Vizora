@@ -1,3 +1,4 @@
+import { savedComparison } from "@/lib/session/comparison";
 import { requestedIds, requestedItems, selectionEventTypes, sessionAccessSchema } from "@/lib/schemas/session";
 import type { z } from "zod";
 import { readAll } from "./read-all";
@@ -350,7 +351,7 @@ export async function saveProduct({ client, vendor }: VendorContext, input: Prod
     .select("*")
     .single();
   checkProductWrite(error);
-  await syncProductOptions(client, vendor.id, (data as Product).id, input.options);
+  if (input.options.length) await syncProductOptions(client, vendor.id, (data as Product).id, input.options);
   return data as Product;
 }
 
@@ -787,9 +788,6 @@ function publicSelection(session: PublicSessionState) {
       }),
     ]),
   );
-  const latestComparison = [...session.events].reverse().find((event) =>
-    event.event_type === "comparison_changed" || event.event_type === "compare_opened");
-  const comparisonIds = latestComparison ? getRecordMetadata(latestComparison.metadata).compareIds : [];
   return {
     canRequestEstimate: session.canRequestEstimate,
     requestedProductIds: session.requestedProductIds,
@@ -798,8 +796,7 @@ function publicSelection(session: PublicSessionState) {
     discussedProductIds: state.discussedProductIds,
     decisionsByProduct: state.decisionsByProduct,
     notesByProduct,
-    comparisonProductIds: Array.isArray(comparisonIds)
-      ? comparisonIds.filter((id): id is string => typeof id === "string") : [],
+    comparisonProductIds: savedComparison(session.events, session.productIds),
   };
 }
 

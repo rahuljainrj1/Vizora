@@ -78,47 +78,70 @@ test("customer can save and recover shortlist and comparison state; guarded oper
     await workflowPage.getByRole("button",{name:"Preview Oak cabinet"}).click();
     await expect(workflowPage.getByRole("heading",{name:"Oak cabinet"})).toBeVisible();
     await workflowPage.getByRole("button", { name: "Save to shortlist" }).click();
-    await expect(workflowPage.getByRole("button",{ name:"Saved", exact:true })).toBeVisible();
+    await expect(workflowPage.getByRole("button",{ name:"Shortlisted", exact:true })).toBeVisible();
     await workflowPage.getByRole("link",{name:"My Selections"}).click();
     await expect(workflowPage.getByRole("heading",{name:"Shortlisted materials"})).toBeVisible();
+    await workflowPage.getByRole("link", { name: "All products (2)" }).click();
+    await expect(workflowPage.getByRole("group", { name: "Finishes" }).getByRole("button")).toHaveCount(2);
     await workflowPage.getByRole("link",{name:"Estimates",exact:true}).click();
     await expect(workflowPage.getByText("Ready for pricing")).toBeVisible();
     await expect(workflowPage.getByRole("button",{name:"Request estimate"})).toBeVisible();
 
     await workflowPage.getByRole("link", { name: "Compare" }).click();
     await expect(workflowPage.getByRole("heading", { name: "Compare products" })).toBeVisible();
-    await workflowPage.getByRole("button", { name: /Oak cabinet/ }).click();
+    await workflowPage.getByRole("button", { name: /^Oak cabinet/ }).click();
     await expect(workflowPage.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
-    await workflowPage.getByRole("button", { name: /Walnut cabinet/ }).click();
+    await workflowPage.getByRole("button", { name: /^Walnut cabinet/ }).click();
     await expect(workflowPage.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
     await expect(workflowPage.getByText("2 / 3 selected")).toBeVisible();
     await workflowPage.reload();
     await expect(workflowPage.getByText("2 / 3 selected")).toBeVisible();
-    await expect(workflowPage.getByRole("button", { name: /Oak cabinet/ })).toHaveAttribute("aria-pressed", "true");
-    await expect(workflowPage.getByRole("button", { name: /Walnut cabinet/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(workflowPage.getByRole("button", { name: /^Oak cabinet/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(workflowPage.getByRole("button", { name: /^Walnut cabinet/ })).toHaveAttribute("aria-pressed", "true");
+
+    for (const width of [375, 480, 481, 768, 1024, 1025, 1440]) {
+      await workflowPage.setViewportSize({ width, height: 900 });
+      expect(await workflowPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    const walnut = workflowPage.getByRole("article").filter({ hasText: "Walnut cabinet" });
+    await walnut.getByRole("button", { name: "Confirm this choice" }).click();
+    await expect(walnut.getByRole("status")).toContainText("Confirmed · Walnut cabinet");
+    await workflowPage.reload();
+    await expect(walnut.getByRole("status")).toContainText("Confirmed · Walnut cabinet");
+    await walnut.getByRole("button", { name: "Undo confirmation" }).click();
+    await expect(walnut.getByRole("button", { name: "Confirm this choice" })).toBeEnabled();
 
     const newContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
     const fresh = await newContext.newPage();
     await fresh.goto(shareURL);
     await expect(fresh.getByRole("heading", { name: "Design Studio" })).toBeVisible();
-    await expect(fresh.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+    await expect(fresh.getByRole("button", { name: "Shortlisted", exact: true })).toBeVisible();
     await fresh.getByRole("link", { name: "Compare" }).click();
     await expect(fresh.getByText("2 / 3 selected")).toBeVisible();
-    await expect(fresh.getByRole("button", { name: /Oak cabinet/ })).toHaveAttribute("aria-pressed", "true");
-    await expect(fresh.getByRole("button", { name: /Walnut cabinet/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(fresh.getByRole("button", { name: /^Oak cabinet/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(fresh.getByRole("button", { name: /^Walnut cabinet/ })).toHaveAttribute("aria-pressed", "true");
 
     const eventsUrl = `/api/session/${token}/events`;
     const state = await fresh.request.get(eventsUrl);
     expect(state.ok()).toBeTruthy();
     expect((await state.json()).data.comparisonProductIds).toHaveLength(2);
 
-    const base = { eventType: "product_shortlisted", productId: products[0], metadata: { selected: false }, expectedVersion: (await state.json()).data.selectionVersion };
+    // Clearing a comparison must survive a reload just like selecting a pair.
+    for (const name of ["Oak cabinet", "Walnut cabinet"]) {
+      await fresh.getByRole("button", { name: `Remove ${name} from comparison` }).click();
+      await expect(fresh.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+    }
+    await fresh.reload();
+    await expect(fresh.getByText("0 / 3 selected")).toBeVisible();
+    const cleared = await fresh.request.get(eventsUrl).then(r => r.json());
+    expect(cleared.data.comparisonProductIds).toEqual([]);
+    const base = { eventType: "product_shortlisted", productId: products[0], metadata: { selected: false }, expectedVersion: cleared.data.selectionVersion };
     const requestId = crypto.randomUUID();
     const firstWrite = await fresh.request.post(eventsUrl, { data: { ...base, requestId } });
     expect(firstWrite.status()).toBe(200);
     const retryWrite = await fresh.request.post(eventsUrl, { data: { ...base, requestId } });
     expect(retryWrite.status()).toBe(200);
-    expect((await admin.from("session_events").select("id", { count: "exact", head: true }).eq("session_id", sessionId).eq("event_type", "product_shortlisted")).count).toBe(2);
+    expect((await admin.from("session_events").select("id", { count: "exact", head: true }).eq("session_id", sessionId).eq("event_type", "product_shortlisted")).count).toBe(3);
 
     const stale = await fresh.request.post(eventsUrl, { data: { ...base, requestId: crypto.randomUUID() } });
     expect(stale.status()).toBe(409);

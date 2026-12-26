@@ -503,7 +503,7 @@ export function ProductFormDialog({
               Cancel
             </button>
             <button type="submit" className={btnPrimary} disabled={busy}>
-              {busy ? "Saving…" : product ? "Save product" : "Create product"}
+              {busy ? (files.length ? "Saving product and photos…" : "Saving…") : product ? "Save product" : "Create product"}
             </button>
           </footer>
         </form>

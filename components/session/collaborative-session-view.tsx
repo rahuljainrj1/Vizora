@@ -71,6 +71,7 @@ const studioTokens = {
 } as CSSProperties;
 
 const btn = "inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-[30px] px-4 text-[13px] font-medium transition-[background-color,border-color,color] duration-150 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 desktop:h-9 [&_svg]:size-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cs-accent)]";
+const customerLabels = { ...statusLabels, selected: "Shortlisted", undecided: "Still deciding", alternative: "Request alternative" };
 const btnPrimary = `${btn} bg-[var(--cs-accent)] text-white hover:bg-[var(--cs-accent-hover)]`;
 const btnDark = `${btn} bg-[var(--cs-ink)] text-white hover:bg-black`;
 const btnOutline = `${btn} border border-[var(--cs-line)] bg-[var(--cs-surface)] text-[var(--cs-ink)] hover:bg-[var(--cs-subtle)]`;
@@ -94,6 +95,7 @@ function getVisitorKey(token: string) {
 }
 
 type PendingAction = {
+  prerequisite?: SessionEventInput;
   input: SessionEventInput;
   onConfirmed: () => void;
 };
@@ -164,6 +166,7 @@ export function CollaborativeSessionView({
   const focusProduct =
     (focusId ? visibleProducts.find((product) => product.id === focusId) : undefined) ?? activeGroup?.products[0];
   const focusedId = focusProduct?.id;
+  const comparisonBusy = isPending("__comparison__");
   const compareFull = compareIds.length >= MAX_COMPARE_PRODUCTS;
   const compareHint = compareFull
     ? "Compare is full. Deselect an option to add another."
@@ -243,6 +246,7 @@ export function CollaborativeSessionView({
     if (!parsed.success || parsed.data.data.requestId !== input.requestId) {
       throw new ApiError("The save could not be confirmed.", 503);
     }
+    return parsed.data.data.selectionVersion;
   }
 
   async function requestEstimate(ids: string[], requestId: string) {
@@ -332,11 +336,26 @@ export function CollaborativeSessionView({
     setSaveStatus("Saving…");
     setEventError((current) => ({ ...current, [productId]: "" }));
     try {
-      if (!demoPath) await sendEvent(action.input);
+      // A decision requires an existing shortlist entry. Retry only the unfinished step.
+      if (action.prerequisite) {
+        const receipt = demoPath ? version.current : await sendEvent(action.prerequisite);
+        action.input.expectedVersion = receipt;
+        delete action.prerequisite;
+        if (receipt >= version.current) {
+          version.current = receipt;
+          applyFavorite(productId, true);
+        }
+      }
+      const receipt = demoPath ? version.current : await sendEvent(action.input);
+      const retried = Boolean(queued.current[productId]);
       delete queued.current[productId];
-      action.onConfirmed();
+      const direct = ["comparison_changed", "product_shortlisted", "product_decision"].includes(action.input.eventType);
+      if (receipt >= version.current) {
+        if (direct) version.current = receipt;
+        action.onConfirmed();
+      }
+      if (!demoPath && (!direct || retried || receipt < version.current)) await refreshSelection();
       setSaveStatus("Saved");
-      if (!demoPath) await refreshSelection();
     } catch (error) {
       setSaveStatus("");
       if (error instanceof ApiError && error.status === 404) {
@@ -364,17 +383,21 @@ export function CollaborativeSessionView({
     productId: string,
     eventType: "product_shortlisted" | "product_decision" | "discussed" | "note_added",
     metadata: Record<string, unknown>,
-    applyDemo: () => void,
+    applyChange: () => void,
     afterSave?: () => void,
   ) {
     if (queued.current[productId] || needsRefresh || checking) return;
     void submitAction(productId, {
+      prerequisite: eventType === "product_decision" && !favoriteIdsRef.current.has(productId) ? {
+        requestId: crypto.randomUUID(), eventType: "product_shortlisted", productId,
+        metadata: { selected: true }, visitorKey: getVisitorKey(session.share_token), expectedVersion: version.current,
+      } : undefined,
       input: {
         requestId: crypto.randomUUID(), eventType, productId, metadata, visitorKey: getVisitorKey(session.share_token),
         expectedVersion: eventType === "note_added" ? undefined : version.current,
       },
       onConfirmed: () => {
-        if (demoPath) applyDemo();
+        if (demoPath || eventType === "product_shortlisted" || eventType === "product_decision") applyChange();
         afterSave?.();
       },
     });
@@ -382,15 +405,17 @@ export function CollaborativeSessionView({
 
   function toggleFavorite(productId: string) {
     const selected = !favoriteIds.has(productId);
-    void saveSelection(productId, "product_shortlisted", { selected }, () => {
-      const next = new Set(favoriteIdsRef.current);
-      if (selected) next.add(productId);
-      else next.delete(productId);
-      favoriteIdsRef.current = next;
-      setFavoriteIds(next);
-      if (!selected) setDecisions((current) => ({ ...current, [productId]: "selected" }));
-      onShortlistChange?.([...next]);
-    });
+    saveSelection(productId, "product_shortlisted", { selected }, () => applyFavorite(productId, selected));
+  }
+
+  function applyFavorite(productId: string, selected: boolean) {
+    const next = new Set(favoriteIdsRef.current);
+    if (selected) next.add(productId);
+    else next.delete(productId);
+    favoriteIdsRef.current = next;
+    setFavoriteIds(next);
+    if (!selected) setDecisions(current => ({ ...current, [productId]: "selected" }));
+    onShortlistChange?.([...next]);
   }
 
   function changeDecision(productId: string, decision: CustomerDecision) {
@@ -420,7 +445,7 @@ export function CollaborativeSessionView({
       setCompareIds(next);
       return;
     }
-    if (queued.current["__comparison__"] || needsRefresh || checking) return;
+    if (comparisonBusy || writing.current) return;
     void submitAction("__comparison__", {
       input: {
         requestId: crypto.randomUUID(), eventType: "comparison_changed", metadata: { compareIds: next },
@@ -650,15 +675,36 @@ export function CollaborativeSessionView({
   const focusDiscussed = focusProduct ? discussedIds.has(focusProduct.id) : false;
   const page = "vizora-page [--vizora-page-limit:90rem]";
 
-  const syncStatus = !demoPath && (offline || checking || saveStatus || needsRefresh) && (
+  const syncStatus = !demoPath && (offline || checking || saveStatus || needsRefresh || eventError.__comparison__) && (
         <div className={cn(page, "flex flex-wrap items-center gap-3 border-b border-[var(--cs-rule)] py-2 text-[12px] text-[var(--cs-body)]")}>
           <p role="status" className="min-w-0 flex-1">
             {offline ? "Offline. Changes are waiting to be sent." : checking ? "Syncing latest selections…" : saveStatus}
           </p>
           {needsRefresh && <button type="button" className={btnOutline} disabled={offline || checking} onClick={() => void refreshSelection()}>Refresh selections</button>}
+          {eventError.__comparison__ && <p role="alert" className="text-danger">{eventError.__comparison__}</p>}
           {queuedIds.includes("__comparison__") && <button type="button" className={btnOutline} disabled={offline || checking || needsRefresh || Boolean(Object.keys(pending).length)} onClick={() => { const action = queued.current["__comparison__"]; if (action) void submitAction("__comparison__", action); }}>Retry comparison</button>}
         </div>
       );
+
+  function confirmation(product: SharedProduct) {
+    const confirmed = decisions[product.id] === "confirmed";
+    const details = [product.name, product.finish_color, product.sku].filter(Boolean).join(" · ");
+    return <div className="mt-3 grid min-w-0 gap-2">
+      {confirmed && <p role="status" className="text-sm [overflow-wrap:anywhere]">
+        <strong>Confirmed · {details}</strong><br />
+        Review pricing with your showroom. No order has been placed.
+      </p>}
+      <button type="button" className={cn(confirmed ? btnOutline : btnPrimary, "w-full")}
+        disabled={isPending(product.id)} onClick={() => changeDecision(product.id, confirmed ? "selected" : "confirmed")}>
+        {confirmed ? "Undo confirmation" : "Confirm this choice"}
+      </button>
+      {queuedIds.includes(product.id) && <button type="button" className={btnOutline}
+        disabled={offline || checking || needsRefresh || Boolean(Object.keys(pending).length)}
+        onClick={() => { const action = queued.current[product.id]; if (action) void submitAction(product.id, action); }}>
+        Retry change
+      </button>}
+    </div>;
+  }
 
   if (customerTab === "compare") {
     const selectedProducts = compareIds
@@ -683,21 +729,22 @@ export function CollaborativeSessionView({
                 const image = getProductImage(product);
                 return (
                   <article key={product.id} className="relative rounded-[10px] border border-[var(--cs-rule)] bg-white p-4 shadow-[var(--cs-shadow-panel)]">
-                    <button type="button" onClick={() => toggleCompare(product.id)} aria-label={`Remove ${product.name} from comparison`} className="absolute right-6 top-6 z-10 rounded-full border border-[var(--cs-rule)] bg-white px-3 py-1 text-xs text-[var(--cs-body)] hover:text-[var(--cs-ink)]">Remove</button>
+                    <button type="button" disabled={comparisonBusy} onClick={() => toggleCompare(product.id)} aria-label={`Remove ${product.name} from comparison`} className="absolute right-6 top-6 z-10 rounded-full border border-[var(--cs-rule)] bg-white px-3 py-1 text-xs text-[var(--cs-body)] hover:text-[var(--cs-ink)]">Remove</button>
                     {image ? <img src={image.public_url} alt={image.alt_text ?? product.name} className="mb-4 aspect-[3/2] w-full rounded-lg object-cover" /> : <div className="mb-4 aspect-[3/2] rounded-lg bg-[var(--cs-stone)]" />}
                     <h2 className="font-medium [overflow-wrap:anywhere]">{product.name}</h2>
-                    <p className="mt-1 text-xs text-[var(--cs-body)]">{favoriteIds.has(product.id) ? statusLabels[decisions[product.id] ?? "selected"] : "Under review"}</p>
+                    <p className="mt-1 text-xs text-[var(--cs-body)]">{favoriteIds.has(product.id) ? customerLabels[decisions[product.id] ?? "selected"] : "Under review"}</p>
                     {product.sku && <p className="mt-1 text-xs text-[var(--cs-muted)]">SKU: {product.sku}</p>}
                     <div className="mt-4 divide-y divide-[var(--cs-row)] border-t border-[var(--cs-row)]">
                       <ComparisonLine label="Material" value={product.material_type} />
                       <ComparisonLine label="Finish" value={product.finish_color} />
-                      <ComparisonLine label="Category" value={categoryName(categories, product)} />
+                      {product.category_id && <ComparisonLine label="Category" value={categoryName(categories, product)} />}
                     </div>
                     <button className={cn(btnOutline, "mt-4 w-full")} aria-pressed={favoriteIds.has(product.id)}
                       disabled={isPending(product.id)} onClick={() => toggleFavorite(product.id)}>
                       <Heart className={favoriteIds.has(product.id) ? "fill-current" : undefined} />
-                      {favoriteIds.has(product.id) ? "Saved" : "Save to shortlist"}
+                      {favoriteIds.has(product.id) ? "Shortlisted" : "Save to shortlist"}
                     </button>
+                    {confirmation(product)}
                     {eventError[product.id] && <p role="alert" className="mt-2 text-xs text-danger">{eventError[product.id]}</p>}
                   </article>
                 );
@@ -716,7 +763,7 @@ export function CollaborativeSessionView({
               {products.map((product) => {
                 const image = getProductImage(product);
                 const selected = compareIds.includes(product.id);
-                return <li key={product.id} className="min-w-0"><button type="button" aria-pressed={selected} disabled={compareFull && !selected} onClick={() => toggleCompare(product.id)} className={cn("w-full overflow-hidden rounded-lg border bg-white text-left transition-colors disabled:opacity-50", selected ? "border-[var(--cs-ink)] ring-1 ring-[var(--cs-ink)]" : "border-[var(--cs-rule)] hover:border-[#aaa]")}>
+                return <li key={product.id} className="min-w-0"><button type="button" aria-pressed={selected} disabled={comparisonBusy || (compareFull && !selected)} onClick={() => toggleCompare(product.id)} className={cn("w-full overflow-hidden rounded-lg border bg-white text-left transition-colors disabled:opacity-50", selected ? "border-[var(--cs-ink)] ring-1 ring-[var(--cs-ink)]" : "border-[var(--cs-rule)] hover:border-[#aaa]")}>
                   {image ? <img src={image.public_url} alt="" className="aspect-[4/3] w-full object-cover" /> : <span className="block aspect-[4/3] bg-[var(--cs-stone)]" />}
                   <span className="block p-3"><span className="block truncate text-xs font-semibold">{product.name}</span><span className="mt-1 block truncate text-[11px] text-[var(--cs-body)]">{product.finish_color || product.material_type || "Product details"}</span></span>
                 </button></li>;
@@ -775,7 +822,7 @@ export function CollaborativeSessionView({
     onClick={event => openComparison(event, shortlistedProducts.map(product => product.id))}><Scale />Compare selections</button>;
   const decision = (product: SharedProduct) => <Select aria-label={`Decision for ${product.name}`} disabled={isPending(product.id)}
     value={decisions[product.id] ?? "selected"} onChange={event => changeDecision(product.id,event.target.value as CustomerDecision)}>
-    {customerDecisions.map(option => <option key={option} value={option}>{statusLabels[option]}</option>)}
+    {customerDecisions.map(option => <option key={option} value={option}>{customerLabels[option]}</option>)}
   </Select>;
 
   return (
@@ -809,8 +856,9 @@ export function CollaborativeSessionView({
           <div className="grid grid-cols-[minmax(0,1fr)] gap-5 [overflow-wrap:anywhere]">
             <header className="flex flex-wrap items-center justify-between gap-3">
               <div><h1 className="text-2xl font-medium tracking-tight">Shortlisted materials</h1>
-                <p className="mt-1 text-[var(--cs-body)]">{shortlistedProducts.length} saved · {session.title}</p></div>
-              <div className="flex flex-wrap gap-2">{compareSaved}{requestControl}{demoPath && browse}</div>
+                <p className="mt-1 text-[var(--cs-body)]">{shortlistedProducts.length} shortlisted · {session.title}</p></div>
+              <div className="flex flex-wrap gap-2">{compareSaved}{requestControl}
+                {demoPath ? browse : <Link className={btnOutline} href={base}>All products ({products.length})</Link>}</div>
             </header>
             {!shortlistedProducts.length && <div className={cn(panel,"grid justify-items-center gap-4 p-10 text-center")}><Heart /><h2>Your shortlist is empty</h2>{!demoPath && browse}</div>}
             <ul className="grid min-w-0 gap-4 min-[481px]:grid-cols-2 desktop:grid-cols-4">
@@ -822,10 +870,11 @@ export function CollaborativeSessionView({
                     {image ? <img className="size-full object-cover" src={image.public_url} alt={image.alt_text || product.name} loading="lazy" /> : <ImageIcon className="mx-auto" />}
                   </button>
                   <div><h2 className="font-medium">{product.name}</h2><p className="text-xs text-[var(--cs-body)]">{[categoryName(categories,product),product.material_type,product.finish_color].filter(Boolean).join(" · ")}</p></div>
+                  {confirmation(product)}
                   {decision(product)}
                   <div className="flex flex-wrap gap-2">
                     <button className={btnOutline} disabled={isPending(product.id)} onClick={() => toggleFavorite(product.id)}>Remove</button>
-                    <button className={btnOutline} aria-pressed={compareIds.includes(product.id)} disabled={compareFull && !compareIds.includes(product.id)} onClick={() => toggleCompare(product.id)}>{compareIds.includes(product.id) ? "In comparison" : "Compare"}</button>
+                    <button className={btnOutline} aria-pressed={compareIds.includes(product.id)} disabled={comparisonBusy || (compareFull && !compareIds.includes(product.id))} onClick={() => toggleCompare(product.id)}>{compareIds.includes(product.id) ? "In comparison" : "Compare"}</button>
                   </div>
                   {eventError[product.id] && <p role="alert">{eventError[product.id]}</p>}
                 </li>;
@@ -845,8 +894,8 @@ export function CollaborativeSessionView({
                     Option {index < 26 ? String.fromCharCode(65+index) : index+1} · <span className="max-w-36 truncate">{product.finish_color || product.name}</span>
                   </button>)}
                 </div>
-                {demoPath ? <button className={btnOutline} onClick={() => setShortlistFilter(true)}>{shortlistedProducts.length} saved</button>
-                  : <Link href={base + "/shortlist"} className="shrink-0 text-xs text-[var(--cs-body)] hover:underline">{shortlistedProducts.length} saved</Link>}
+                {demoPath ? <button className={btnOutline} onClick={() => setShortlistFilter(true)}>{shortlistedProducts.length} shortlisted</button>
+                  : <Link href={base + "/shortlist"} className="shrink-0 text-xs text-[var(--cs-body)] hover:underline">{shortlistedProducts.length} shortlisted</Link>}
               </div>
               <article className={cn(panel,"p-2 min-[481px]:p-4")}>
                 <div data-preview className={studio.stage}>
@@ -900,21 +949,21 @@ export function CollaborativeSessionView({
                   <p>{focusProduct.description}</p><p>{focusProduct.tags.join(" · ")}</p>
                 </details>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <button type="button" aria-pressed={focusFavorite} disabled={focusPending} onClick={() => toggleFavorite(focusProduct.id)} className={cn(focusFavorite ? btnDark : btnPrimary,"grow")}><Heart className={cn(focusFavorite && "fill-current")} />{focusFavorite ? "Saved" : "Save to shortlist"}</button>
-                  <button type="button" aria-pressed={focusInCompare} aria-disabled={compareFull && !focusInCompare} onClick={() => toggleCompare(focusProduct.id)} className={cn(btnOutline, "grow", focusInCompare && "border-[var(--cs-ink)] bg-[var(--cs-subtle)]", "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}><Scale />{focusInCompare ? "Added to compare" : "Add to compare"}</button>
+                  <button type="button" aria-pressed={focusFavorite} disabled={focusPending} onClick={() => toggleFavorite(focusProduct.id)} className={cn(focusFavorite ? btnDark : btnPrimary,"grow")}><Heart className={cn(focusFavorite && "fill-current")} />{focusFavorite ? "Shortlisted" : "Save to shortlist"}</button>
+                  <button type="button" aria-pressed={focusInCompare} disabled={comparisonBusy || (compareFull && !focusInCompare)} aria-disabled={comparisonBusy || (compareFull && !focusInCompare)} onClick={() => toggleCompare(focusProduct.id)} className={cn(btnOutline, "grow", focusInCompare && "border-[var(--cs-ink)] bg-[var(--cs-subtle)]", "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}><Scale />{focusInCompare ? "Added to compare" : "Add to compare"}</button>
                 </div>
+                {confirmation(focusProduct)}
                 {focusFavorite && <label className="mt-4 grid gap-1.5 text-xs font-semibold text-[var(--cs-body)]">Your decision{decision(focusProduct)}</label>}
                 {focusError && <p role="alert" className="mt-3 text-xs text-[var(--destructive,#b04a4a)]">{focusError}</p>}
-                {queuedIds.includes(focusProduct.id) && <button type="button" className={cn(btnOutline, "mt-3 w-full")} disabled={offline || checking || needsRefresh || Boolean(Object.keys(pending).length)} onClick={() => { const action = queued.current[focusProduct.id]; if (action) void submitAction(focusProduct.id, action); }}>Retry change</button>}
 
               </section>
               <section className={cn(panel,"min-w-0 p-4 sm:p-5")}>
-                <header className="flex items-center justify-between gap-2"><h2 className="text-base font-medium">Selection summary</h2><span className="text-xs text-[var(--cs-body)]">{shortlistedProducts.length} saved</span></header>
+                <header className="flex items-center justify-between gap-2"><h2 className="text-base font-medium">Selection summary</h2><span className="text-xs text-[var(--cs-body)]">{shortlistedProducts.length} shortlisted</span></header>
                 <div className="my-3 max-h-64 divide-y divide-[var(--cs-row)] overflow-y-auto border-y border-[var(--cs-rule)]">
                   {!shortlistedProducts.length && <p className="py-4 text-[13px] text-[var(--cs-body)]">Save your preferred options to compare them or request pricing.</p>}
                   {shortlistedProducts.map(product => <button key={product.id} onClick={() => chooseProduct(product)} className="flex w-full items-center justify-between gap-3 py-3 text-left text-[13px]">
                     <span className="min-w-0"><span className="block truncate font-medium">{categoryName(categories,product)}</span><span className="block truncate text-xs text-[var(--cs-body)]">{product.name}</span></span>
-                    <span className="shrink-0 text-xs">{statusLabels[decisions[product.id] ?? "selected"]}</span>
+                    <span className="shrink-0 text-xs">{customerLabels[decisions[product.id] ?? "selected"]}</span>
                   </button>)}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">{compareSaved}{requestControl}</div>
@@ -1127,6 +1176,7 @@ function SessionProductCard({
             <Button
               variant="outline"
               aria-pressed={inCompare}
+              disabled={pending || (compareFull && !inCompare)}
               aria-disabled={compareFull && !inCompare}
               className={cn(productToggle, "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}
               onClick={onCompare}
@@ -1141,7 +1191,7 @@ function SessionProductCard({
               Decision
               <Select aria-label={`Decision for ${product.name}`}
                 disabled={pending} value={decision} onChange={(event) => onDecision(event.target.value as CustomerDecision)}>
-                {customerDecisions.map((option) => <option key={option} value={option}>{statusLabels[option]}</option>)}
+                {customerDecisions.map((option) => <option key={option} value={option}>{customerLabels[option]}</option>)}
               </Select>
             </label>
           )}
@@ -1220,7 +1270,7 @@ function getProductImage(product: SharedProduct) {
 function categoryName(categories: Pick<Category, "id" | "name">[], product: SharedProduct) {
   return (
     (product.category_id && categories.find((category) => category.id === product.category_id)?.name) ||
-    "Uncategorized"
+    "Showroom range"
   );
 }
 

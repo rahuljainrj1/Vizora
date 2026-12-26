@@ -232,8 +232,8 @@ export function WorkspaceAuthForm({ signup, destination }: { signup: boolean; de
         {pending && <span className={styles.spinner} aria-hidden="true" />}
         {pending ? (signup ? "Creating account…" : "Signing in…") : signup ? "Create account" : "Sign in"}
       </button>
-      <span role="status" className={styles.srOnly}>
-        {pending ? "Submitting your details" : ""}
+      <span role="status" className={pending && signup ? styles.subtitle : styles.srOnly}>
+        {pending ? (signup ? "Setting up your workspace. Next, review your showroom profile." : "Submitting your details") : ""}
       </span>
     </form>
   );

@@ -79,6 +79,7 @@ export async function POST(request: NextRequest) {
     return notice("sales-link");
   }
 
+  const started = performance.now();
   const credentials = credentialsSchema.safeParse({
     email: String(form.get("email") ?? "").trim(),
     password: form.get("password"),
@@ -106,6 +107,7 @@ export async function POST(request: NextRequest) {
 
   const needsSetup = await provisionVendor(data.session.user);
   const response = redirectTo(needsSetup ? "/onboarding" : destination);
+  response.headers.set("Server-Timing", `${intent};dur=${Math.round(performance.now() - started)}`);
   response.headers.set("Cache-Control", "private, no-store");
   selectWorkspace(response, "");
   writeSession(response, data.session);

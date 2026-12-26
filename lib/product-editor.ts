@@ -11,6 +11,14 @@ export class ProductPhotoUploadError extends Error {
 
 export async function saveProductEntry(payload: ProductFormPayload, files: File[], productId?: string) {
   const compressedFiles = await Promise.all(files.map(file => compressImage(file)));
+  if (!productId && compressedFiles.length) {
+    const body = new FormData();
+    body.append("product", JSON.stringify(payload));
+    compressedFiles.forEach(file => body.append("files", file));
+    const result = await apiFetch<{ product: Product; photosSaved: boolean }>("/api/products", { method: "POST", body });
+    if (!result.photosSaved) throw new ProductPhotoUploadError(result.product, new Error("Photo upload failed"));
+    return result.product;
+  }
   const product = await apiFetch<Product>(productId ? `/api/products/${productId}` : "/api/products", {
     method: productId ? "PUT" : "POST",
     headers: { "Content-Type": "application/json" },

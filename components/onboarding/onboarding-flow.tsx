@@ -10,6 +10,9 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ShowroomProfileStep } from "./showroom-profile-step";
 import { TeamInvitationStep } from "./team-invitation-step";
+import { ProductFormDialog, type ProductFormPayload } from "@/components/products/product-form-dialog";
+import { ProductPhotoUploadError, saveProductEntry } from "@/lib/product-editor";
+import { useInvalidateWorkspaceQueries } from "@/lib/queries";
 import { workspaceFetch } from "@/lib/client-api";
 import { setupSteps, type Onboarding, type SetupFacts, type SetupStep, type StepState } from "@/lib/onboarding/model";
 import type { Invitation } from "@/lib/onboarding/invitations";
@@ -101,17 +104,43 @@ function Progress({ state, step }: { state: Onboarding; step: SetupStep }) {
   </aside></Card>;
 }
 
-export function OnboardingFlow({ state, step, vendor, facts, invitations }: {
+export function OnboardingFlow({ state, step, vendor, facts, invitations, categories }: {
   state: Onboarding;
   step: SetupStep;
   vendor: Vendor;
   facts: SetupFacts;
   invitations: Invitation[];
+  categories: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(facts.invitationsSent > 0);
+  const [adding, setAdding] = useState(false);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [productError, setProductError] = useState("");
+  const [partialId, setPartialId] = useState<string>();
+  const [created, setCreated] = useState<{ count: number; name: string }>();
+  const invalidate = useInvalidateWorkspaceQueries();
+  const activeProducts = Math.max(facts.activeProducts, created?.count ?? 0);
+
+  async function addProduct(payload: ProductFormPayload, files: File[]) {
+    setSavingProduct(true);
+    setProductError("");
+    try {
+      const product = await saveProductEntry(payload, files, partialId);
+      setCreated({ count: activeProducts + 1, name: product.name });
+      setAdding(false);
+      void invalidate();
+      if (payload.newCategoryName) router.refresh();
+    } catch (problem) {
+      if (problem instanceof ProductPhotoUploadError) setPartialId(problem.product.id);
+      setProductError(problem instanceof Error ? problem.message : "Couldn’t save the product. Try again.");
+    } finally {
+      setSavingProduct(false);
+    }
+  }
+
   const index = setupSteps.indexOf(step);
   const copy = steps[step];
 
@@ -121,16 +150,17 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations }: {
     setError("");
     try {
       const updated = await workspaceFetch<Onboarding>(vendor.id, "/api/onboarding", {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        method: "PATCH", signal: AbortSignal.timeout(15_000), headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       if (openDemo) {
         window.location.assign("/demo/selection?onboarding=1");
       } else {
         router.push(href ?? setupHref(updated.current));
-        router.refresh();
       }
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "Couldn’t save setup. Try again.");
+      setError(problem instanceof DOMException && problem.name === "TimeoutError"
+        ? "Saving setup took too long. Refresh to check your progress or try again."
+        : problem instanceof Error ? problem.message : "Couldn’t save setup. Try again.");
     } finally {
       setBusy(false);
     }
@@ -164,19 +194,37 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations }: {
               <Card className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-3 p-(--vizora-card-padding)">
                 <FileText size={21} className="text-accent" aria-hidden />
                 <div><h3 className="font-semibold">Upload a PDF</h3><p className="mt-1 text-detail leading-relaxed text-body">Import a supplier catalogue, correct extracted details and publish the products you approve.</p></div>
-                <Button variant="outline" className="whitespace-normal" disabled={busy} onClick={() => void save({ action: "start", step }, "/catalogue?tab=documents&setup=1&upload=1")}>Upload catalogue <ArrowRight size={15} aria-hidden /></Button>
+                <Button variant="outline" className="whitespace-normal" asChild>
+                  <Link href="/catalogue?tab=documents&setup=1&upload=1">Upload catalogue <ArrowRight size={15} aria-hidden /></Link>
+                </Button>
               </Card>
               <Card className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-3 p-(--vizora-card-padding)">
                 <PackagePlus size={21} className="text-accent" aria-hidden />
                 <div><h3 className="font-semibold">Add products manually</h3><p className="mt-1 text-detail leading-relaxed text-body">Add a product with its SKU, category, photos, material and finish.</p></div>
-                <Button variant="outline" className="whitespace-normal" disabled={busy} onClick={() => void save({ action: "start", step }, "/products/manage?add=1&setup=1")}>Add a product <ArrowRight size={15} aria-hidden /></Button>
+                <Button variant="outline" className="whitespace-normal" disabled={busy} onClick={() => {
+                  setPartialId(undefined);
+                  setProductError("");
+                  setAdding(true);
+                }}>Add a product <ArrowRight size={15} aria-hidden /></Button>
+                {adding && <ProductFormDialog open product={null} busy={savingProduct} error={productError}
+                  categories={categories} onSubmit={addProduct}
+                  onOpenChange={open => {
+                    if (!open && partialId) {
+                      void invalidate();
+                      router.refresh();
+                    }
+                    setAdding(open);
+                  }} />}
               </Card>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-hairline bg-surface-card px-4 py-3 text-detail text-body">
-              <p>{facts.activeProducts ? `${facts.activeProducts} active ${facts.activeProducts === 1 ? "product" : "products"}` : "No active products yet"}</p>
+              <p role="status" className="min-w-0 [overflow-wrap:anywhere]">
+                {created && <strong>{created.name} added. </strong>}
+                {activeProducts ? `${activeProducts} active ${activeProducts === 1 ? "product" : "products"}` : "No active products yet"}
+              </p>
               <Link className="font-semibold text-accent underline-offset-4 hover:underline" href="/catalogue?tab=review&setup=1">Review imports</Link>
             </div>
-            {optionalActions("Continue to catalogue", "Skip for now", facts.activeProducts > 0)}
+            {optionalActions("Continue to team setup", "Skip for now", activeProducts > 0)}
           </>}
           {step === "team" && <>
             <TeamInvitationStep vendorId={vendor.id} initialInvitations={invitations} onSent={setSent} />

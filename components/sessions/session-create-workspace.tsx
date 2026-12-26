@@ -82,6 +82,10 @@ export function SessionCreateWorkspace({ initialCatalogId }: { initialCatalogId?
   const error =
     loadError instanceof Error ? loadError.message : loadError ? "Load failed" : null;
 
+  if (!initialCatalogId) {
+    return <SessionCreateForm data={data ?? { products: [], catalogs: [] }} loading={!data}
+      loadError={error} retry={() => void refetch()} />;
+  }
   if (isLoading) return <WorkspaceLoading />;
   if (error && !data) {
     return (
@@ -106,7 +110,13 @@ export function SessionCreateWorkspace({ initialCatalogId }: { initialCatalogId?
   return <SessionCreateForm data={data} initialCatalog={initialCatalog} />;
 }
 
-function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; initialCatalog?: Catalog }) {
+function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: {
+  data: Pick<BootstrapData, "products" | "catalogs">;
+  initialCatalog?: Catalog;
+  loading?: boolean;
+  loadError?: string | null;
+  retry?: () => void;
+}) {
   const { isOwner } = useWorkspaceRole();
   const invalidateWorkspaceQueries = useInvalidateWorkspaceQueries();
   const { pushToast } = useToast();
@@ -122,13 +132,15 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
   const [query, setQuery] = useState("");
   const [picking, setPicking] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
-  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+  const [selection, setSelectedIds] = useState<string[] | null>(() => {
     if (initialCatalog) {
       const availableIds = new Set(data.products.map(product => product.id));
       return catalogProductIds(initialCatalog).filter(id => availableIds.has(id));
     }
-    return data.products.filter(product => product.featured).map(product => product.id);
+    return null;
   });
+  const selectedIds = useMemo(() => selection ?? data.products.filter(product => product.featured)
+    .map(product => product.id), [selection, data.products]);
   const [created, setCreated] = useState<CreatedSession | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -163,17 +175,17 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
   }
 
   function toggleProduct(productId: string) {
-    setSelectedIds((current) =>
-      current.includes(productId)
-        ? current.filter((id) => id !== productId)
-        : [...current, productId],
+    setSelectedIds(
+      selectedIds.includes(productId)
+        ? selectedIds.filter((id) => id !== productId)
+        : [...selectedIds, productId],
     );
     setErrors((current) => ({ ...current, productIds: undefined }));
   }
 
   function selectVisibleProducts() {
-    setSelectedIds((current) => [
-      ...new Set([...current, ...visibleProducts.map((product) => product.id)]),
+    setSelectedIds([
+      ...new Set([...selectedIds, ...visibleProducts.map((product) => product.id)]),
     ]);
     setErrors((current) => ({ ...current, productIds: undefined }));
   }
@@ -190,6 +202,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
 
   async function createSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading || busy) return;
     const parsed = sessionCreateSchema.safeParse({
       title,
       publish: (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "publish",
@@ -356,7 +369,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
                 </FormField>
                 <FormField id="session-catalog" label="Start from catalog"
                   hint="Choosing a catalog replaces the current title and product selection.">
-                  <Select id="session-catalog" value={catalogId}
+                  <Select disabled={loading} id="session-catalog" value={catalogId}
                     onChange={(event) => applyCatalog(event.target.value)} aria-describedby="session-catalog-hint">
                     <option value="">No catalog selected</option>
                     {data.catalogs.map((catalog) => (
@@ -379,7 +392,7 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
                 </div>
                 <div className="flex items-center gap-1.5">
                   {selectedProducts.length > 0 && <button type="button" className={btnChip} onClick={clearSelection}>Clear all</button>}
-                  <button type="button" className={btnSecondary} onClick={openPicker}><Plus aria-hidden="true" /> Add products</button>
+                  {selectedProducts.length > 0 && <button type="button" className={btnSecondary} onClick={openPicker}><Plus aria-hidden="true" /> Add products</button>}
                 </div>
               </div>
 
@@ -387,7 +400,12 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
                 <p id="session-products-error" role="alert" className="border-b border-[var(--border-rule)] bg-[var(--status-lost-bg)] px-4 py-2 text-caption text-[var(--status-lost-ink)]">{errors.productIds}</p>
               ) : null}
 
-              {selectedProducts.length ? (
+              {loading ? (
+                <div className="p-4 text-detail" role="status">
+                  {loadError ? <>Couldn’t load products. <button type="button" className={btnSecondary} onClick={retry}>Retry</button></>
+                    : "Loading products… You can fill in the project details now."}
+                </div>
+              ) : selectedProducts.length ? (
                 <ul className="grid divide-y divide-[var(--border-rule)] @2xl:grid-cols-2 @2xl:divide-y-0">
                   {selectedProducts.map((product) => (
                     <li key={product.id} className="flex min-w-0 items-center gap-3 border-[var(--border-rule)] px-4 py-2.5 @2xl:border-b @2xl:odd:border-r">
@@ -430,12 +448,12 @@ function SessionCreateForm({ data, initialCatalog }: { data: BootstrapData; init
                 <div className="min-w-0"><dt className="text-caption text-[var(--ink-muted)]">Products</dt><dd className="mt-0.5 text-caption font-medium tabular-nums text-[var(--ink-primary)]">{selectedProducts.length}</dd></div>
               </dl>
               <div className="grid gap-2 border-t border-[var(--border-rule)] pt-3">
-                <button type="submit" value="publish" form="session-create-form" disabled={busy}
+                <button type="submit" value="publish" form="session-create-form" disabled={busy || loading}
                   className={cn(btnAccent, "w-full")} aria-describedby={describedBy}>
                   <QrCode aria-hidden="true" />
                   {busy ? "Creating…" : "Create and publish session"}
                 </button>
-                <button type="submit" form="session-create-form" value="internal" disabled={busy} className={cn(btnSecondary, "w-full")}>
+                <button type="submit" form="session-create-form" value="internal" disabled={busy || loading} className={cn(btnSecondary, "w-full")}>
                   Create internal session
                 </button>
               </div>

@@ -971,6 +971,22 @@ fixture("resumes onboarding, saves showroom details and signs out of the workspa
     .select("business_name, onboarding").eq("id", showroom.vendorId).single());
   expect(profile.business_name).toBe("QA showroom profile");
   expect(profile.onboarding.steps.profile.status).toBe("completed");
+  // A slow or unavailable onboarding endpoint must never block the editor.
+  let setupWrites = 0;
+  await page.route("**/api/onboarding", route => {
+    setupWrites++;
+    return route.abort();
+  });
+  await page.getByRole("button", { name: "Add a product", exact: true }).click();
+  const editor = page.getByRole("dialog", {name:"Add product"});
+  await expect(editor).toBeVisible({timeout:3000});
+  await editor.getByLabel("Product name").fill("Setup sample");
+  await editor.getByLabel("SKU", {exact:true}).fill("SETUP-001");
+  await editor.getByRole("button", {name:"Create product"}).click();
+  await expect(editor).toBeHidden();
+  await expect(page.getByText("Setup sample added.")).toBeVisible();
+  expect(setupWrites).toBe(0);
+  await page.unroute("**/api/onboarding");
   await page.goto("/onboarding");
   await expect(page.getByText(/catalogue/i).first()).toBeVisible();
 

@@ -15,7 +15,8 @@ export const setupAction = z.discriminatedUnion("action", [
 
 type SetupAction = z.infer<typeof setupAction>;
 
-export async function getOnboarding({ client, vendor }: VendorContext): Promise<Onboarding | null> {
+export async function getOnboarding({ client, vendor, onboarding }: VendorContext): Promise<Onboarding | null> {
+  if (onboarding !== undefined) return onboarding;
   const { data, error } = await client.from("vendors").select("onboarding").eq("id", vendor.id).single();
   if (error) throw new Error(error.message);
   return data.onboarding;
