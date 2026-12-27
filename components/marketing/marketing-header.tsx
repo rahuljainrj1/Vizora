@@ -1,5 +1,6 @@
 "use client";
 
+import { preinit } from "react-dom";
 import { Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { marketingSans } from "@/app/marketing-font";
@@ -32,6 +33,13 @@ export function MarketingHeader({
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
+
+  // Keep the local fallback visible while the landing page's display fonts load.
+  useEffect(() => {
+    if (home) {
+      preinit("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400&family=Playfair+Display:wght@700&display=swap", { as: "style" });
+    }
+  }, [home]);
 
   useEffect(() => {
     const desktop = window.matchMedia("(width >= 1025px)");

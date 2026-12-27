@@ -2,6 +2,15 @@ import type { NextConfig } from "next";
 import { lanDevOrigin } from "./lib/dev-origin";
 
 const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: [{
+      protocol: "https",
+      hostname: "tryjuice.ai",
+      port: "",
+      pathname: "/api/photos/77a87707-b9ee-4df1-9ab0-e15f64696a7d/*.jpg",
+      search: "",
+    }],
+  },
   async headers() {
     return [{
       source: "/session/:path*",

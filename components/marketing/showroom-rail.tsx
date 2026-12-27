@@ -70,7 +70,7 @@ export function ShowroomRail() {
   return (
     <div className={styles.viewport} onMouseEnter={() => { paused.current = true; }} onMouseLeave={() => { paused.current = false; }} onFocusCapture={() => { paused.current = true; }} onBlurCapture={() => { paused.current = false; }}>
       <div ref={track} className={`${styles.track} ${armed ? styles.armed : ""} ${visible ? styles.visible : ""}`}>
-        {[...photos, ...photos].map(([index, alt], i) => <div data-rail-card={i === 0 || undefined} key={`${index}-${i}`} className={styles.card}><Image src={photoUrl(index)} alt={i < photos.length ? alt : ""} fill unoptimized sizes="(max-width: 800px) 230px, 332px" /></div>)}
+        {[...photos, ...photos].map(([index, alt], i) => <div data-rail-card={i === 0 || undefined} key={`${index}-${i}`} className={styles.card}><Image src={photoUrl(index)} alt={i < photos.length ? alt : ""} fill sizes="(max-width: 800px) 230px, 332px" /></div>)}
       </div>
     </div>
   );

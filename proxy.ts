@@ -123,7 +123,7 @@ export const config = {
     "/", "/demo/selection",
     "/products/:path*", "/catalogue/:path*", "/catalog/:path*", "/sessions/:path*", "/settings/:path*",
     "/design-studio/:path*", "/projects", "/dashboard", "/onboarding", "/team/:path*", "/administration", "/estimates", "/analytics",
-    "/auth/session", "/api/workspace/navigation", "/api/design-studio/photo-layout",
+    "/auth/session", "/api/workspace/navigation", "/api/design-studio/photo-layout", "/api/design-studio/ideas",
     "/api/bootstrap", "/api/categories", "/api/vendor", "/api/products/:path*",
     "/api/catalogs/:path*", "/api/catalog-sessions", "/api/sessions/:path*",
     "/api/onboarding", "/api/team/:path*", "/api/uploads/:path*", "/api/catalogue/:path*",

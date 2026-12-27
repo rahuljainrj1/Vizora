@@ -1,11 +1,35 @@
 "use client";
+import { SupplierPicker, surfaceFor, useSupplierMaps } from "./supplier";
+import { furnishings, selectedFurnishings } from "./furnishings";
+import { estimate } from "./ideas";
+import { Planner } from "./planner";
+import { PhotoGenie } from "./photo";
+import { OptionSelect } from "@/components/ui/option-select";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createStore, useStore } from "zustand";
-import { Maximize, RotateCcw, Share2, ArrowLeft } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
 import {
-  products,
+  Aperture,
+  Moon,
+  Images,
+  Sparkles,
+  Maximize,
+  RotateCcw,
+  Share2,
+  Save,
+  X,
+  Footprints,
+  SlidersHorizontal,
+  Scan,
+  Sun,
+  ChevronRight,
+  Box,
+} from "lucide-react";
+import styles from "./showroom.module.css";
+import {
+  catalog,
+  fromSpace,
+  type Project,
   decode,
   dimensions,
   finishes,
@@ -17,50 +41,133 @@ import {
 } from "./catalog";
 import type { mount } from "./scene";
 
-const views = ["Overview", "Focus", "Eye level", "Plan"];
+const views = ["Overview", "Focus", "Eye level", "Plan", "Walk"];
+const options = (labels: string[]) =>
+  labels.map((label, i) => ({ label, value: String(i) }));
 const field =
   "vizora-control w-full min-w-0 rounded-control border border-hairline bg-surface px-2 py-2 text-detail";
 export function Studio({ workspace = "guest" }: { workspace?: string }) {
   const [store] = useState(() =>
     createStore(() => ({
       project: initial(),
-      index: 2,
+      index: 0,
       light: 0,
       mode: "Overview",
       parallel: false,
+      stage: "styled",
     })),
   );
-  const { project, index, light, mode, parallel } = useStore(store);
+  const { project, index, light, mode, parallel, stage } = useStore(store);
+  const [panel, setPanel] = useState<
+    "item" | "estimate" | "view" | "space" | "design" | null
+  >(null);
+  const products = catalog(project.space);
+  const baseline = useMemo(
+    () => (project.space ? fromSpace(project.space) : initial()),
+    [project.space],
+  );
+  const original = stage === "original";
+  const walk = ["Walk", "Dining", "Terrace"].includes(mode);
+  function compare(next: string) {
+    store.setState({ stage: next });
+    if (next === "original") setPanel(null);
+  }
+  const [past, setPast] = useState<Project[]>([]),
+    [future, setFuture] = useState<Project[]>([]);
+  function commit(next: Project) {
+    setPast((old) => [...old.slice(-39), project]);
+    setFuture([]);
+    store.setState({ project: next, stage: original ? "designed" : stage });
+    message("");
+    setFallback("");
+  }
+  function apply(next: Project) {
+    if (panel === "design") {
+      commit(next);
+      return;
+    }
+    setPast([]);
+    setFuture([]);
+    message("");
+    setFallback("");
+    setLoading(true);
+    store.setState({
+      project: next,
+      stage: "styled",
+      index: 0,
+      mode: "Overview",
+      parallel: false,
+    });
+    setPanel("item");
+    if (next.space === project.space) setLoading(false);
+  }
+  const inspector = useRef<HTMLElement>(null);
+  const [presenting, setPresenting] = useState(false);
+  const lastView = useRef({ mode: "Overview", parallel: false, light: 0 });
+  function presentation(active: boolean) {
+    if (active) lastView.current = { mode, parallel, light };
+    setPanel(null);
+    message("");
+    setPresenting(active);
+    const next = active
+      ? { mode: "Overview", parallel: false, light }
+      : lastView.current;
+    store.setState(next);
+    scene.current?.view(next.mode, next.parallel, true);
+    scene.current?.present(active);
+  }
   const host = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const scene = useRef<ReturnType<typeof mount> | null>(null);
   const [notice, message] = useState("");
+  const supplierMaps = useSupplierMaps(project, workspace === "guest", message);
   const [fallback, setFallback] = useState("");
   const [loading, setLoading] = useState(true);
   const key = "vizora:studio:2:" + workspace;
   useEffect(() => {
-    let ended = false;
     try {
       const raw = location.hash
         ? decodeURIComponent(location.hash.slice(1))
         : localStorage.getItem(key);
-      if (raw) store.setState({ project: decode(raw) });
+      if (raw) store.setState({ project: decode(raw), index: 0 });
     } catch {
       queueMicrotask(() =>
         message("Could not open this design. Showing the sample kitchen."),
       );
     }
+  }, [key, store]);
+  useEffect(() => {
+    let ended = false;
+    if (store.getState().project.space !== project.space) return;
     import("./scene")
       .then(({ mount }) => {
         if (ended || !host.current) return;
         scene.current = mount(
           host.current,
-          (index: number) => store.setState({ index, mode: "Focus" }),
+          (index: number) => {
+            if (index < 0) {
+              setPanel(null);
+              return;
+            }
+            store.setState((s) => ({
+              index,
+              stage: s.stage === "original" ? "designed" : s.stage,
+            }));
+            setPanel("item");
+            inspector.current?.scrollTo(0, 0);
+          },
           message,
+          project.space,
         );
         const sync = () => {
           const s = store.getState();
-          scene.current?.update(s.project.items, s.index, s.light);
+          scene.current?.update(
+            s.stage === "original" ? baseline.items : s.project.items,
+            s.index,
+            s.light,
+            undefined,
+            s.stage,
+          );
           scene.current?.view(s.mode, s.parallel, true);
         };
         sync();
@@ -78,29 +185,52 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [key, store]);
+  }, [project.space, store, baseline]);
   useEffect(
-    () => scene.current?.update(project.items, index, light),
-    [project.items, index, light],
+    () =>
+      scene.current?.update(
+        original ? baseline.items : project.items,
+        index,
+        light,
+        original ? undefined : supplierMaps,
+        stage,
+      ),
+    [project.items, index, light, supplierMaps, stage, baseline, original],
   );
-  useEffect(() => scene.current?.view(mode, parallel), [mode, parallel, index]);
+  const focusIndex = mode === "Focus" ? index : null;
+  useEffect(
+    () => scene.current?.view(mode, parallel),
+    [mode, parallel, focusIndex],
+  );
   const p = products[index],
     c = project.items[index],
     asset = p.options[c[0]];
+  const selectedSupplier = project.supplier?.[p.id];
+  const surface = surfaceFor(p);
   const size = dimensions(p, c);
-  const total = products.reduce(
-    (sum, item, i) => sum + price(item, project.items[i]),
-    0,
-  );
-  function edit(next: Choice) {
+  const total = estimate(project);
+  const suggestions = furnishings(project.space);
+  const included = selectedFurnishings(project);
+  function edit(next: Choice, sample = false) {
     const items = project.items.slice();
     items[index] = next;
-    store.setState({ project: { ...project, items } });
+    let supplier = project.supplier;
+    if (sample && selectedSupplier) {
+      supplier = { ...supplier };
+      delete supplier[p.id];
+    }
+    commit({ ...project, items, supplier });
     message("");
     setFallback("");
   }
   function select(index: number) {
-    store.setState({ index, mode: "Focus" });
+    setPanel("item");
+    inspector.current?.scrollTo(0, 0);
+    store.setState({
+      index,
+      mode: walk ? mode : "Focus",
+      stage: original ? "designed" : stage,
+    });
   }
   function save() {
     try {
@@ -115,330 +245,767 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
     const url =
       location.origin +
       "/showroom/v2#" +
-      encodeURIComponent(JSON.stringify(project));
+      encodeURIComponent(JSON.stringify({ ...project, supplier: undefined }));
     try {
       await navigator.clipboard.writeText(url);
-      message("Link copied. Anyone with it can open this snapshot.");
+      message(
+        Object.keys(project.supplier ?? {}).length
+          ? "Link copied with sample substitutes for private supplier finishes."
+          : "Link copied. Anyone with it can open this snapshot.",
+      );
     } catch {
       setFallback(url);
       message("Copy this link to share the design.");
     }
   }
+  function toggle(value: NonNullable<typeof panel>) {
+    if (original && value !== "view") store.setState({ stage: "designed" });
+    setPanel(panel === value ? null : value);
+  }
+  function camera(next: string) {
+    const moving = ["Walk", "Dining", "Terrace"].includes(next);
+    const projection = moving ? false : parallel;
+    store.setState({ mode: next, parallel: projection });
+    if (next === mode) scene.current?.view(next, projection);
+    if (moving) setPanel(null);
+  }
+  function reset() {
+    if (
+      !confirm(
+        "Restore this space’s original finishes? Your saved copy will stay until you save again.",
+      )
+    )
+      return;
+    setPast((old) => [...old.slice(-39), project]);
+    setFuture([]);
+    store.setState({
+      project: {
+        ...(project.space ? fromSpace(project.space) : initial()),
+        name: project.name,
+        budget: project.budget,
+      },
+      index: 0,
+      light: 0,
+      parallel: false,
+      mode: "Overview",
+    });
+    scene.current?.view("Overview", false);
+    setPanel(null);
+    message("");
+    setFallback("");
+  }
+  function tint(value: string) {
+    edit([c[0], c[1], value, c[3], c[4], c[5], c[6]]);
+  }
+
+  const samples = p.options.map((a, i) => {
+    const next: Choice = [i, c[1], c[2], c[3], c[4], c[5], c[6]];
+    const delta = price(p, next) - price(p, c);
+    return (
+      <button
+        key={a.id}
+        aria-pressed={!selectedSupplier && c[0] === i}
+        title={a.label + " · " + (delta > 0 ? "+" : "") + money(delta)}
+        onClick={() => edit(next, true)}
+      >
+        <span
+          style={{
+            backgroundImage: "url(" + a.maps.albedo + ")",
+            backgroundColor: a.tint ?? "#ffffff",
+          }}
+        />
+        {a.label}
+        <small>{finishes[c[1]]}</small>
+      </button>
+    );
+  });
   return (
     <div
       ref={root}
-      className={`flex min-w-0 flex-col overflow-y-auto bg-surface-soft text-detail text-ink fullscreen:h-dvh ${workspace === "guest" ? "h-dvh" : "h-[calc(100dvh-var(--vizora-header-inset))]"}`}
+      className={styles.room}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !e.defaultPrevented) {
+          if (presenting) presentation(false);
+          else setPanel(null);
+        }
+      }}
     >
-      <header className="flex flex-wrap items-center gap-2 border-b border-hairline bg-surface px-4 py-2">
-        <Link
-          className={buttonVariants({ variant: "ghost", size: "compact" })}
-          href={workspace === "guest" ? "/" : "/design-studio"}
-        >
-          <ArrowLeft size={16} />
-          Studio 2.0
-        </Link>
-        <input
-          aria-label="Project name"
-          maxLength={60}
-          className="min-w-32 flex-1 text-label font-semibold"
-          value={project.name}
-          onChange={(e) => {
-            store.setState({ project: { ...project, name: e.target.value } });
-            message("");
-            setFallback("");
-          }}
-        />
-        <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="compact"
-            onClick={() => {
-              if (
-                confirm(
-                  "Reset all edits to the sample kitchen? Your saved copy stays until you save again.",
-                )
-              ) {
-                store.setState({
-                  project: initial(),
-                  index: 2,
-                  light: 0,
-                  parallel: false,
-                  mode: "Overview",
-                });
-                scene.current?.view("Overview", false);
-                message("");
-                setFallback("");
-              }
-            }}
+      <div ref={host} className={styles.canvas} aria-label="3D space" />
+      {loading && <div className={styles.loading}>Preparing space…</div>}
+      {presenting ? (
+        <nav className={styles.presentation} aria-label="Architectural render">
+          <button onClick={() => presentation(false)}>
+            <X /> Design
+          </button>
+          <button
+            title="Change angle"
+            aria-label="Change camera angle"
+            onClick={() =>
+              camera(
+                mode === "Overview"
+                  ? "Elevation"
+                  : mode === "Elevation"
+                    ? "Eye level"
+                    : "Overview",
+              )
+            }
           >
-            Reset
-          </Button>
-          <Button variant="outline" size="compact" onClick={share}>
-            <Share2 />
-            Share
-          </Button>
-          <Button size="compact" onClick={save}>
-            Save
-          </Button>
-        </div>
-      </header>
-      {notice && (
-        <div role="status" className="bg-surface px-4 py-2 text-caption">
-          {notice}
-          {fallback && (
-            <input
-              className={field}
-              aria-label="Share link"
-              readOnly
-              onFocus={(e) => e.target.select()}
-              value={fallback}
-            />
+            <Scan /> <span>Angle</span>
+          </button>
+          <button
+            title="Daylight"
+            aria-label="Daylight"
+            aria-pressed={light === 0}
+            onClick={() => store.setState({ light: 0 })}
+          >
+            <Sun />
+          </button>
+          <button
+            title="Evening"
+            aria-label="Evening"
+            aria-pressed={light === 2}
+            onClick={() => store.setState({ light: 2 })}
+          >
+            <Moon />
+          </button>
+          <PhotoGenie
+            name={project.name}
+            disabled={loading}
+            capture={async (signal, progress) => {
+              if (!scene.current) throw Error();
+              return (await scene.current.photograph(signal, progress)) as Blob;
+            }}
+          />
+        </nav>
+      ) : (
+        <>
+          <header className={styles.top}>
+            <Link
+              href={workspace === "guest" ? "/" : "/design-studio"}
+              aria-label="Leave Vizora Design Studio"
+              className={styles.brand}
+            >
+              <i />
+              <strong>Vizora</strong>
+              <span>Design Studio</span>
+            </Link>
+            <div className={styles.actions}>
+              <button
+                title="Architectural render"
+                aria-label="Architectural render"
+                disabled={loading}
+                onClick={() => presentation(true)}
+              >
+                <Aperture />
+                <span>Render</span>
+              </button>
+              <button
+                aria-label="My space"
+                title="Photos and spaces"
+                onClick={() => toggle("space")}
+              >
+                <Images />
+                <span>My space</span>
+              </button>
+              <button
+                aria-label="Surprise me"
+                title="Budget and design"
+                onClick={() => toggle("design")}
+              >
+                <Sparkles />
+                <span>Surprise me</span>
+              </button>
+              <button onClick={save} aria-label="Save">
+                <Save />
+                <span>Save</span>
+              </button>
+              <button onClick={share} aria-label="Share">
+                <Share2 />
+                <span>Share</span>
+              </button>
+              <button
+                aria-label="Fullscreen"
+                onClick={async () => {
+                  try {
+                    if (document.fullscreenElement)
+                      await document.exitFullscreen();
+                    else await root.current?.requestFullscreen();
+                  } catch {
+                    message("Fullscreen unavailable");
+                  }
+                }}
+              >
+                <Maximize />
+                <span>Fullscreen</span>
+              </button>
+            </div>
+          </header>
+          <div className={styles.compare}>
+            <div role="group" aria-label="Compare room views">
+              {[
+                ["original", project.space ? "As captured" : "Original"],
+                ["designed", "Designed"],
+                ["styled", "Fully styled"],
+              ].map(([key, label]) => (
+                <button
+                  key={key}
+                  aria-pressed={stage === key}
+                  onClick={() => compare(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <small>
+              {original
+                ? project.space
+                  ? "Estimated layout before edits"
+                  : "Original kitchen finishes"
+                : stage === "styled"
+                  ? included.length
+                    ? `${included.length} furnishings included · estimate below`
+                    : suggestions.length
+                      ? "Suggested furnishings · excluded from estimate"
+                      : "Styling preview · no added charges"
+                  : "Your finishes without styling"}
+            </small>
+          </div>
+          {notice && (
+            <div className={styles.notice} role="status">
+              <button
+                aria-label="Dismiss"
+                onClick={() => {
+                  message("");
+                  setFallback("");
+                }}
+              >
+                <X />
+              </button>
+              {notice}
+              {fallback && (
+                <input
+                  className={field}
+                  aria-label="Share link"
+                  value={fallback}
+                  onFocus={(e) => e.target.select()}
+                  readOnly
+                />
+              )}
+            </div>
           )}
-        </div>
-      )}
-      <div className="grid flex-1 grid-cols-1 min-[481px]:grid-cols-2 desktop:min-h-0 desktop:grid-cols-[15rem_minmax(0,1fr)_14rem]">
-        <section className="order-first col-span-full flex min-w-0 flex-col bg-surface-soft touch-layout:[@media(min-height:600px)]:sticky touch-layout:top-0 touch-layout:z-10 desktop:order-none desktop:col-span-1 desktop:col-start-2 desktop:row-start-1 desktop:min-h-0">
-          <div className="flex items-center gap-1 overflow-x-auto p-2 desktop:flex-wrap desktop:justify-center">
-            <select
-              aria-label="Camera"
-              className="vizora-touch text-label"
-              value={mode}
-              onChange={(e) => store.setState({ mode: e.target.value })}
+          {panel && (
+            <aside
+              key={panel}
+              ref={inspector}
+              aria-label="Studio controls"
+              className={styles.panel}
             >
-              {views.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Light"
-              className="vizora-touch text-label"
-              value={light}
-              onChange={(e) => store.setState({ light: +e.target.value })}
-            >
-              {["Daylight", "Studio", "Evening"].map((x, i) => (
-                <option key={x} value={i}>
-                  {x}
-                </option>
-              ))}
-            </select>
-            <Button
-              variant="ghost"
-              size="compact"
-              disabled={mode === "Plan"}
-              aria-pressed={parallel || mode === "Plan"}
-              onClick={() => store.setState({ parallel: !parallel })}
-            >
-              {parallel || mode === "Plan" ? "Ortho" : "Perspective"}
-            </Button>
-            <Button
-              variant="ghost"
-              size="compact"
-              aria-label="Reset camera"
-              onClick={() => {
-                store.setState({ mode: "Overview", parallel: false });
-                scene.current?.view("Overview", false);
-              }}
-            >
-              <RotateCcw />
-            </Button>
-            <Button
-              variant="ghost"
-              size="compact"
-              aria-label="Fullscreen"
-              onClick={() => {
-                if (document.fullscreenElement) void document.exitFullscreen();
-                else if (root.current?.requestFullscreen)
-                  void root.current
-                    .requestFullscreen()
-                    .catch(() => message("Fullscreen unavailable"));
-                else message("Fullscreen unavailable");
-              }}
-            >
-              <Maximize />
-            </Button>
-          </div>
-          <div className="relative h-[36dvh] min-h-36 desktop:h-auto desktop:min-h-0 desktop:flex-1">
-            <div
-              ref={host}
-              className="absolute inset-0 overflow-hidden"
-              aria-label="3D kitchen"
-            />
-            {loading && (
-              <span className="absolute inset-0 grid place-items-center">
-                Preparing kitchen…
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap justify-between gap-1 px-3 py-2 text-caption">
-            <strong>{p.name}</strong>
-            <span>
-              Drag to orbit · Pinch or scroll to zoom · Two fingers to pan
-            </span>
-          </div>
-        </section>
-        <aside className="flex min-w-0 flex-col gap-4 bg-surface p-4 desktop:col-start-1 desktop:row-start-1 desktop:overflow-auto">
-          <label className="grid gap-1 text-label">
-            Product
-            <select
-              className={field}
-              value={index}
-              onChange={(e) => select(+e.target.value)}
-            >
-              {products.map((x, i) => (
-                <option key={x.id} value={i}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <fieldset>
-            <legend className="mb-2 text-label">Material</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {p.options.map((a, i) => {
-                const delta =
-                  price(p, [i, c[1], c[2], c[3], c[4], c[5], c[6]]) -
-                  price(p, c);
-                return (
-                  <button
-                    key={a.id}
-                    aria-pressed={i === c[0]}
-                    className="overflow-hidden rounded-control border border-hairline pb-1 text-left text-caption aria-pressed:border-current aria-pressed:ring-1"
-                    onClick={() =>
-                      edit([i, c[1], c[2], c[3], c[4], c[5], c[6]])
-                    }
-                  >
-                    <span
-                      className="block h-14 bg-cover bg-center bg-blend-multiply"
-                      style={{
-                        backgroundImage: "url(" + a.maps.albedo + ")",
-                        backgroundColor: a.tint ?? "#fff",
+              <div className={styles.heading}>
+                <h2>
+                  {panel === "space"
+                    ? "My space"
+                    : panel === "design"
+                      ? "Budget & design"
+                      : panel === "item"
+                        ? p.name
+                        : panel === "view"
+                          ? "Camera & lighting"
+                          : "Project estimate"}
+                </h2>
+                <button aria-label="Close panel" onClick={() => setPanel(null)}>
+                  <X />
+                </button>
+              </div>
+              {panel === "space" || panel === "design" ? (
+                <Planner
+                  guest={workspace === "guest"}
+                  project={project}
+                  apply={apply}
+                  design={panel === "design"}
+                />
+              ) : panel === "item" ? (
+                <>
+                  <OptionSelect
+                    label="Product"
+                    value={String(index)}
+                    options={options(products.map((x) => x.name))}
+                    onValueChange={(v) => select(+v)}
+                  />
+                  <div className="grid gap-2">
+                    <div className="flex justify-between">
+                      Material{" "}
+                      <span className="opacity-75">
+                        {selectedSupplier?.label ?? asset.label}
+                      </span>
+                    </div>
+                    <div className={styles.mini}>{samples}</div>
+                  </div>
+                  {surface && workspace !== "guest" && (
+                    <SupplierPicker
+                      key={p.id}
+                      surface={surface}
+                      choose={(value) => {
+                        const items = project.items.slice();
+                        items[index] = [
+                          c[0],
+                          c[1],
+                          "#ffffff",
+                          c[3],
+                          c[4],
+                          c[5],
+                          c[6],
+                        ];
+                        commit({
+                          ...project,
+                          items,
+                          supplier: { ...project.supplier, [p.id]: value },
+                        });
                       }}
                     />
-                    <span className="block px-1 pt-1">{a.label}</span>
-                    <span className="block px-1 text-micro">
-                      {i === c[0]
-                        ? "✓ Selected"
-                        : (delta > 0 ? "+" : "") + money(delta)}
-                    </span>
+                  )}
+                  {selectedSupplier && (
+                    <p>
+                      {supplierMaps?.[p.id]
+                        ? "Catalogue texture · demo rate."
+                        : "Showing substitute until texture loads."}{" "}
+                      Public links use the sample finish.
+                    </p>
+                  )}
+                  <div className="grid gap-2">
+                    Colour tint
+                    <div className={styles.colours}>
+                      {[
+                        "#ffffff",
+                        "#f0d5b5",
+                        "#b9b6ad",
+                        "#585754",
+                        "#ad8059",
+                      ].map((colour, i) => (
+                        <button
+                          key={colour}
+                          aria-label={
+                            ["Original", "Sand", "Grey", "Charcoal", "Caramel"][
+                              i
+                            ]
+                          }
+                          aria-pressed={colour === c[2]}
+                          style={{ backgroundColor: colour }}
+                          onClick={() => tint(colour)}
+                        />
+                      ))}
+                      <input
+                        type="color"
+                        aria-label="Custom tint"
+                        value={c[2]}
+                        onChange={(e) => tint(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid gap-1">
+                    Finish
+                    <OptionSelect
+                      label="Finish"
+                      value={String(c[1])}
+                      options={options(finishes)}
+                      onValueChange={(v) =>
+                        edit([c[0], +v, c[2], c[3], c[4], c[5], c[6]])
+                      }
+                    />
+                  </div>
+                  {p.handles && (
+                    <div className="grid gap-1">
+                      Handle style
+                      <OptionSelect
+                        label="Handle"
+                        value={String(c[3])}
+                        options={options(handles)}
+                        onValueChange={(v) =>
+                          edit([c[0], c[1], c[2], +v, c[4], c[5], c[6]])
+                        }
+                      />
+                    </div>
+                  )}
+                  {p.id.startsWith("rail") && (
+                    <>
+                      <OptionSelect
+                        label="Mounting"
+                        value={String(c[3])}
+                        options={options(["Slab top", "Face mount"])}
+                        onValueChange={(v) =>
+                          edit([c[0], c[1], c[2], +v, c[4], c[5], c[6]])
+                        }
+                      />
+                      {["Height", "Glass transparency", "Frame thickness"].map(
+                        (name, i) => {
+                          if ((i === 1 && c[0] < 3) || (i === 2 && c[0] === 4))
+                            return null;
+                          const value = Number(c[4 + i]);
+                          return (
+                            <label key={name}>
+                              {name} · {value + [1000, 0, 15][i]}
+                              {i === 1 ? "%" : " mm"}
+                              <input
+                                type="range"
+                                min={0}
+                                max={[350, 95, 60][i]}
+                                value={value}
+                                onChange={(e) => {
+                                  const next: Choice = [...c];
+                                  next[4 + i] = +e.target.value;
+                                  edit(next);
+                                }}
+                              />
+                            </label>
+                          );
+                        },
+                      )}
+                      <p>
+                        Visual study only. Confirm site dimensions and
+                        installation requirements with a qualified professional.
+                      </p>
+                    </>
+                  )}
+                  {size.length > 0 && <h3>Dimensions</h3>}
+                  {p.id.startsWith("upper")
+                    ? ["Width", "Height", "Depth"].map((x, i) => (
+                        <label key={x} className="grid gap-1">
+                          {x} · {size[i]} mm
+                          <input
+                            type="range"
+                            min={p.size[i] - [350, 350, 120][i]}
+                            max={p.size[i]}
+                            step={10}
+                            value={size[i]}
+                            onChange={(e) => {
+                              const next: Choice = [...c];
+                              next[4 + i] = p.size[i] - Number(e.target.value);
+                              edit(next);
+                            }}
+                          />
+                        </label>
+                      ))
+                    : size.length > 0 && (
+                        <p>
+                          {size.join(" × ")} mm
+                          <br />
+                          Width × height × depth
+                        </p>
+                      )}
+                  <button
+                    className={styles.row}
+                    onClick={() => setPanel("estimate")}
+                  >
+                    Item estimate <strong>{money(price(p, c))}</strong>
+                    <ChevronRight />
                   </button>
-                );
-              })}
-            </div>
-          </fieldset>
-          <label className="grid gap-1">
-            Finish
-            <select
-              className={field}
-              value={c[1]}
-              onChange={(e) =>
-                edit([c[0], +e.target.value, c[2], c[3], c[4], c[5], c[6]])
-              }
-            >
-              {finishes.map((x, i) => (
-                <option key={x} value={i}>
-                  {x}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center justify-between">
-            Colour tint
-            <input
-              type="color"
-              value={c[2]}
-              onChange={(e) =>
-                edit([c[0], c[1], e.target.value, c[3], c[4], c[5], c[6]])
-              }
-            />
-          </label>
-          {p.handles && (
-            <label className="grid gap-1">
-              Handle
-              <select
-                className={field}
-                value={c[3]}
-                onChange={(e) =>
-                  edit([c[0], c[1], c[2], +e.target.value, c[4], c[5], c[6]])
-                }
-              >
-                {handles.map((x, i) => (
-                  <option key={x} value={i}>
-                    {x}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </aside>
-        <aside className="min-w-0 space-y-4 border-l border-hairline bg-surface p-4 desktop:overflow-auto">
-          <div>
-            <p className="text-caption">Specifications</p>
-            <h2 className="text-h4 font-semibold">{p.name}</h2>
-          </div>
-          <p>
-            {asset.label} · {finishes[c[1]]}
-            <br />
-            {c[2]}
-            {p.handles && " · " + handles[c[3]]}
-          </p>
-          {p.id.startsWith("upper")
-            ? ["Width", "Height", "Depth"].map((x, i) => (
-                <label key={x} className="grid gap-1">
-                  {x} · {size[i]} mm
-                  <input
-                    type="range"
-                    min={p.size[i] - [350, 350, 120][i]}
-                    max={p.size[i]}
-                    step={10}
-                    value={size[i]}
-                    onChange={(e) => {
-                      const next: Choice = [...c];
-                      next[4 + i] = p.size[i] - Number(e.target.value);
-                      edit(next);
+                </>
+              ) : panel === "view" ? (
+                <>
+                  <div className="grid gap-1">
+                    Camera
+                    <OptionSelect
+                      label="Camera"
+                      value={mode}
+                      options={(project.space
+                        ? views
+                        : [...views, "Dining", "Terrace"]
+                      ).map((label) => ({ label, value: label }))}
+                      onValueChange={camera}
+                    />
+                  </div>
+                  <div className="grid gap-1">
+                    Lighting
+                    <OptionSelect
+                      label="Light"
+                      value={String(light)}
+                      options={options([
+                        "Daylight",
+                        "Studio",
+                        "Evening",
+                        "Sunset",
+                      ])}
+                      onValueChange={(v) => store.setState({ light: +v })}
+                    />
+                  </div>
+                  <button
+                    className={styles.row}
+                    disabled={walk || mode === "Plan"}
+                    aria-pressed={parallel || mode === "Plan"}
+                    onClick={() => store.setState({ parallel: !parallel })}
+                  >
+                    <Box />
+                    {parallel || mode === "Plan"
+                      ? "Orthographic"
+                      : "Perspective"}
+                  </button>
+                  <button
+                    className={styles.row}
+                    onClick={() => {
+                      store.setState({ mode: "Overview", parallel: false });
+                      scene.current?.view("Overview", false);
+                      setPanel(null);
                     }}
-                  />
-                </label>
-              ))
-            : size.length > 0 && (
-                <p>
-                  {size.join(" × ")} mm
-                  <br />
-                  Width × height × depth
-                </p>
+                  >
+                    <RotateCcw />
+                    Reset camera
+                  </button>
+                  <p>
+                    Drag to orbit, scroll or pinch to zoom. Select a surface to
+                    change its finish.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <label className="grid gap-1">
+                    Project name
+                    <input
+                      className={field}
+                      maxLength={60}
+                      value={project.name}
+                      onChange={(e) => {
+                        store.setState({
+                          project: { ...project, name: e.target.value },
+                        });
+                        message("");
+                        setFallback("");
+                      }}
+                    />
+                  </label>
+                  <strong className="text-h4">{money(total)}</strong>
+                  {project.budget && (
+                    <p>
+                      {money(Math.abs(project.budget - total))}{" "}
+                      {total > project.budget ? "over budget" : "remaining"}
+                    </p>
+                  )}
+                  {suggestions.length > 0 && (
+                    <details>
+                      <summary className="cursor-pointer">
+                        Suggested furnishings · {included.length} included
+                      </summary>
+                      <p>
+                        Optional demo prices. Fully styled previews all
+                        suggestions.
+                      </p>
+                      {suggestions.map((piece, i) => (
+                        <label key={piece.id} className={styles.row}>
+                          <input
+                            type="checkbox"
+                            checked={
+                              project.extras?.includes(piece.id) ?? false
+                            }
+                            onChange={(e) =>
+                              commit({
+                                ...project,
+                                extras: e.target.checked
+                                  ? [...(project.extras ?? []), piece.id]
+                                  : project.extras?.filter(
+                                      (id) => id !== piece.id,
+                                    ),
+                              })
+                            }
+                          />
+                          <span>
+                            {piece.name}
+                            {piece.kind === "plant" ? " " + (i + 1) : ""}
+                          </span>
+                          <span>{money(piece.price)}</span>
+                        </label>
+                      ))}
+                    </details>
+                  )}
+                  <button
+                    className={styles.row}
+                    onClick={() => toggle("design")}
+                  >
+                    Budget & alternatives <ChevronRight />
+                  </button>
+                  <div className="flex justify-between">
+                    <button
+                      disabled={!past.length}
+                      onClick={() => {
+                        setFuture([project, ...future]);
+                        store.setState({ project: past[past.length - 1] });
+                        setPast(past.slice(0, -1));
+                      }}
+                    >
+                      Undo
+                    </button>
+                    <button
+                      disabled={!future.length}
+                      onClick={() => {
+                        setPast([...past, project]);
+                        store.setState({ project: future[0] });
+                        setFuture(future.slice(1));
+                      }}
+                    >
+                      Redo
+                    </button>
+                  </div>
+                  <a
+                    className={styles.row}
+                    href={
+                      "mailto:?subject=" +
+                      encodeURIComponent("Quote request · " + project.name) +
+                      "&body=" +
+                      encodeURIComponent(
+                        [
+                          "Please quote the following configuration.",
+                          ...included.map((p) => p.name),
+                          ...products.map((x, i) =>
+                            [
+                              x.name,
+                              project.supplier?.[x.id]?.label ??
+                                x.options[project.items[i][0]].label,
+                              finishes[project.items[i][1]],
+                              dimensions(x, project.items[i]).join(" × "),
+                            ].join(" · "),
+                          ),
+                        ].join("\n"),
+                      )
+                    }
+                  >
+                    Draft quote request <ChevronRight />
+                  </a>
+                  <p>
+                    Demo rates for {products.length} items. Excludes appliances,
+                    installation and taxes.
+                  </p>
+                  <div>
+                    {products.map((x, i) => (
+                      <button
+                        key={x.id}
+                        className={styles.row}
+                        onClick={() => select(i)}
+                      >
+                        <span>
+                          {x.name}
+                          <small className="block opacity-75">
+                            {project.supplier?.[x.id]?.label ??
+                              x.options[project.items[i][0]].label}
+                          </small>
+                        </span>
+                        {money(price(x, project.items[i]))}
+                      </button>
+                    ))}
+                  </div>
+                  <button className={styles.row} onClick={reset}>
+                    <RotateCcw />
+                    Reset design
+                  </button>
+                </>
               )}
-          <div className="border-t border-hairline pt-3">
-            <span className="text-caption">Item estimate</span>
-            <p className="text-h3 font-semibold">{money(price(p, c))}</p>
-          </div>
-          <p className="text-caption">
-            Demo rates for configured items. Excludes appliances, installation
-            and taxes.
-          </p>
-        </aside>
-      </div>
-      <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t border-hairline bg-surface p-3">
-        <div>
-          <p className="text-caption">
-            Kitchen estimate · {products.length} items
-          </p>
-          <strong className="text-h4">{money(total)}</strong>
-        </div>
-        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto p-1 touch-layout:basis-full">
-          {products.map((x, i) => (
+            </aside>
+          )}
+          {walk && (
+            <div className={styles.steps}>
+              {!project.space && (
+                <div>
+                  {["Walk", "Dining", "Terrace"].map((place) => (
+                    <button key={place} onClick={() => camera(place)}>
+                      {place === "Walk" ? "Kitchen" : place}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <span>Drag to look · WASD to walk</span>
+              <div>
+                {(
+                  [
+                    ["Left", "←", 0, -1],
+                    ["Forward", "↑", 1, 0],
+                    ["Back", "↓", -1, 0],
+                    ["Right", "→", 0, 1],
+                  ] as const
+                ).map(([label, symbol, f, r]) => (
+                  <button
+                    key={label}
+                    aria-label={label}
+                    onClick={() => scene.current?.move(f * 0.35, r * 0.35)}
+                  >
+                    {symbol}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <footer className={styles.bar}>
+            <div className={styles.tools}>
+              <button
+                aria-label="Walk"
+                aria-pressed={walk}
+                title={walk ? "Exit walk" : "Walk through space"}
+                onClick={() => camera(walk ? "Overview" : "Walk")}
+              >
+                <Footprints />
+              </button>
+              <button
+                aria-label="Camera and lighting"
+                aria-expanded={panel === "view"}
+                title="Camera and lighting"
+                onClick={() => toggle("view")}
+              >
+                <Sun />
+              </button>
+              <button
+                aria-label="Focus on item"
+                title="Focus on item"
+                onClick={() => camera(mode === "Focus" ? "Overview" : "Focus")}
+              >
+                <Scan />
+              </button>
+              <button
+                aria-label="Configure item"
+                title={"Configure " + p.name}
+                aria-expanded={panel === "item"}
+                onClick={() => toggle("item")}
+              >
+                <SlidersHorizontal />
+              </button>
+              <PhotoGenie
+                name={project.name}
+                disabled={loading}
+                capture={async (signal, progress) => {
+                  if (!scene.current) throw Error();
+                  return (await scene.current.photograph(
+                    signal,
+                    progress,
+                  )) as Blob;
+                }}
+              />
+            </div>
+            {(panel === "item" || original) && (
+              <div
+                className={styles.tray}
+                role="group"
+                aria-label={p.name + " materials"}
+              >
+                {original ? (
+                  <button onClick={() => compare("designed")}>
+                    Return to design
+                  </button>
+                ) : (
+                  samples
+                )}
+              </div>
+            )}
             <button
-              className="shrink-0 rounded-control border border-hairline px-3 py-2 text-left text-caption aria-pressed:border-current"
-              key={x.id}
-              aria-pressed={index === i}
-              onClick={() => select(i)}
+              className={styles.estimate}
+              aria-label="Project estimate"
+              aria-expanded={panel === "estimate"}
+              onClick={() => toggle("estimate")}
             >
-              {x.name}
-              <br />
-              {x.options[project.items[i][0]].label} ·{" "}
-              {money(price(x, project.items[i]))}
+              <span>
+                Project estimate<strong>{money(total)}</strong>
+                {project.budget && total > project.budget && (
+                  <small>Over by {money(total - project.budget)}</small>
+                )}
+              </span>
+              <ChevronRight />
             </button>
-          ))}
-        </div>
-      </footer>
+          </footer>
+        </>
+      )}
     </div>
   );
 }

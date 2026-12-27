@@ -29,7 +29,7 @@ export function OptionSelect({ label, value, onValueChange, options, className, 
         <Select.Value placeholder={placeholder} />
         <Select.Icon asChild><ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted" /></Select.Icon>
       </Select.Trigger>
-      <Select.Portal>
+      <Select.Portal container={typeof document === "undefined" ? undefined : document.fullscreenElement as HTMLElement | null}>
         <Select.Content
           position="popper"
           align="start"

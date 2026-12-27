@@ -91,7 +91,7 @@ export function InterfacePreview() {
         <div className={styles.topbar}>
           <div className={styles.dots} aria-hidden="true"><i /><i /><i /></div>
           <span className={styles.url}>Sample interface · illustrative data</span>
-          <div className={styles.topRight}><span className={styles.avatar}><Image src={photo(30)} alt="Sample team member" fill unoptimized sizes="18px" /></span><span className={styles.help} aria-label="Help">?</span></div>
+          <div className={styles.topRight}><span className={styles.avatar}><Image src={photo(30)} alt="Sample team member" fill sizes="18px" /></span><span className={styles.help} aria-label="Help">?</span></div>
         </div>
         <div className={styles.body}>
           <aside className={styles.rail} aria-label="Workspace sections">
