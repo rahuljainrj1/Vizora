@@ -1,3 +1,5 @@
+import { bindProducts, cameraPose } from "../components/design-studio/v2/scene";
+import { initial, decode, products, dimensions, price } from "../components/design-studio/v2/catalog";
 import { expect, test } from "@playwright/test";
 import { Box3, BoxGeometry, Raycaster, Texture, TextureLoader, Vector3 } from "three";
 import { catalogueOptions } from "../lib/product-assets/catalogue-materials";
@@ -247,4 +249,45 @@ test("saved Studio options retain distinct approved product IDs and configuratio
   expect(parsed.options[0].railProduct.id).toBe(productId);
   expect(parsed.options[1].cabinet).toBe("walnut");
   expect(designSchema.safeParse({...source,options:Array(5).fill(source)}).success).toBe(false);
+});
+
+test("Studio 2.0 binds every item to independently selectable kitchen geometry", async () => {
+  const kitchen = buildKitchen("island");
+  try {
+    const { nodes, picks } = bindProducts(kitchen);
+    expect(nodes.size).toBe(products.length);
+    for (const product of products) {
+      const node = nodes.get(product.id);
+      expect(node.meshes.length, product.name).toBeGreaterThan(0);
+      expect(node.pulls.length > 0, product.name).toBe(product.handles);
+      for (const mesh of node.meshes) {
+        expect(mesh.userData.product).toBe(product.id);
+        expect(picks.includes(mesh)).toBe(true);
+      }
+    }
+  } finally { kitchen.dispose(); }
+});
+
+test("Studio 2.0 shares independent dimensions, prices and finishes and rejects invalid options", async () => {
+  const project = initial();
+  project.items[0] = [1, 2, "#edcba1", 2, 100, 50, 20];
+  const copy = decode(JSON.stringify(project));
+  expect(copy).toEqual(project);
+  expect(dimensions(products[0], copy.items[0])).toEqual([630, 810, 322]);
+  expect(copy.items[1]).toEqual(initial().items[1]);
+  expect(price(products[0],copy.items[0])).not.toBe(price(products[0],initial().items[0]));
+  project.items[0][0] = 4;
+  expect(() => decode(JSON.stringify(project))).toThrow();
+});
+
+test("Studio 2.0 frames the cabinet bank across responsive boundaries", () => {
+  for (const width of [360, 480, 481, 1024, 1025, 1440]) {
+    const aspect = width < 1025 ? width / 310 : (width - 256 - 464) / 610;
+    const { eye, target, span } = cameraPose("Overview", aspect);
+    expect(span * aspect).toBeGreaterThanOrEqual(6.6);
+    const widthAtTarget = 2 * eye.distanceTo(target) * Math.tan(26 * Math.PI / 180) * aspect;
+    expect(widthAtTarget).toBeGreaterThan(6);
+    const plan = cameraPose("Plan", aspect);
+    expect(plan.eye.y).toBeGreaterThan(2.81);
+  }
 });
