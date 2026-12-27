@@ -2,13 +2,19 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/client-api";
 
-export function Decision({ token, status, total }: { token: string; status: string; total: string }) {
+export function Decision({ token, status, total, options }: { options: {name:string; total:string; saving:string}[]; token: string; status: string; total: string }) {
+  const [omit, setOmit] = useState("");
+  const preview = omit ? options[Number(omit)] : undefined;
   const [answer, setAnswer] = useState(status);
   const [choice, choose] = useState<"accepted" | "changes_requested" | null>(null);
-  const [message, setMessage] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [draftKey, setDraftKey] = useState("general");
+  const message = drafts[draftKey] ?? "";
+  const setMessage = (value: string) => setDrafts(current => ({...current, [draftKey]: value}));
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
 
@@ -34,6 +40,25 @@ export function Decision({ token, status, total }: { token: string; status: stri
   </div>;
 
   return <div className="grid gap-3">
+    {!choice && options.length > 0 && <details className="border-b border-hairline pb-3">
+      <summary className="cursor-pointer text-detail font-semibold">What if I leave an item out?</summary>
+      <label className="mt-3 grid min-w-0 gap-1 text-detail">Preview without
+        <Select className="w-full min-w-0"
+          value={omit} onChange={event => setOmit(event.target.value)}>
+          <option value="">Choose one item</option>
+          {options.map((item,index) => <option key={index} value={index}>{item.name}</option>)}
+        </Select>
+      </label>
+      {preview && <div className="mt-3 grid gap-2 rounded-control bg-accent-soft p-3 text-detail">
+        <p role="status">Without {preview.name} · <strong>{preview.total}</strong> ({preview.saving} less)</p>
+        <p>Preview only. Other charges, discount terms and tax rate stay the same. The original estimate of {total} still applies.</p>
+        <Button variant="outline" onClick={() => {
+          setDraftKey(omit);
+          setDrafts(current => ({...current, [omit]: current[omit] ?? "Please revise the estimate without item " + preview.name + "."}));
+          choose("changes_requested");
+        }}>Request this change</Button>
+      </div>}
+    </details>}
     {choice === "changes_requested" && <label className="grid gap-2 text-label">
       What would you like changed?
       <Textarea rows={4} maxLength={2000} value={message} disabled={busy}
@@ -50,7 +75,7 @@ export function Decision({ token, status, total }: { token: string; status: stri
         <Button variant="outline" disabled={busy} onClick={() => { choose(null); setFailure(""); }}>Back</Button>
       </> : <>
         <Button variant="ink" onClick={() => choose("accepted")}>Accept estimate</Button>
-        <Button variant="outline" onClick={() => choose("changes_requested")}>Request changes</Button>
+        <Button variant="outline" onClick={() => { setDraftKey("general"); choose("changes_requested"); }}>Request changes</Button>
       </>}
     </div>
   </div>;

@@ -6,6 +6,7 @@ export type InsightSession = {
   id: string;
   title: string;
   customer_name: string | null;
+  customer_phone?: string | null;
   status: string;
   created_at: string;
   assigned_salesperson?: string | null;

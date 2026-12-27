@@ -1,5 +1,7 @@
 "use client";
 
+import type { SalesAction } from "@/lib/sales-action";
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useState } from "react";
 import { dueLabel, ReminderActions, useReminders } from "@/components/app/reminders";
@@ -11,8 +13,8 @@ import { reminderGroup, reminderHref } from "@/lib/follow-ups";
 const filters = ["All", "Overdue", "Today", "Upcoming"] as const;
 const pageSize = 3;
 
-export function Scheduled() {
-  const { rows, now, failed } = useReminders();
+export function Scheduled({ actions }: { actions: Record<string, SalesAction | null> }) {
+  const { rows, now, failed, compose } = useReminders();
   const [filter, setFilter] = useState<typeof filters[number]>("All");
   const [offset, setOffset] = useState(0);
   if (failed) return <p className="text-detail text-danger" role="alert">Couldn’t refresh scheduled follow-ups. Reconnect to try again.</p>;
@@ -45,6 +47,9 @@ export function Scheduled() {
               <span className="line-clamp-2 text-caption text-body">{row.note || "Open customer session"}</span>
             </span>
           </Link>
+          <Button variant="outline" size="chip" onClick={() => compose({ ...row.sessions, id: row.session_id, action: actions[row.session_id] })}>
+            WhatsApp
+          </Button>
           <ReminderActions row={row} />
         </li>;
       })}

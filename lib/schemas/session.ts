@@ -32,6 +32,7 @@ export const sessionEventReceiptSchema = z.object({
 });
 
 export const publicSelectionSchema = z.object({
+  recommendedProductIds: z.array(z.uuid()).optional(),
   selectionVersion: z.number().int().nonnegative(),
   canRequestEstimate: z.boolean().optional(),
   requestedProductIds: z.array(z.uuid()).optional(),

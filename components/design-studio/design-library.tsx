@@ -182,7 +182,10 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
           <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{heading}</h2>
           <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Explore and refine saved kitchen concepts.</p>
         </div>
-        <CreateDesign workspaceId={workspaceId} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/design-studio/v2" className={btnSecondary}>Design Studio 2.0</Link>
+          <CreateDesign workspaceId={workspaceId} />
+        </div>
       </header>
 
       {error ? <p role="alert" className="mx-(--vizora-page-gutter) mb-3 rounded-control border border-danger/25 bg-danger-soft px-3 py-2 text-caption text-danger">

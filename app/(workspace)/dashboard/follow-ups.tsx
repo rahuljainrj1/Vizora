@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useReminders } from "@/components/app/reminders";
-import { CalendarClock, ArrowRight, FileText, Bookmark, MessageSquare, MessagesSquare, RotateCcw, Link2 } from "lucide-react";
+import { MessageCircle, ArrowRight, FileText, Bookmark, MessageSquare, MessagesSquare, RotateCcw, Link2 } from "lucide-react";
 import { actionHref, type SalesAction } from "@/lib/sales-action";
 import type { FollowUp } from "@/lib/showroom-insights";
 import { Pagination } from "@/components/ui/pagination";
@@ -65,7 +65,6 @@ export function FollowUps({ items }: { items: Items }) {
     {filtered.length ? <ul className={styles.compactList}>
       {filtered.slice(start, start + pageSize).map(({ session, priority, status, time, action }) => {
         const Icon = priority < 0 ? FileText : icons[priority];
-        const scheduled = reminders.rows.find(row => row.session_id === session.id);
         const name = session.customer_name || session.title;
         return <li key={session.id} className={styles.taskRow}>
           <Link className={styles.task} href={actionHref(session.id, action)}>
@@ -80,11 +79,10 @@ export function FollowUps({ items }: { items: Items }) {
             <span className={styles.next}>{action.label} <ArrowRight size={14} aria-hidden /></span>
           </Link>
           {reminders.enabled && session.sale && <span aria-hidden="true" />}
-          {reminders.enabled && !session.sale && <Button size="icon" variant="ghost" className={styles.scheduleAction}
-            title={scheduled ? "Reschedule follow-up" : "Schedule follow-up"}
-            aria-label={(scheduled ? "Reschedule follow-up for " : "Schedule follow-up for ") + name}
-            onClick={() => reminders.edit({id:session.id, name, through:time, row:scheduled})}>
-            <CalendarClock size={16} aria-hidden />
+          {!session.sale && <Button size="icon" variant="ghost" className={styles.scheduleAction}
+            title="WhatsApp or schedule follow-up" aria-label={"Follow up with " + name}
+            onClick={() => reminders.compose({ ...session, action, through: time })}>
+            <MessageCircle size={17} aria-hidden />
           </Button>}
           {canComplete && <Button variant="outline" size="chip" disabled={busy}
             aria-label={`Mark follow-up for ${session.customer_name || session.title} as done for the team`}

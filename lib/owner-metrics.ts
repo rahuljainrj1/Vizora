@@ -4,6 +4,7 @@ export type Quote = {
   id: string;
   session_id: string;
   revision: number;
+  shared_at?: string | null;
   responded_at?: string | null;
   change_request?: string | null;
   revised_from?: string | null;
@@ -194,4 +195,69 @@ export function pendingRevisions(sessions: InsightSession[], estimates: Quote[])
     }];
   }).sort((a,b) => Date.parse(a.requestedAt) - Date.parse(b.requestedAt) || a.id.localeCompare(b.id));
   return { rows, handledIds };
+}
+
+type RequestTime = { session_id: string; created_at: string };
+const workDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+export function openWorkMetrics(sessions: InsightSession[], estimates: Quote[], requests: RequestTime[] | null,
+  orders: ReturnType<typeof pendingOrders>, revisions: ReturnType<typeof pendingRevisions>): OwnerMetric[] {
+  const latest = latestQuotes(estimates);
+  const issued = latestQuotes(estimates.filter(quote => quote.status !== "draft"));
+  const waitingSince = new Map<string, number>();
+  for (const request of requests ?? []) {
+    const time = Date.parse(request.created_at);
+    if (Number.isFinite(time) && time < (waitingSince.get(request.session_id) ?? Infinity)) waitingSince.set(request.session_id, time);
+  }
+  const awaiting: (Row & { time: number })[] = [], first: (Row & { time: number })[] = [];
+  const amounts = new Map<string, bigint>();
+  let complete = true;
+  for (const session of sessions) {
+    if (session.status !== "active" || session.sale) continue;
+    const { id, title, customer_name, assigned_salesperson } = session;
+    const customer = customer_name || title;
+    const owner = assigned_salesperson || "Unassigned";
+    const quote = issued.get(id);
+    if (quote?.status === "shared") {
+      const { amount, currency } = quote;
+      const time = Date.parse(quote.shared_at ?? "");
+      let label = "Check total";
+      if (amount && /^\d+\.\d{2}$/.test(amount) && ["INR","USD","EUR","GBP"].includes(currency)) {
+        const cents = BigInt(amount.replace(".", ""));
+        amounts.set(currency, (amounts.get(currency) ?? BigInt(0)) + cents);
+        label = money(cents, currency);
+      } else complete = false;
+      awaiting.push({ id, customer, time: Number.isFinite(time) ? time : Number.MAX_SAFE_INTEGER,
+        detail: [customer_name && title, owner, label, Number.isFinite(time) && "Shared " + workDate.format(time)].filter(Boolean).join(" · "),
+        action: "Open estimate", href: "/sessions/" + id + "/estimates/" + quote.id });
+    }
+    const time = waitingSince.get(id);
+    if (quote || time === undefined) continue;
+    const draft = latest.get(id);
+    first.push({ id, customer, time, detail: [customer_name && title, owner, "Requested " + workDate.format(time)].filter(Boolean).join(" · "),
+      action: draft ? "Finish draft" : "Prepare estimate",
+      href: draft ? "/sessions/" + id + "/estimates/" + draft.id : "/sessions?status=all&session=" + id + "&tab=estimates" });
+  }
+  const oldest = (a: {time:number}, b: {time:number}) => a.time - b.time;
+  const value = [...amounts].sort().map(([code, amount]) => money(amount, code)).join(" / ");
+  const accepted = orders.rows.map(row => ({
+    id: row.id, customer: row.customer_name || row.title,
+    detail: [row.customer_name && row.title, row.assigned || "Unassigned", row.label, "Accepted " + workDate.format(Date.parse(row.acceptedAt))].filter(Boolean).join(" · "),
+    action: "Record outcome", href: "/sessions?status=all&session=" + row.id + "&tab=overview",
+  }));
+  const changes = revisions.rows.map(row => ({
+    id: row.id, customer: row.customer_name || row.title,
+    detail: [row.customer_name && row.title, row.assigned || "Unassigned", "Requested " + workDate.format(Date.parse(row.requestedAt)), row.note].filter(Boolean).join(" · "),
+    action: row.draftId ? "Finish revision" : "Revise estimate",
+    href: "/sessions/" + row.id + "/estimates/" + (row.draftId ?? row.estimateId),
+  }));
+  return [
+    { label: "Awaiting customer reply", value: complete ? value || "0" : "—",
+      context: awaiting.length + (awaiting.length === 1 ? " shared estimate" : " shared estimates") + (complete ? "" : " · Check totals"), rows: awaiting.sort(oldest) },
+    { label: "Accepted, awaiting closure", value: accepted.length ? orders.value || "—" : "0",
+      context: accepted.length + (accepted.length === 1 ? " outcome to record" : " outcomes to record"), rows: accepted },
+    { label: "Revisions requested", value: String(changes.length), context: "Updated quote due", rows: changes },
+    { label: "First quote due", value: requests ? String(first.length) : "—",
+      context: requests ? "Requested, never shared" : "Requests unavailable", rows: first.sort(oldest) },
+  ];
 }

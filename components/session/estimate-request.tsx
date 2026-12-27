@@ -8,13 +8,14 @@ import type { SharedProduct } from "@/lib/types";
 
 type Props = {
   products: SharedProduct[];
+  confirmed: string[];
   previous: string[];
   showroom: string;
   disabled: boolean;
   send: (ids: string[], requestId: string) => Promise<string | null>;
 };
 
-export function EstimateRequestButton({ products, previous, showroom, disabled, send }: Props) {
+export function EstimateRequestButton({ products, confirmed, previous, showroom, disabled, send }: Props) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -47,23 +48,28 @@ export function EstimateRequestButton({ products, previous, showroom, disabled, 
       <CheckCircle2 size={16} aria-hidden />Estimate requested for {previous.length} {previous.length === 1 ? "product" : "products"}
     </p>}
     {products.length > 0 && <Button variant="ink" disabled={disabled} onClick={() => {
-      setSelected(products.filter(p => !previous.length || previous.includes(p.id)).map(p => p.id));
+      const initial = previous.length ? previous : confirmed;
+      setSelected(products.filter(p => !initial.length || initial.includes(p.id)).map(p => p.id));
       setError("");
       setOpen(true);
     }}>{previous.length ? "Review request" : "Request estimate"}</Button>}
     <Dialog open={open} onOpenChange={next => { if (!busy) setOpen(next); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="max-h-[90dvh] gap-3 p-(--vizora-dialog-padding)">
+        <DialogHeader className="p-0 pe-10">
           <DialogTitle>Which products should we price?</DialogTitle>
           <DialogDescription>{showroom} will see your request. You can still change your shortlist. This doesn’t place an order.</DialogDescription>
         </DialogHeader>
+        {confirmed.length > 0 && confirmed.length < products.length && <div className="flex flex-wrap gap-2">
+          <Button disabled={busy} variant="outline" onClick={() => setSelected(confirmed)}>Confirmed only ({confirmed.length})</Button>
+          <Button disabled={busy} variant="outline" onClick={() => setSelected(products.map(p => p.id))}>All options ({products.length})</Button>
+        </div>}
         <div className="divide-y divide-hairline">
           {products.map(product => <label key={product.id} className="flex min-h-11 cursor-pointer items-center gap-3 py-3">
             <input type="checkbox" disabled={busy} className="size-4 shrink-0" checked={ids.includes(product.id)}
               onChange={e => setSelected(e.target.checked ? [...ids, product.id] : ids.filter(id => id !== product.id))} />
             <span className="grid min-w-0 gap-1 text-detail [overflow-wrap:anywhere]">
               <strong>{product.name}</strong>
-              <span className="text-caption text-body">{[product.sku, product.finish_color, previous.includes(product.id) && "Previously requested"].filter(Boolean).join(" · ")}</span>
+              <span className="text-caption text-body">{[product.sku, product.finish_color, confirmed.includes(product.id) ? "Confirmed" : "Still deciding", previous.includes(product.id) && "Previously requested"].filter(Boolean).join(" · ")}</span>
             </span>
           </label>)}
         </div>

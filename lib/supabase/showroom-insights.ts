@@ -20,7 +20,7 @@ async function readPages<T extends { id: string }>(load: (cursor?: string) => Pr
 export async function getShowroomInsights({ client, vendor }: VendorContext, days: InsightDays, now: Date, includeProducts = true) {
   const [sessions, events] = await Promise.all([
     readPages<InsightSession>(async cursor => {
-      const fields = "id,title,customer_name,status,created_at,last_opened_at,assigned_salesperson,public_access";
+      const fields = "id,title,customer_name,customer_phone,status,created_at,last_opened_at,assigned_salesperson,public_access";
       function load(columns: string) {
         const query = client.from("sessions").select(columns)
           .eq("vendor_id", vendor.id).order("id").limit(pageSize);
@@ -79,8 +79,18 @@ export function getOverdueReminders({ client, vendor, access }: VendorContext, n
 export function getWorkspaceQuotes({ client, vendor }: Pick<VendorContext, "client" | "vendor">) {
   return readPages<Quote>(cursor => {
       const query = client.from("estimates")
-        .select("id,session_id,revision,version,status,responded_at,change_request,revised_from,currency:worksheet->pricing->>currency,amount:totals->>grandTotal")
+        .select("id,session_id,revision,version,status,shared_at,responded_at,change_request,revised_from,currency:worksheet->pricing->>currency,amount:totals->>grandTotal")
         .eq("vendor_id", vendor.id).order("id").limit(pageSize);
       return (cursor ? query.gt("id", cursor) : query).overrideTypes<Quote[], { merge: false }>();
+  });
+}
+
+// Request age is independent of the activity chart's selected date range.
+export function getOwnerPricingRequests({ client, vendor, access }: VendorContext) {
+  if (access !== "owner") throw new Error("Owner access required");
+  return readPages<{ id: string; session_id: string; created_at: string }>(cursor => {
+    const query = client.from("session_events").select("id,session_id,created_at")
+      .eq("vendor_id", vendor.id).eq("event_type", "estimate_requested").order("id").limit(pageSize);
+    return cursor ? query.gt("id", cursor) : query;
   });
 }

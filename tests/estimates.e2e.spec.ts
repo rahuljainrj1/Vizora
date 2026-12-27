@@ -1099,3 +1099,86 @@ fixture("next action opens customer notes across workspace breakpoints", async (
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
 });
+
+fixture("salesperson can edit a WhatsApp draft and schedule a follow-up without sending", async ({ page, showroom }) => {
+  await login(page, showroom.owner, "/sessions");
+  await page.getByRole("button", { name: "WhatsApp follow-up for Mira Shah" }).click();
+  const dialog = page.getByRole("dialog", { name: "Follow up with Mira Shah" });
+  await expect(dialog.getByLabel("Message", { exact: true })).toHaveValue(/Hi Mira Shah,/);
+  await dialog.getByLabel("WhatsApp number").fill("+91 98765 43210");
+  await dialog.getByLabel("Message", { exact: true }).fill("Mira, oak & walnut?");
+  await expect(dialog.getByRole("link", { name: "Open WhatsApp" })).toHaveAttribute("href",
+    "https://wa.me/919876543210?text=Mira%2C%20oak%20%26%20walnut%3F");
+  for (const width of [375, 480, 481, 1024, 1025, 1440]) {
+    await page.setViewportSize({width, height: 800});
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await dialog.getByRole("button", { name: "Remind tomorrow, 10 am" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.goto("/dashboard");
+  const row = page.locator("#scheduled li").filter({hasText: "Mira Shah"});
+  await row.getByRole("button", { name: "WhatsApp" }).click();
+  await dialog.getByRole("button", { name: "Mark done" }).click();
+  await expect(row).toHaveCount(0);
+});
+
+fixture("showroom picks stay separate from customer choices at all layout boundaries", async ({page, browser, baseURL, showroom}) => {
+  const token = crypto.randomUUID().replaceAll("-", "");
+  checked(await showroom.admin.from("sessions").update({share_token:token,public_access:"published"})
+    .eq("id", showroom.sessionId).select("id").single());
+  await login(page, showroom.owner, `/sessions?session=${showroom.sessionId}&tab=customer`);
+  await page.getByText("Recommend products to the customer", {exact:false}).click();
+  const saved = page.waitForResponse(response => response.url().endsWith("/selections") && response.request().method() === "PATCH");
+  await page.getByRole("checkbox", {name:/CAB-BASE/}).check();
+  expect((await saved).ok()).toBe(true);
+  const visitor = await browser.newContext({baseURL});
+  try {
+    const customer = await visitor.newPage();
+    await customer.goto(`/session/${token}/shortlist`);
+    await expect(customer.getByText("Showroom pick", {exact:true})).toBeVisible();
+    const compare = customer.getByRole("button", {name:"Compare selections"});
+    await compare.click();
+    const dialog = customer.getByRole("dialog");
+    for (const width of [375,480,481,1024,1025,1440]) {
+      await customer.setViewportSize({width, height:800});
+      await expect(dialog).toBeVisible();
+      expect(await customer.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    const choice = dialog.getByLabel("Decision for Cabinet");
+    await choice.selectOption("undecided");
+    await expect(choice).toHaveValue("undecided");
+    await customer.keyboard.press("Escape");
+    await customer.getByRole("button", {name:"Review undecided"}).click();
+    await expect(customer.getByLabel("Decision for Quartz Countertop")).toHaveCount(0);
+    await expect(customer.getByText("Showroom pick", {exact:true})).toBeVisible();
+    await customer.reload();
+    await expect(customer.getByLabel("Decision for Cabinet")).toHaveValue("undecided");
+  } finally {
+    await visitor.close();
+  }
+});
+
+fixture("owner sees outstanding pricing requests across periods and screen widths", async ({page, showroom}) => {
+  checked(await showroom.admin.from("session_events").insert({
+    vendor_id: showroom.vendorId, session_id: showroom.sessionId, event_type:"estimate_requested",
+    metadata: {items:[{id:showroom.cabinet,name:"Cabinet",sku:"CAB-BASE"}]},
+    created_at: new Date(Date.now() - 100 * 86400000).toISOString(),
+  }).select("id"));
+  await login(page, showroom.owner, "/dashboard?days=7");
+  const overview = page.getByRole("region", {name:"Showroom overview"});
+  const work = overview.getByRole("region", {name:"Open work"});
+  const first = work.getByRole("button", {name:/First quote due/});
+  await expect(first).toContainText("1");
+  await first.click();
+  const customer = work.getByRole("link", {name:/Mira Shah/});
+  await expect(customer).toHaveAttribute("href", `/sessions?status=all&session=${showroom.sessionId}&tab=estimates`);
+  for (const width of [375,480,481,1024,1025,1440]) {
+    await page.setViewportSize({width,height:900});
+    expect(await overview.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await expect(customer).toBeVisible();
+  }
+  await overview.getByRole("button",{name:"Sales outcomes"}).click();
+  await expect(overview.getByText("Booked sales")).toBeVisible();
+  await overview.getByRole("button",{name:"Estimate details"}).click();
+  await expect(overview.getByText("Incomplete estimates")).toBeVisible();
+});

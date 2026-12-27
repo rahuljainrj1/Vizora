@@ -127,15 +127,7 @@ export function calculateEstimate({ pricing, lines }: Worksheet) {
   const base = products + charges;
   const incomplete = !lines.length || lineTotals.includes(null);
   const ready = settings.success && !incomplete;
-  const discount = settings.success && settings.data.discountType === "fixed"
-    ? rounded(scaled(settings.data.discountValue), BigInt(100))
-    : settings.success ? rounded(base * scaled(settings.data.discountValue), BigInt(1_000_000)) : BigInt(0);
-  const excessiveDiscount = ready && discount > base;
-  const taxable = base - discount;
-  const tax = ready && !excessiveDiscount
-    ? rounded(taxable * scaled(settings.data.taxRate), BigInt(1_000_000))
-    : null;
-
+  const { discount, excessiveDiscount, tax, taxable } = applyPricing(base, settings, ready);
   return {
     lineTotals,
     subtotal: money(products),
@@ -145,4 +137,35 @@ export function calculateEstimate({ pricing, lines }: Worksheet) {
     grandTotal: tax === null ? null : money(taxable + tax),
     excessiveDiscount,
   };
+}
+
+function applyPricing(base: bigint, settings: ReturnType<typeof pricingSchema.safeParse>, ready: boolean) {
+  const discount = settings.success && settings.data.discountType === "fixed"
+    ? rounded(scaled(settings.data.discountValue), BigInt(100))
+    : settings.success ? rounded(base * scaled(settings.data.discountValue), BigInt(1_000_000)) : BigInt(0);
+  const excessiveDiscount = ready && discount > base;
+  const taxable = base - discount;
+  const tax = ready && settings.success && !excessiveDiscount
+    ? rounded(taxable * scaled(settings.data.taxRate), BigInt(1_000_000))
+    : null;
+
+  return { discount, excessiveDiscount, tax, taxable };
+}
+
+// Work from the exact published line totals. No worksheet data goes to the browser.
+export function removalPreviews(pricing: Pricing, totals: ReturnType<typeof calculateEstimate>) {
+  const settings = pricingSchema.safeParse(pricing);
+  const cents = (value: string) => {
+    const [whole, fraction = ""] = value.split(".");
+    return BigInt(whole + fraction.padEnd(2, "0"));
+  };
+  const base = cents(totals.subtotal) + cents(totals.additionalCharges);
+  return totals.lineTotals.map(amount => {
+    if (!settings.success || !amount || !totals.grandTotal || totals.lineTotals.length < 2) return null;
+    const { taxable, tax } = applyPricing(base - cents(amount), settings, true);
+    if (tax === null || taxable < BigInt(0)) return null;
+    const total = taxable + tax;
+    const saving = cents(totals.grandTotal) - total;
+    return saving > BigInt(0) ? { total: money(total), saving: money(saving) } : null;
+  });
 }

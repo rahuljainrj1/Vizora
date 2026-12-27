@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, CalendarClock } from "lucide-react";
 import { useWorkspaceScope } from "./query-provider";
-import { useToast } from "./toast";
+import { useCopyToClipboard, useToast } from "./toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,6 +16,10 @@ import { ApiError, workspaceFetch } from "@/lib/client-api";
 import { queryKeys } from "@/lib/queries";
 import { localInput, reminderGroup, reminderHref, reminderPreset, type Reminder } from "@/lib/follow-ups";
 
+import { followUpMessage, whatsappDraft, whatsappNumber, type FollowUpTarget } from "@/lib/follow-up-message";
+import { actionHref } from "@/lib/sales-action";
+
+
 const path = "/api/sessions/follow-ups";
 const feedKey = queryKeys.reminders;
 type Target = { id: string; name: string; through?: string; row?: Reminder };
@@ -24,6 +28,7 @@ type Feed = {
   now: Date;
   enabled: boolean;
   failed: boolean;
+  compose: (target: FollowUpTarget) => void;
   edit: (target: Target) => void;
 };
 const Context = createContext<Feed | null>(null);
@@ -40,6 +45,7 @@ export function dueLabel(row: Reminder) {
 export function ReminderProvider({ children }: { children: ReactNode }) {
   const scope = useWorkspaceScope();
   const { pushToast } = useToast();
+  const [draft, compose] = useState<FollowUpTarget | null>(null);
   const [target, edit] = useState<Target | null>(null);
   const notified = useRef(new Set<string>());
   const query = useQuery({
@@ -65,8 +71,9 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   }, [query.data, query.dataUpdatedAt, query.isError, pushToast]);
 
   return <Context.Provider value={{rows, now:new Date(query.dataUpdatedAt), enabled:!!query.data && !query.isError,
-    failed:query.isError && !unavailable, edit}}>
+    failed:query.isError && !unavailable, edit, compose}}>
     {children}
+    {draft && <FollowUpComposer target={draft} close={() => compose(null)} />}
     {target && <ReminderEditor target={target} close={() => edit(null)} />}
   </Context.Provider>;
 }
@@ -201,4 +208,58 @@ export function ReminderBell({ className }: {className:string}) {
       <DropdownMenuItem asChild><Link href="/dashboard#scheduled">View dashboard</Link></DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>;
+}
+
+function FollowUpComposer({ target, close }: { target: FollowUpTarget; close: () => void }) {
+  const { rows, enabled, edit } = useReminders();
+  // Keep the version seen when opening the draft, even if another salesperson edits it.
+  const [row] = useState(() => rows.find(item => item.session_id === target.id));
+  const [message, setMessage] = useState(() => followUpMessage(target));
+  const [phone, setPhone] = useState(target.customer_phone ?? "");
+  const { busy, change } = useChangeReminder();
+  const { copy } = useCopyToClipboard();
+  const { id, title, action, through } = target;
+  const name = target.customer_name || title;
+  const number = whatsappNumber(phone);
+  async function tomorrow() {
+    const due = new Date(reminderPreset("tomorrow", new Date())).toISOString();
+    if (await change({ action: "schedule", sessionId: id, due, through, note: row?.note ?? "",
+      existing: row && { id: row.id, version: row.version } })) close();
+  }
+  return <Dialog open onOpenChange={open => { if (!open && !busy) close(); }}>
+    <DialogContent className="max-h-[90dvh] gap-4 p-(--vizora-card-padding) [overflow-wrap:anywhere]">
+      <DialogHeader className="p-0 pe-10">
+        <DialogTitle>Follow up with {name}</DialogTitle>
+        <DialogDescription>{[target.customer_name && title, action?.reason, row && dueLabel(row)].filter(Boolean).join(" · ") || "Review your message before sending."}</DialogDescription>
+      </DialogHeader>
+      {row?.note && <p className="text-detail text-body"><strong>Team reminder</strong> · {row.note}</p>}
+      <label className="grid gap-1 text-label">WhatsApp number
+        <Input type="tel" placeholder="+ country code and number" value={phone} onChange={e => setPhone(e.target.value)} />
+        <span className="text-caption text-body">{number ? "This number is for this message only." : "Include the country code with + or choose a contact in WhatsApp."}</span>
+      </label>
+      <label className="grid gap-1 text-label">Message
+        <Textarea rows={4} value={message} onChange={e => setMessage(e.target.value)} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        {message.trim() ? <Button asChild><a target="_blank" rel="noreferrer" href={whatsappDraft(phone, message)}>
+          {number ? "Open WhatsApp" : "Choose WhatsApp contact"}
+        </a></Button> : <Button disabled>Open WhatsApp</Button>}
+        <Button variant="outline" disabled={!message.trim()} onClick={() => void copy(message.trim(), id, "Message copied")}>Copy message</Button>
+      </div>
+      <p className="text-caption text-body">Send in WhatsApp, then return here to update the follow-up.</p>
+      <div className="flex flex-wrap gap-2 border-t border-hairline pt-3">
+        <Button asChild variant="outline"><Link onClick={close} href={action?.tab === "estimates" ? actionHref(id, action)
+          : row?.estimate_id ? reminderHref(row) : actionHref(id, { tab: "estimates" })}>
+          {action?.tab === "estimates" ? action.label : "Open estimates"}
+        </Link></Button>
+        {enabled && <>
+          <Button variant="outline" disabled={busy} onClick={tomorrow}>Remind tomorrow, 10 am</Button>
+          <Button variant="ghost" disabled={busy} onClick={() => { close(); edit({id, name, row, through}); }}>Choose time</Button>
+          {row && <Button disabled={busy} onClick={async () => {
+            if (await change({ action: "done", sessionId: id, id: row.id, version: row.version })) close();
+          }}>Mark done</Button>}
+        </>}
+      </div>
+    </DialogContent>
+  </Dialog>;
 }

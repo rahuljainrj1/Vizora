@@ -133,6 +133,7 @@ export type CustomerSession = {
 };
 
 export type SessionProduct = {
+  recommended?: boolean;
   vendor_id: string;
   session_id: string;
   product_id: string;
@@ -174,6 +175,7 @@ export type EstimateRequest = {
 };
 
 export type CustomerSessionSummary = CustomerSession & {
+  recommendedProductIds?: string[];
   nextAction?: import("./sales-action").SalesAction | null;
   estimateRequest?: EstimateRequest;
   products: ProductWithImages[];
@@ -207,6 +209,7 @@ export type SessionBundle = SharedCatalogProducts & {
 };
 
 export type CollaborativeSessionBundle = SharedCatalogProducts & {
+  recommendedProductIds?: string[];
   session: Pick<CustomerSession, "title" | "customer_name" | "share_token">;
   vendor: Pick<Vendor, "business_name" | "phone">;
   selectionVersion: number;

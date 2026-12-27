@@ -54,3 +54,6 @@ samples/
 docs/import-audit/runs/
 /public/catalogue-engine/
 /tmp/client-benchmark/
+
+# Private pilot enrollment and reports
+/.vizora-pilot/

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { selectedSku } from "@/lib/estimates/calculation";
+import { removalPreviews, selectedSku } from "@/lib/estimates/calculation";
 import { getPublicQuote } from "@/lib/estimates/public-quote";
 import { Decision } from "./decision";
 
@@ -27,6 +27,14 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
     return pricing.currency + " " + BigInt(whole).toLocaleString(pricing.currency === "INR" ? "en-IN" : "en-US") + "." + decimal.padEnd(2, "0");
   };
   const total = money(totals.grandTotal);
+  const previews = quote.status === "shared" ? removalPreviews(pricing, totals) : [];
+  const options = lines.flatMap((line, index) => {
+    const preview = previews[index];
+    if (!line.productId || !preview) return [];
+    const variant = line.snapshot?.variants.find(item => item.id === line.variantId);
+    const name = [line.snapshot?.name ?? line.name, variant?.label, selectedSku(line)].filter(Boolean).join(" · ");
+    return [{ name: (index + 1) + ". " + name, total: money(preview.total), saving: money(preview.saving) }];
+  });
   const terms = [
     ["Notes", pricing.customerNotes], ["Pricing assumptions", pricing.customerAssumptions],
     ["Exclusions", pricing.customerExclusions], ["Decisions to confirm", pricing.customerDecisions],
@@ -72,7 +80,7 @@ export default async function QuotePage({ params }: { params: Promise<{ token: s
       <h2 className="text-h4 font-semibold">{label}</h2><p className="mt-1 whitespace-pre-wrap text-reading text-body">{value}</p>
     </section>)}
     <Card className="p-(--vizora-card-padding)">
-      <Decision token={token} status={quote.status} total={total} />
+      <Decision options={options} token={token} status={quote.status} total={total} />
     </Card>
   </main>;
 }

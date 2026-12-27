@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "pilot": "node --env-file-if-exists=.env.local scripts/pilot/run.mjs",
     "dev": "node scripts/dev.mjs",
     "dev:app": "next dev",
     "build": "next build",
@@ -58,7 +59,8 @@
     "three": "^0.187.0",
     "three-gpu-pathtracer": "0.0.24",
     "three-mesh-bvh": "0.9.9",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "zustand": "^5.0.8"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

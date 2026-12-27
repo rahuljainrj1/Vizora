@@ -105,7 +105,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
   const opener = useRef<HTMLElement | null>(null);
   const [status, setStatus] = useState<string>(initialStatus);
   const [selectedTab, setSelectedTab] = useState(initialTab);
-  const { rows, now } = useReminders();
+  const { rows, now, compose } = useReminders();
   const reminders = useMemo(() => new Map(rows.map(row => [row.session_id, row])), [rows]);
   const actions = useMemo(() => new Map((data?.sessions ?? []).map(session => [
     session.id, session.status === "active" ? withReminder(session.nextAction === undefined ? salesAction(session) : session.nextAction, reminders.get(session.id)?.due_at, now) : null,
@@ -313,6 +313,9 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                       const active = selectedId === session.id;
                       const action = actions.get(session.id);
                       const scheduled = reminders.get(session.id);
+                      const followUp = () => compose({ id: session.id, customer_name: session.customer_name,
+                        customer_phone: session.customer_phone, title: session.title, action: session.nextAction });
+                      const contact = action?.label === "Follow up now" || action?.label === "Follow up" || action?.label === "Plan follow-up";
                       const actionStyle = "inline-flex min-h-11 items-center text-left font-semibold text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring";
                       const state = availability[session.status] ?? availability.archived;
                       return <tr role="row" key={session.id}
@@ -329,12 +332,17 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                         <TableCell label="Selections" className={cn(cell, "tabular-nums")}>{session.products.length} {session.products.length === 1 ? "item" : "items"}</TableCell>
                         <TableCell label="Next action" className={cell}>
                           {action ? <div className="grid min-w-0 justify-items-start">
+                            <div className="flex flex-wrap items-center gap-x-2">
                             {action.estimateId
                               ? <Link className={actionStyle} href={actionHref(session.id, action)}>{action.label}</Link>
                               : <button type="button" className={actionStyle} onClick={() => {
-                                  if (action.copyLink) void copy(sessionUrl(session), session.id, "Session link copied");
+                                  if (contact) followUp();
+                                  else if (action.copyLink) void copy(sessionUrl(session), session.id, "Session link copied");
                                   else openSession(session.id, action.tab);
                                 }}>{action.copyLink && copiedKey === session.id ? "Copied" : action.label}</button>}
+                            {!contact && !session.sale && <button type="button" className="min-h-11 text-detail font-medium hover:underline"
+                              aria-label={"WhatsApp follow-up for " + (session.customer_name || session.title)} onClick={followUp}>WhatsApp</button>}
+                            </div>
                             <span className="text-caption text-body">{action.reason}{scheduled && !session.sale ? " · " + dueLabel(scheduled) : ""}</span>
                           </div> : session.sale ? "Closed" : session.status === "archived" ? "Archived" : "—"}
                         </TableCell>
@@ -550,6 +558,7 @@ function SessionDetail({
         </TabsContent>
 
         <TabsContent value="customer" className={panel}>
+          {session.status === "active" && session.recommendedProductIds && <Recommendations session={session} />}
           <SelectionSummary sessionId={session.id} vendorId={session.vendor_id} products={session.products} />
         </TabsContent>
 
@@ -579,4 +588,34 @@ function formatDate(value: string) {
     month: "short",
     year: "numeric",
   }).format(new Date(value));
+}
+function Recommendations({ session }: { session: CustomerSessionSummary }) {
+  const queries = useQueryClient();
+  const { pushToast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const ids = session.recommendedProductIds ?? [];
+  async function update(productId: string, recommended: boolean) {
+    setBusy(true);
+    try {
+      await workspaceFetch(session.vendor_id, `/api/sessions/${session.id}/selections`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productId, recommended }),
+      });
+      pushToast({ tone: "success", title: recommended ? "Showroom recommendation added" : "Recommendation removed" });
+    } catch (error) {
+      pushToast({ tone: "error", title: error instanceof Error ? error.message : "Couldn’t update recommendation." });
+    } finally {
+      await queries.invalidateQueries({ queryKey: queryKeys.sessions });
+      setBusy(false);
+    }
+  }
+  return <details className="mb-4 rounded-panel border border-hairline p-3">
+    <summary className="cursor-pointer text-detail font-semibold">Recommend products to the customer ({ids.length})</summary>
+    <p className="py-2 text-caption text-body">Checked products show a showroom recommendation on the customer link. Their choices stay unchanged.</p>
+    {session.products.map(product => <label key={product.id} className="flex min-h-11 items-center gap-2 text-detail [overflow-wrap:anywhere]">
+      <input type="checkbox" disabled={busy} checked={ids.includes(product.id)}
+        onChange={event => void update(product.id, event.target.checked)} />
+      {[product.name, product.finish_color, product.sku].filter(Boolean).join(" · ")}
+    </label>)}
+  </details>;
 }

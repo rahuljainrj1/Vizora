@@ -20,7 +20,7 @@ export async function GET() {
     const { client, vendor } = await requireWorkspaceMember();
     const rows = await readAll<Reminder>(async (from, to) => {
       const result = await client.from("session_follow_ups")
-        .select("id,session_id,estimate_id,version,due_at,note,sessions!inner(customer_name,title,assigned_salesperson)")
+        .select("id,session_id,estimate_id,version,due_at,note,sessions!inner(customer_name,customer_phone,title,assigned_salesperson)")
         .eq("vendor_id", vendor.id).eq("sessions.status","active").is("closed_at",null)
         .order("due_at").order("id").range(from,to).returns<Reminder[]>();
       if (result.error?.code === "PGRST205" || result.error?.code === "42P01") throw new VendorAccessError("Scheduling is not enabled.", 501);

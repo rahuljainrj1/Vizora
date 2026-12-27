@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 import studio from "./customer/studio.module.css";
+import { choiceGroups, comparisonSummary } from "@/lib/customer-choices";
 import { Card } from "@/components/ui/card";
 import { Table } from "@/components/ui/table";
 import { Select } from "@/components/ui/select";
@@ -125,6 +126,8 @@ export function CollaborativeSessionView({
     () => new Set(bundle.discussedProductIds),
   );
   const [requested, setRequested] = useState(bundle.requestedProductIds ?? []);
+  const [recommended, setRecommended] = useState(bundle.recommendedProductIds ?? []);
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [decisions, setDecisions] = useState(bundle.decisionsByProduct ?? {});
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [eventError, setEventError] = useState<Record<string, string>>({});
@@ -152,6 +155,8 @@ export function CollaborativeSessionView({
   const viewedProducts = useRef(new Set<string>());
   const dialogTrigger = useRef<HTMLButtonElement | null>(null);
   const shortlistedProducts = products.filter((product) => favoriteIds.has(product.id));
+  const choices = choiceGroups(shortlistedProducts, decisions);
+  const showPending = pendingOnly && choices.pending.length > 0;
   const eligibleProducts = shortlistedProducts.filter(p => decisions[p.id] !== "excluded" && decisions[p.id] !== "alternative");
   const sampleSharePath = setupDemo && demoPath
     ? `${demoPath.split("?")[0]}?${new URLSearchParams({
@@ -196,6 +201,7 @@ export function CollaborativeSessionView({
         onShortlistChange?.([...favorites]);
         setDiscussedIds(new Set(state.discussedProductIds));
         setDecisions(state.decisionsByProduct);
+        if (state.recommendedProductIds) setRecommended(state.recommendedProductIds);
         setRequested(state.requestedProductIds ?? []);
         setNotesByProduct(state.notesByProduct);
         setCompareIds(state.comparisonProductIds);
@@ -493,6 +499,13 @@ export function CollaborativeSessionView({
 
   if (unavailable) return <UnavailableSession />;
 
+  const decision = (product: SharedProduct) => <Select aria-label={`Decision for ${product.name}`} disabled={isPending(product.id)}
+    value={decisions[product.id] ?? "selected"} onChange={event => changeDecision(product.id,event.target.value as CustomerDecision)}>
+    {customerDecisions.map(option => <option key={option} value={option}>{customerLabels[option]}</option>)}
+  </Select>;
+
+  const recommendation = (product: SharedProduct) => recommended.includes(product.id)
+    ? <span className="mt-1 block text-caption font-semibold text-accent">Showroom pick</span> : null;
   const dialogs = (
     <>
       <Dialog open={Boolean(zoomProduct)} onOpenChange={() => setZoomProduct(null)}>
@@ -513,13 +526,13 @@ export function CollaborativeSessionView({
           <DialogHeader>
             <DialogTitle>Compare products</DialogTitle>
             <DialogDescription>
-              Review the material and finish of each option side by side.
+              {comparisonSummary(compareProducts)}
             </DialogDescription>
           </DialogHeader>
           <Table
             scrollLabel="Side-by-side products"
             scrollClassName="p-(--vizora-dialog-padding)"
-            className="table-fixed border-collapse text-left"
+            className="table-fixed border-collapse text-left" style={{ minWidth: 96 + 166 * compareProducts.length }}
           >
             <thead>
               <tr className="align-top">
@@ -527,13 +540,14 @@ export function CollaborativeSessionView({
                 {compareProducts.map((product) => {
                   const image = getProductImage(product);
                   return (
-                    <th key={product.id} scope="col" className="w-28 p-2 align-bottom sm:w-auto sm:p-3">
+                    <th key={product.id} scope="col" className="p-2 align-bottom sm:p-3">
                       {image ? (
                         <img src={image.public_url} alt={image.alt_text ?? ""} className="aspect-[4/3] w-full rounded-control object-cover" />
                       ) : (
                         <div className="aspect-[4/3] rounded-control bg-surface-card" />
                       )}
                       <span className="mt-2 block break-words">{product.name}</span>
+                      {recommendation(product)}
                       {product.sku && <span className="mt-1 block break-all text-caption font-normal text-body">{product.sku}</span>}
                     </th>
                   );
@@ -552,6 +566,14 @@ export function CollaborativeSessionView({
                   ))}
                 </tr>
               ))}
+              {!embedded && <tr className="border-t border-hairline">
+                <th scope="row" className="p-2">Your choice</th>
+                {compareProducts.map(product => <td key={product.id} className="p-2 align-top">
+                  {favoriteIds.has(product.id) ? decision(product) :
+                    <Button variant="outline" disabled={isPending(product.id)} onClick={() => toggleFavorite(product.id)}>Save</Button>}
+                  {eventError[product.id] && <p role="alert">{eventError[product.id]}</p>}
+                </td>)}
+              </tr>}
             </tbody>
           </Table>
         </DialogContent>
@@ -723,6 +745,10 @@ export function CollaborativeSessionView({
             </div>
           </header>
 
+          {selectedProducts.length >= 2 && <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-medium">{comparisonSummary(selectedProducts)}</p>
+            <Link className={btnOutline} href={`/session/${session.share_token}/shortlist`}>Review shortlist</Link>
+          </div>}
           {selectedProducts.length > 0 ? (
             <section aria-label="Selected comparison products" className="grid grid-cols-1 gap-4 min-[481px]:grid-cols-2 xl:grid-cols-3">
               {selectedProducts.map((product) => {
@@ -732,6 +758,7 @@ export function CollaborativeSessionView({
                     <button type="button" disabled={comparisonBusy} onClick={() => toggleCompare(product.id)} aria-label={`Remove ${product.name} from comparison`} className="absolute right-6 top-6 z-10 rounded-full border border-[var(--cs-rule)] bg-white px-3 py-1 text-xs text-[var(--cs-body)] hover:text-[var(--cs-ink)]">Remove</button>
                     {image ? <img src={image.public_url} alt={image.alt_text ?? product.name} className="mb-4 aspect-[3/2] w-full rounded-lg object-cover" /> : <div className="mb-4 aspect-[3/2] rounded-lg bg-[var(--cs-stone)]" />}
                     <h2 className="font-medium [overflow-wrap:anywhere]">{product.name}</h2>
+                    {recommendation(product)}
                     <p className="mt-1 text-xs text-[var(--cs-body)]">{favoriteIds.has(product.id) ? customerLabels[decisions[product.id] ?? "selected"] : "Under review"}</p>
                     {product.sku && <p className="mt-1 text-xs text-[var(--cs-muted)]">SKU: {product.sku}</p>}
                     <div className="mt-4 divide-y divide-[var(--cs-row)] border-t border-[var(--cs-row)]">
@@ -745,6 +772,7 @@ export function CollaborativeSessionView({
                       {favoriteIds.has(product.id) ? "Shortlisted" : "Save to shortlist"}
                     </button>
                     {confirmation(product)}
+                    {favoriteIds.has(product.id) && <div className="mt-2">{decision(product)}</div>}
                     {eventError[product.id] && <p role="alert" className="mt-2 text-xs text-danger">{eventError[product.id]}</p>}
                   </article>
                 );
@@ -811,7 +839,7 @@ export function CollaborativeSessionView({
 
   const base = `/session/${session.share_token}`;
   const requestControl = !demoPath && bundle.canRequestEstimate && (eligibleProducts.length > 0 || requested.length > 0) ? (
-    <EstimateRequestButton products={eligibleProducts} previous={requested} showroom={vendor.business_name}
+    <EstimateRequestButton products={eligibleProducts} confirmed={choices.confirmed} previous={requested} showroom={vendor.business_name}
       disabled={offline || checking || needsRefresh || queuedIds.length > 0 || Object.keys(pending).length > 0}
       send={requestEstimate} />
   ) : null;
@@ -820,11 +848,6 @@ export function CollaborativeSessionView({
     : <Link className={btnPrimary} href={base}>Browse products</Link>;
   const compareSaved = canCompareShortlist && <button type="button" className={btnOutline} aria-haspopup="dialog"
     onClick={event => openComparison(event, shortlistedProducts.map(product => product.id))}><Scale />Compare selections</button>;
-  const decision = (product: SharedProduct) => <Select aria-label={`Decision for ${product.name}`} disabled={isPending(product.id)}
-    value={decisions[product.id] ?? "selected"} onChange={event => changeDecision(product.id,event.target.value as CustomerDecision)}>
-    {customerDecisions.map(option => <option key={option} value={option}>{customerLabels[option]}</option>)}
-  </Select>;
-
   return (
     <main style={studioTokens} className="customer-selection min-h-svh bg-[var(--cs-page)] pb-10 text-[14px] leading-normal text-[var(--cs-ink)]">
       {syncStatus}
@@ -860,9 +883,25 @@ export function CollaborativeSessionView({
               <div className="flex flex-wrap gap-2">{compareSaved}{requestControl}
                 {demoPath ? browse : <Link className={btnOutline} href={base}>All products ({products.length})</Link>}</div>
             </header>
+            {shortlistedProducts.length > 0 && <div className={cn(panel,"flex flex-wrap items-center justify-between gap-3 p-4")}>
+              <p role="status" className="text-detail">{[
+                choices.confirmed.length + " confirmed", choices.pending.length + " still deciding",
+                choices.alternatives.length > 0 && choices.alternatives.length + " awaiting alternatives",
+                choices.excluded.length > 0 && choices.excluded.length + " excluded",
+              ].filter(Boolean).join(" · ")}</p>
+              <div className="flex flex-wrap gap-2">
+                {choices.pending.length > 0 && <button className={btnOutline} aria-pressed={showPending}
+                  onClick={() => setPendingOnly(!showPending)}>{showPending ? "Show all" : "Review undecided"}</button>}
+                {choices.pending.length >= 2 && choices.pending.length <= MAX_COMPARE_PRODUCTS &&
+                  choices.pending.length !== shortlistedProducts.length && <button className={btnOutline}
+                  onClick={event => openComparison(event, choices.pending)}>Compare undecided</button>}
+                {shortlistedProducts.length > MAX_COMPARE_PRODUCTS && !demoPath &&
+                  <Link href={base + "/compare"} className={btnOutline}>Compare options</Link>}
+              </div>
+            </div>}
             {!shortlistedProducts.length && <div className={cn(panel,"grid justify-items-center gap-4 p-10 text-center")}><Heart /><h2>Your shortlist is empty</h2>{!demoPath && browse}</div>}
             <ul className="grid min-w-0 gap-4 min-[481px]:grid-cols-2 desktop:grid-cols-4">
-              {shortlistedProducts.map(product => {
+              {shortlistedProducts.filter(product => !showPending || choices.pending.includes(product.id)).map(product => {
                 const image = getProductImage(product);
                 return <li key={product.id} className={cn(panel,"grid min-w-0 content-start gap-3 p-3")}>
                   <button className="relative aspect-square overflow-hidden rounded-md bg-[var(--cs-stone)]" aria-label={`Zoom ${product.name} image`} disabled={!image}
@@ -870,6 +909,7 @@ export function CollaborativeSessionView({
                     {image ? <img className="size-full object-cover" src={image.public_url} alt={image.alt_text || product.name} loading="lazy" /> : <ImageIcon className="mx-auto" />}
                   </button>
                   <div><h2 className="font-medium">{product.name}</h2><p className="text-xs text-[var(--cs-body)]">{[categoryName(categories,product),product.material_type,product.finish_color].filter(Boolean).join(" · ")}</p></div>
+                  {recommendation(product)}
                   {confirmation(product)}
                   {decision(product)}
                   <div className="flex flex-wrap gap-2">
@@ -892,6 +932,7 @@ export function CollaborativeSessionView({
                   {activeGroup.products.map((product,index) => <button key={product.id} className={cn(pill,product.id === focusProduct.id ? pillOn : pillOff)}
                     aria-pressed={product.id === focusProduct.id} onClick={() => chooseProduct(product)}>
                     Option {index < 26 ? String.fromCharCode(65+index) : index+1} · <span className="max-w-36 truncate">{product.finish_color || product.name}</span>
+                      {recommendation(product)}
                   </button>)}
                 </div>
                 {demoPath ? <button className={btnOutline} onClick={() => setShortlistFilter(true)}>{shortlistedProducts.length} shortlisted</button>
@@ -934,10 +975,11 @@ export function CollaborativeSessionView({
                   {grouped.map(group => <button key={group.name} aria-pressed={group.name === activeGroup.name} onClick={() => chooseProduct(group.products[0])}
                     className="min-h-11 shrink-0 rounded-md px-3 text-[13px] text-[var(--cs-body)] aria-pressed:bg-[var(--cs-subtle)] aria-pressed:text-black desktop:min-h-8">{group.name}</button>)}
                 </div>
+                {recommendation(focusProduct)}
                 <div className={studio.swatches} role="group" aria-label="Finishes">
                   {activeGroup.products.map(product => {
                     const image = getProductImage(product);
-                    return <button className="min-w-0" key={product.id} aria-label={`Preview ${product.name}`} aria-pressed={product.id === focusProduct.id} onClick={() => chooseProduct(product)}>
+                    return <button className="min-w-0" key={product.id} aria-label={`Preview ${product.name}${recommended.includes(product.id) ? ", showroom pick" : ""}`} aria-pressed={product.id === focusProduct.id} onClick={() => chooseProduct(product)}>
                       <span className={studio.swatch}>{image ? <img src={image.public_url} alt="" loading="lazy" /> : <ImageIcon size={18}/>}</span>
                       <span className="mt-1.5 block truncate text-xs" title={product.name}>{product.finish_color || product.name}</span>
                     </button>;

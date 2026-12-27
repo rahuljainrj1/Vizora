@@ -66,7 +66,7 @@ export function salesAction(session: InsightSession, signal?: FollowUp, quote?: 
     : { label: "Copy link", copyLink: true, reason: "No opens yet", tab: "overview", rank: 7 };
 }
 
-export function actionHref(id: string, action: SalesAction) {
+export function actionHref(id: string, action: Pick<SalesAction, "tab" | "estimateId">) {
   return action.estimateId
     ? `/sessions/${id}/estimates/${action.estimateId}`
     : `/sessions?status=all&session=${id}&tab=${action.tab}`;

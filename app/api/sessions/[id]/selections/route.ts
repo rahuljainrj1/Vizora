@@ -36,3 +36,21 @@ export async function PUT(request: Request, { params }: Route) {
     return parseRouteError(error);
   }
 }
+
+export async function PATCH(request: Request, { params }: Route) {
+  if (!hasTrustedOrigin(request)) return fail("Untrusted request origin.", 403);
+  try {
+    const { client, vendor } = await requireWorkspaceMember();
+    const id = idSchema.parse((await params).id);
+    const { productId, recommended } = z.object({ productId: z.uuid(), recommended: z.boolean() })
+      .parse(await request.json().catch(() => null));
+    const { data, error } = await client.from("session_products").update({ recommended })
+      .eq("vendor_id", vendor.id).eq("session_id", id).eq("product_id", productId)
+      .eq("recommended", !recommended).select("product_id").maybeSingle();
+    if (error) return fail("Couldn’t save the recommendation. Try again.", 503);
+    if (!data) return fail("The selection changed. Refresh and try again.", 409);
+    return ok({ recommended });
+  } catch (error) {
+    return parseRouteError(error);
+  }
+}

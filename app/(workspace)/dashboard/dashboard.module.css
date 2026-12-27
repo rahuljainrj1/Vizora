@@ -241,3 +241,14 @@
   .taskRow:has(.scheduleAction) > button { margin-bottom: var(--vizora-space-2); }
   .taskRow > .scheduleAction { justify-self: end; }
 }
+
+.workMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--vizora-space-2);
+}
+.workMetrics > :last-child { grid-column: 1 / -1; }
+@container (width >= 860px) {
+  .workMetrics { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--vizora-space-3); }
+  .workMetrics > :last-child { grid-column: auto; }
+}

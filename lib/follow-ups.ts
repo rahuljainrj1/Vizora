@@ -5,7 +5,7 @@ export type Reminder = {
   version: number;
   due_at: string;
   note: string;
-  sessions: { customer_name: string | null; title: string; assigned_salesperson: string | null };
+  sessions: { customer_phone?: string | null; customer_name: string | null; title: string; assigned_salesperson: string | null };
 };
 
 export function reminderGroup(dueAt: string, now: Date) {

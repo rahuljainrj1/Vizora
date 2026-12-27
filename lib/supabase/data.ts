@@ -543,7 +543,8 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
   return {
     vendor,
     sessions: sessions.map((session): CustomerSessionSummary => {
-      const products = (productsBySession.get(session.id) ?? [])
+      const sessionItems = productsBySession.get(session.id) ?? [];
+      const products = sessionItems
         .map((item) => productById.get(item.product_id))
         .filter((product): product is ProductWithImages => Boolean(product));
       const sessionEvents = eventsBySession.get(session.id) ?? [];
@@ -571,6 +572,8 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
       return {
         ...session,
         products,
+        recommendedProductIds: sessionItems[0]?.recommended === undefined ? undefined :
+          sessionItems.filter(item => item.recommended).map(item => item.product_id),
         nextAction: !quotes && action && !session.sale
           ? { label: "Review session", reason: "Estimate status unavailable", tab: "overview", rank: 7 }
           : action,
@@ -829,17 +832,28 @@ function publicSelection(session: PublicSessionState) {
   };
 }
 
+async function recommendations(client: SupabaseAdmin, session: PublicSessionState) {
+  const { data, error } = await client.from("session_products").select("product_id")
+    .eq("vendor_id", session.vendor_id).eq("session_id", session.id).eq("recommended", true);
+  // An optional badge must not prevent customers from using a link during deployment.
+  if (error) return undefined;
+  const available = new Set(session.productIds);
+  return data.map(row => row.product_id as string).filter(id => available.has(id));
+}
+
 export async function getPublicSessionSelection(token: string) {
-  const session = await readPublicSession(getSupabaseAdmin(), token);
+  const client = getSupabaseAdmin();
+  const session = await readPublicSession(client, token);
   if (!session) throw new VendorAccessError("This customer link is unavailable.", 404);
-  return publicSelection(session);
+  return { ...publicSelection(session), recommendedProductIds: await recommendations(client, session) };
 }
 
 export async function getCollaborativeSessionBundle(token: string): Promise<CollaborativeSessionBundle | null> {
   const client = getSupabaseAdmin();
   const session = await readPublicSession(client, token);
   if (!session) return null;
-  const [vendor, shared, viewers] = await Promise.all([
+  const [recommendedProductIds, vendor, shared, viewers] = await Promise.all([
+    recommendations(client, session),
     client.from("vendors").select("business_name,phone").eq("id", session.vendor_id).single(),
     getSharedProducts(client, session.vendor_id, session.productIds, token),
     client.from("session_events").select("id", { count: "exact", head: true })
@@ -850,6 +864,7 @@ export async function getCollaborativeSessionBundle(token: string): Promise<Coll
   return {
     session: { title: session.title, customer_name: session.customer_name, share_token: token },
     vendor: vendor.data!,
+    recommendedProductIds,
     viewerCount: viewers.count ?? 0,
     ...shared,
     ...publicSelection(session),
