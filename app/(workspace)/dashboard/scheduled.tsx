@@ -4,7 +4,7 @@ import type { SalesAction } from "@/lib/sales-action";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { useState } from "react";
-import { dueLabel, ReminderActions, useReminders } from "@/components/app/reminders";
+import { dueLabel, ReminderActions, ReminderRecovery, useReminders } from "@/components/app/reminders";
 import { FilterPill } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/pagination";
@@ -17,7 +17,7 @@ export function Scheduled({ actions }: { actions: Record<string, SalesAction | n
   const { rows, now, failed, compose } = useReminders();
   const [filter, setFilter] = useState<typeof filters[number]>("All");
   const [offset, setOffset] = useState(0);
-  if (failed) return <p className="text-detail text-danger" role="alert">Couldn’t refresh scheduled follow-ups. Reconnect to try again.</p>;
+  if (failed) return <ReminderRecovery />;
   if (!rows.length) return null;
   const counts = filters.map(key => key === "All" ? rows.length : rows.filter(row => reminderGroup(row.due_at,now) === key).length);
   const active = counts[filters.indexOf(filter)] ? filter : "All";

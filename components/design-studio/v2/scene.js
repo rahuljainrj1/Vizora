@@ -1,6 +1,12 @@
+import { applyDaylight, lightGlazing } from "./daylight";
+import { fixtureLevel, lightingPresets } from "./light-presets";
+import { metalFinish } from "./materials";
+import { Reflector } from "three/addons/objects/Reflector.js";
 import { fitAppliances, leafMap } from "./details";
 import {
   architecturalLight,
+  daylightRig,
+  studioProof,
   createInteriorPass,
   finishResponse,
 } from "./lighting";
@@ -90,7 +96,7 @@ export function mount(host, select, report, space) {
   const scene = new T.Scene();
   scene.background = new T.Color(0xf0ece5);
   const kitchen = space
-    ? buildPhotoKitchen(space.room)
+    ? buildPhotoKitchen(space.room, true, space.type !== "Bathroom")
     : buildKitchen("island", undefined, undefined, true);
   scene.add(kitchen.root);
   const sun = new T.DirectionalLight(0xfff0db, 2.1);
@@ -109,15 +115,39 @@ export function mount(host, select, report, space) {
   sun.shadow.normalBias = 0.004;
   const ambient = new T.HemisphereLight(0xfffaf2, 0xe7c9aa, 1);
   scene.add(sun, ambient);
-  const setLights = architecturalLight(scene, space?.room);
+  const rig = daylightRig(space);
+  // A wall-backed opening reflects the real deck instead of stretching the
+  // indoor sky texture across a closed balcony door.
+  const facadeGlass = rig.outdoor ? new T.MeshPhysicalMaterial({
+    color: 0x9daeb0, roughness: .11, metalness: .68, envMapIntensity: 1.35,
+  }) : null;
+  if (facadeGlass) {
+    for (const pane of kitchen.root.children)
+      if (pane.name === "window") pane.material = facadeGlass;
+  }
+  const windowDaylight = !!space && !rig.outdoor && rig.power > 0;
+  const setLights = architecturalLight(scene, space?.room, rig.outdoor, windowDaylight);
+  const reach = space ? Math.max(5, Math.hypot(space.room.width, space.room.depth, space.room.height) * .54) : 5;
+  if (space) {
+    Object.assign(sun.shadow.camera, {left:-reach, right:reach, top:reach, bottom:-reach, far:reach*4});
+    sun.shadow.camera.updateProjectionMatrix();
+  }
   let presenting = false,
-    activeLight = 0,
+    activeLight = -1,
     outlineTimer,
     trace = null,
     dragging = false,
     lastCameraChange = 0;
   sun.shadow.bias = -0.00007;
   sun.shadow.radius = 3;
+  if (windowDaylight) {
+    // Tighten the shadow frustum around the room for fine foot and rail contact.
+    const extent = Math.hypot(space.room.width, space.room.depth, space.room.height) * 0.52;
+    Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = 0.002;
+    sun.shadow.radius = 4;
+  }
   if (!space) {
     kitchen.root.traverse((obj) => {
       if (obj.name === "Handle" || obj.name === "Handle mount") {
@@ -147,6 +177,22 @@ export function mount(host, select, report, space) {
     draw();
   });
   scene.add(environment.root);
+  // Only the interactive renderer needs a planar pass. PhotoGenie traces
+  // the underlying metal surface directly.
+  const vanity = environment.decor.getObjectByName("Vanity mirror");
+  const mirrorView = vanity ? new Reflector(new T.CircleGeometry(.358, 80), {
+    textureWidth: 512, textureHeight: 512, multisample: 0,
+    color: 0xbbbdbd, clipBias: .001,
+  }) : null;
+  if (mirrorView) {
+    mirrorView.rotation.x = -Math.PI / 2;
+    mirrorView.position.y = .012;
+    vanity.add(mirrorView);
+  }
+  if (!space) {
+    for (const item of kitchen.root.children)
+      if (item.name === "Counter stool") environment.dressStool(item);
+  }
   const accents = kitchen.root.children.filter(
     (o) =>
       o.name === "Counter stool" ||
@@ -156,25 +202,10 @@ export function mount(host, select, report, space) {
       (o.isInstancedMesh && o.count === 7),
   );
   const staging = [environment.ready];
-  if (!space || ["Balcony", "Terrace"].includes(space.type)) {
-    staging.push(
-      new T.TextureLoader()
-        .loadAsync("/environments/forest-slope.jpg")
-        .then((texture) => {
-          if (disposed) return texture.dispose();
-          texture.colorSpace = T.SRGBColorSpace;
-          texture.mapping = T.EquirectangularReflectionMapping;
-          scene.background = texture;
-          scene.backgroundBlurriness = 0;
-          const windowPane = kitchen.root.getObjectByName(
-            "Exposed window glazing",
-          );
-          if (windowPane) windowPane.visible = false;
-          interior.refresh();
-          draw();
-        })
-        .catch(() => report("Garden view unavailable")),
-    );
+  // Diffusing glass keeps the set private. The HDR is used only for lighting.
+  for (const pane of kitchen.root.children) {
+    if (pane.name !== "window" && pane.name !== "Exposed window glazing") continue;
+    pane.castShadow = false;
   }
   staging.push(
     new HDRLoader().loadAsync("/environments/poly_haven_studio_1k.hdr").then(
@@ -290,10 +321,18 @@ export function mount(host, select, report, space) {
     )
       return;
     const asset = override ?? p.options[index];
+    if (asset.category === "Metal" && asset.identity.kind === "demo") {
+      const material = metalFinish(asset.label, asset.tint, tint, finish);
+      node.meshes.forEach(mesh => {mesh.material=material;});
+      node.mat?.dispose();
+      node.mat=material;
+      interior.refresh();
+      return;
+    }
     const next = acquireMaterial(
       asset,
       4,
-      ["floor", "wall"].includes(p.id),
+      ["floor", "wall"].includes(p.id) || p.id.startsWith("part") && p.name.startsWith("Wall "),
       Boolean(node.group) ||
         (space &&
           asset.surfaces.includes("cabinet") &&
@@ -310,7 +349,7 @@ export function mount(host, select, report, space) {
         const mat = source.clone();
         mat.onBeforeCompile = source.onBeforeCompile;
         mat.customProgramCacheKey = source.customProgramCacheKey;
-        mat.color.multiply(new T.Color(tint));
+        if (asset.identity.kind === "demo") mat.color.multiply(new T.Color(tint));
         finishResponse(mat, asset, finish);
         interior.refresh();
         node.meshes.forEach((mesh) => {
@@ -331,6 +370,16 @@ export function mount(host, select, report, space) {
   function draw() {
     if (!disposed && !frame && !trace) frame = requestAnimationFrame(render);
   }
+  function applyCutaway(camera, walking) {
+    const ceiling = kitchen.root.getObjectByName("Ceiling");
+    if (ceiling) ceiling.visible = camera.position.y < 2.79;
+    environment.cutaway(camera, walking);
+    if (!space) {
+      const rail = nodes.get("railFront").group;
+      if (rail)
+        rail.visible = camera.position.z < 7.45 || camera.position.y > 3;
+    }
+  }
   function render(time) {
     frame = 0;
     if (trace) return;
@@ -348,14 +397,7 @@ export function mount(host, select, report, space) {
     }
     if (mode === "Walk") walk.tick(time);
     else controls.update();
-    const ceiling = kitchen.root.getObjectByName("Ceiling");
-    if (ceiling) ceiling.visible = camera.position.y < 2.79;
-    environment.cutaway(camera, mode === "Walk");
-    if (!space) {
-      const rail = nodes.get("railFront").group;
-      if (rail)
-        rail.visible = camera.position.z < 7.45 || camera.position.y > 3;
-    }
+    applyCutaway(camera, mode === "Walk");
     interior.render(
       camera,
       dragging ||
@@ -414,6 +456,17 @@ export function mount(host, select, report, space) {
             : depth / 2 + Math.max(height * 1.1, (width * 0.64) / aspect),
       );
     }
+    if (space && !rig.outdoor && mode === "Overview") {
+      // Frame from the doorway so the cutaway never reveals the panorama
+      // around the outside of the room.
+      const {width, depth, height} = space.room;
+      eye.set(width * .07, Math.min(1.4, height * .5), depth * .456);
+      target.set(0, eye.y - .22, -depth * .32);
+      if (space.type === "Living room") {
+        eye.set(width * .065, Math.min(1.10,height*.45), depth*.486);
+        target.set(-width * .014, .805, -depth*.295);
+      }
+    }
     if (space && mode === "Elevation") eye.x = space.room.width * 0.34;
     if (!space && mode === "Plan") {
       target.set(1.45, 0, 2.7);
@@ -442,8 +495,14 @@ export function mount(host, select, report, space) {
     }
     draw();
   }
+  let deferredResize = false,
+    proofCamera;
   function resize() {
-    trace?.();
+    if (trace) {
+      deferredResize = true;
+      return;
+    }
+    deferredResize = false;
     const w = host.clientWidth,
       h = host.clientHeight;
     if (!w || !h) return;
@@ -452,6 +511,7 @@ export function mount(host, select, report, space) {
         ? Math.min(2, Math.sqrt(4200000 / (w * h)))
         : Math.min(devicePixelRatio, 1.6, Math.sqrt(2100000 / (w * h))),
     );
+    renderer.transmissionResolutionScale = presenting ? 1 : Math.min(1, 1 / renderer.getPixelRatio());
     renderer.setSize(w, h);
     interior.resize(w, h, renderer.getPixelRatio());
     perspective.aspect = w / h;
@@ -554,21 +614,45 @@ export function mount(host, select, report, space) {
         }
         fade();
       }
-      activeLight = light;
-      setLights(light);
+      if (activeLight !== light) {
+        activeLight = light;
+        const preset = lightingPresets[light];
+        setLights(light);
+        applyDaylight(scene, sun, ambient, rig, reach, light);
+        if (!space) kitchen.emitter.emissiveIntensity = fixtureLevel([1.15,1.45,3.6,2.4],light);
+        renderer.toneMappingExposure = preset.exposure * (rig.outdoor ? .83 : space?.type === "Living room" ? 1.10 : 1);
+        if (!rig.outdoor) lightGlazing(kitchen.root, space?.type, light);
+      }
       interior.refresh();
-      renderer.toneMappingExposure = [0.85, 0.98, 1.04, 0.95][light];
-      sun.intensity = [3.3, 0.32, 0, 3.05][light];
-      sun.position.set(-5, light === 3 ? 1.38 : 2.7, 2.35);
-      sun.color.set(light === 3 ? 0xffb577 : 0xffedcf);
-      scene.backgroundIntensity = [1.64, 1.2, 0.12, 0.82][light];
-      ambient.intensity = [0.23, 0.64, 0.21, 0.36][light];
-      scene.environmentIntensity = [0.72, 0.81, 0.32, 0.51][light];
       renderer.shadowMap.needsUpdate = true;
       draw();
     },
     view,
     move: walk.move,
+    async review(signal, onImage) {
+      const { inspectMeshes, reviewScene } = await import("./scene-review");
+      signal.throwIfAborted();
+      const invalid = () => disposed || !!trace;
+      if (invalid()) throw Error("Scene unavailable");
+      await Promise.allSettled([...staging,...[...nodes.values()].map(node=>node.pending?.ready)]);
+      signal.throwIfAborted();
+      if (invalid()) throw Error("Scene unavailable");
+      const issues=inspectMeshes(products,nodes,space);
+      const shown = outline.visible;
+      await reviewScene({
+        scene, renderer, space, signal, invalid, onImage,
+        bounds: bounds(selected),
+        cutaway(camera) {
+          outline.visible=false;
+          applyCutaway(camera,false);
+        },
+        restore(){
+          outline.visible=shown && !presenting;
+          applyCutaway(controls.object,mode==="Walk");
+        }
+      });
+      return issues;
+    },
     async photograph(signal, progress) {
       await Promise.all([
         ...staging,
@@ -581,7 +665,10 @@ export function mount(host, select, report, space) {
         [...nodes.values()].some((n) => n.pending || !n.mat)
       )
         throw Error("Scene unavailable");
-      const camera = controls.object.clone();
+      if (!progress || !proofCamera) {
+        proofCamera = studioProof(controls.object, mode, controls.target, activeLight);
+      }
+      const camera = proofCamera.clone();
       camera.updateMatrixWorld();
       const encode = () =>
         new Promise((resolve, reject) =>
@@ -600,8 +687,12 @@ export function mount(host, select, report, space) {
         return new Promise((resolve, reject) => {
           const size = renderer.getSize(new T.Vector2());
           const ratio = renderer.getPixelRatio();
+          const width = camera.isPerspectiveCamera
+            ? size.y * camera.aspect
+            : (size.y * (camera.right - camera.left)) /
+              (camera.top - camera.bottom);
           const scale = photoScale(
-            size.x,
+            width,
             size.y,
             renderer.capabilities.maxTextureSize,
           );
@@ -609,10 +700,16 @@ export function mount(host, select, report, space) {
           function finish(error) {
             if (!trace) return;
             trace = null;
+            if (mirrorView && !disposed) vanity.add(mirrorView);
             clearTimeout(timeout);
             signal.removeEventListener("abort", cancel);
+            canvas.removeEventListener("webglcontextlost", cancel);
             stop?.();
             renderer.setDrawingBufferSize(size.x, size.y, ratio);
+            if (!disposed && !renderer.getContext().isContextLost()) {
+              if (deferredResize) resize();
+              else interior.resize(size.x, size.y, ratio);
+            }
             if (error) reject(error);
             draw();
           }
@@ -620,16 +717,19 @@ export function mount(host, select, report, space) {
             finish(Error("Cancelled"));
           }
           trace = cancel;
+          mirrorView?.removeFromParent();
           signal.addEventListener("abort", cancel, { once: true });
           timeout = setTimeout(() => finish(Error("Timed out")), 600000);
           try {
-            renderer.setDrawingBufferSize(size.x, size.y, scale);
+            canvas.addEventListener("webglcontextlost", cancel);
+            interior.resize(1, 1, 1);
+            renderer.setDrawingBufferSize(width, size.y, scale);
             stop = startPhoto(
               renderer,
               camera,
               scene,
               space ? "photos" : "island",
-              ["daylight", "studio", "warm", "sunset"][activeLight],
+              lightingPresets[activeLight].key,
               (samples) => {
                 progress(samples);
                 if (samples === 64) {
@@ -658,7 +758,18 @@ export function mount(host, select, report, space) {
         );
         renderer.setDrawingBufferSize(size.x, size.y, scale);
         interior.resize(size.x, size.y, scale);
-        interior.render(controls.object, false);
+        if (camera.userData.photoLens) {
+          const saved = perspective.clone();
+          const exposure = renderer.toneMappingExposure;
+          try {
+            perspective.copy(camera);
+            renderer.toneMappingExposure *= camera.userData.photoLens.exposure;
+            interior.render(perspective, false);
+          } finally {
+            perspective.copy(saved);
+            renderer.toneMappingExposure = exposure;
+          }
+        } else interior.render(controls.object, false);
         return encode();
       } finally {
         outline.visible = visible;
@@ -680,12 +791,16 @@ export function mount(host, select, report, space) {
         node.pending?.release();
         node.mat?.dispose();
         node.glass?.dispose();
+        node.trim?.forEach(material => material.dispose());
         node.pulls.forEach(({ obj, bar }) => (obj.geometry = bar));
       }
       knob.dispose();
       lip.dispose();
       outline.dispose();
       sun.shadow.dispose();
+      facadeGlass?.dispose();
+      mirrorView?.geometry.dispose();
+      mirrorView?.dispose();
       environment.dispose();
       veins?.dispose();
       appliances?.dispose();
@@ -701,8 +816,8 @@ export function mount(host, select, report, space) {
 // Keep the full camera crop, even when the designer works in a small window.
 export function photoScale(width, height, maxSize) {
   return Math.min(
-    Math.min(2560, maxSize) / Math.max(width, height),
-    Math.sqrt(3200000 / (width * height)),
+    Math.min(2160, maxSize) / Math.max(width, height),
+    Math.sqrt(2100000 / (width * height)),
   );
 }
 

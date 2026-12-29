@@ -22,16 +22,29 @@ function pigment(width, height, sample) {
   return map;
 }
 
+// Mineral flecks and glaze pooling around the foot and turned lip.
+export function firedClay() {
+  return pigment(256, 256, (u, v) => {
+    const a = 2 * Math.PI * u;
+    const band = Math.sin(82*v + 0.65*Math.sin(3*a)) * 3;
+    const grain = Math.sin(428*u + 173*v)*Math.cos(282*v - 83*u);
+    const pool = 23*Math.exp(-170*(v-0.12)**2) + 14*Math.exp(-600*(v-0.78)**2);
+    const value = 244 + band - pool - (grain > .973 ? 72 : 0);
+    return [value, value-2, value-5];
+  });
+}
+
 export function leafMap() {
   return pigment(128, 256, (u, v) => {
     const x = Math.abs(2 * u - 1);
-    const vein = Math.abs(Math.sin(31 * (v - 0.17 * x)));
+    const vein = Math.abs(Math.sin(31 * (v - 0.17 * x - 0.045*x*x)));
+    const edge = 18 * x ** 5;
     const shade =
-      24 * (1 - x) +
+      edge + 24 * (1 - x) +
       18 * v +
       9 * Math.sin(v * 45 + x * 7) +
       (x < 0.026 ? 58 : vein < 0.13 ? 19 : 0);
-    return [53 + shade, 82 + shade, 30 + shade * 0.52];
+    return [53 + shade + edge, 82 + shade, 30 + shade * 0.52];
   });
 }
 
@@ -89,11 +102,62 @@ export function fitAppliances(root, picks) {
   const steel = root.getObjectByName("Oven handle").material;
   const fridge = steel.clone();
   owned.add(fridge);
-  fridge.color.set(0x60666a);
-  fridge.roughness = 0.32;
+  fridge.color.set(0x696663);
+  fridge.roughness = 0.305;
+  fridge.clearcoat = 0.34;
+  fridge.clearcoatRoughness = 0.14;
+  // A shallow crown breaks up the flat reflection across each steel door.
+  for (const door of root.children) {
+    if (!/^Refrigerator (upper|freezer) door$/.test(door.name)) continue;
+    const { position, normal } = door.geometry.attributes;
+    door.geometry.computeBoundingBox();
+    const halfWidth = door.geometry.boundingBox.max.x;
+    for (let i = 0; i < position.count; i++) {
+      if (normal.getZ(i) < 0.5) continue;
+      const n = new T.Vector3().fromBufferAttribute(normal, i);
+      n.x += 0.038 * position.getX(i) / halfWidth;
+      n.normalize();
+      normal.setXYZ(i, n.x, n.y, n.z);
+    }
+    normal.needsUpdate = true;
+  }
+  part(
+    root,
+    "Refrigerator vent",
+    charcoal,
+    [2.288, 0.036, -1.444],
+    [0.81, 0.054, 0.018],
+  );
+  for (const y of [0.022, 0.035, 0.048])
+    part(
+      root,
+      "Refrigerator louvre",
+      fridge,
+      [2.288, y, -1.432],
+      [0.783, 0.004, 0.009],
+    );
   const hood = root.getObjectByName("Extractor canopy");
   hood.material = steel;
   root.getObjectByName("Extractor chimney").material = steel;
+  part(
+    hood,
+    "Extractor fascia",
+    charcoal,
+    [0, 0, 0.222],
+    [0.807, 0.055, 0.006],
+  );
+  for (const x of [0.224, 0.254, 0.284, 0.314, 0.344])
+    part(hood, "Extractor key", steel, [x, 0, 0.227], [0.02, 0.012, 0.006]);
+  // Pair of recessed grease filters, behind the task light.
+  const filter = surface({ color: 0x17191a, roughness: 0.68, metalness: 0.62 });
+  for (const side of [-1, 1]) {
+    const x = side * 0.184;
+    part(hood, "Extractor filter bezel", steel, [x, -0.045, -0.024], [0.356, 0.006, 0.306]);
+    part(hood, "Extractor filter", filter, [x, -0.049, -0.024], [0.339, 0.003, 0.288]);
+    for (let i = -6; i <= 6; i++)
+      part(hood, "Extractor baffle", steel, [x + i*0.025, -0.052, -0.024],
+        [0.009, 0.004, 0.282]).rotation.z = 0.32;
+  }
   const lamp = part(
     hood,
     "Task light",
@@ -116,12 +180,24 @@ export function fitAppliances(root, picks) {
   const rack = surface({ color: 0x443326, metalness: 0.8 });
   for (const y of [-0.094, -0.024, 0.046])
     part(pane, "Oven rack", rack, [0, y, 0.002], [0.39, 0.005, 0.002]);
+  // Rear convection guard stays behind the racks and follows oven visibility.
+  for (const radius of [0.027, 0.048, 0.069]) {
+    const guard = new T.TorusGeometry(radius, 0.0016, 5, 40);
+    owned.add(guard);
+    const ring = new T.Mesh(guard, rack);
+    ring.name = "Oven convection guard";
+    ring.position.set(0, 0.008, 0.0013);
+    pane.add(ring);
+  }
+  for (let i = 0; i < 6; i++)
+    part(pane, "Oven fan grille", rack, [0, 0.008, 0.0015],
+      [0.138, 0.002, 0.001]).rotation.z = i*Math.PI/6;
   const door = root.getObjectByName("Refrigerator upper door");
   const panel = part(
     door,
     "Fridge controls",
     charcoal,
-    [-0.28, 0.23, 0.04],
+    [-0.065, 0.23, 0.04],
     [0.112, 0.185, 0.006],
   );
   const led = surface({ color: 0x142022 });
@@ -139,9 +215,10 @@ export function fitAppliances(root, picks) {
     root,
     "Appliance switches",
     charcoal,
-    [1.35, 1.187, -2.034],
+    [1.29, 1.315, -2.034],
     [0.224, 0.094, 0.009],
   );
+  const recess = surface({ color: 0x111212, roughness: 0.71 });
   const settings = [
     [
       "Oven",
@@ -163,11 +240,12 @@ export function fitAppliances(root, picks) {
   ];
   settings.forEach(([name, apply], i) => {
     const x = (i - 1.5) * 0.05;
+    part(plate, "Rocker recess", recess, [x, 0, 0.005], [0.0485, 0.076, 0.003]);
     const rocker = part(
       plate,
       name + " switch",
       enamel,
-      [x, 0, 0.008],
+      [x, 0, 0.009],
       [0.046, 0.072, 0.013],
     );
     const indicator =
@@ -177,14 +255,17 @@ export function fitAppliances(root, picks) {
             name + " indicator",
             surface({ color: 0x570909, roughness: 0.22 }),
             [0, 0.022, 0.0066],
-            [0.013, 0.003, 0.001],
+            [0.021, 0.006, 0.0015],
           )
         : null;
     let on = false;
     const set = (value) => {
       on = value;
       rocker.rotation.x = on ? -0.115 : 0.115;
-      indicator?.material.emissive.set(on ? 0xff0000 : 0);
+      if (indicator) {
+        indicator.material.emissive.set(on ? 0xff0000 : 0);
+        indicator.material.emissiveIntensity = on ? 1.8 : 0;
+      }
       apply(on);
     };
     set(i === 3);
@@ -196,7 +277,7 @@ export function fitAppliances(root, picks) {
       /^(Oven |Dial |Clock separator)/,
       /^(Induction glass|Hob ring)/,
       /^Extractor /,
-      /^(Refrigerator (upper door|freezer door|pull)|Fridge controls)/,
+      /^(Refrigerator (upper door|freezer door|pull)|Fridge controls|Freezer pull)/,
     ];
     root.traverse((obj) => {
       if (!obj.isMesh || (!targets[i].test(obj.name) && obj !== rocker)) return;

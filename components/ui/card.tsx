@@ -10,7 +10,7 @@ export function Card({ className, asChild = false, interactive = false, ...props
   return (
     <Component
       className={cn(
-        "rounded-panel border border-hairline bg-surface-soft text-ink shadow-xs",
+        "rounded-panel border border-hairline bg-surface-soft text-ink",
         interactive && "text-left transition-colors hover:border-hairline-strong focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none active:shadow-none disabled:opacity-50 aria-expanded:border-accent aria-expanded:ring-1 aria-expanded:ring-accent motion-reduce:transition-none",
         className,
       )}

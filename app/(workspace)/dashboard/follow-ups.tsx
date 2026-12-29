@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useReminders } from "@/components/app/reminders";
-import { MessageCircle, ArrowRight, FileText, Bookmark, MessageSquare, MessagesSquare, RotateCcw, Link2 } from "lucide-react";
 import { actionHref, type SalesAction } from "@/lib/sales-action";
 import type { FollowUp } from "@/lib/showroom-insights";
 import { Pagination } from "@/components/ui/pagination";
@@ -14,7 +13,6 @@ import styles from "./dashboard.module.css";
 
 type Items = (FollowUp & { action: SalesAction })[];
 const pageSize = 5;
-const icons = [MessageSquare, Bookmark, MessagesSquare, RotateCcw, Link2];
 const groups = [
   { label: "All", matches: () => true },
   { label: "Estimates", matches: (p: number) => p < 0 },
@@ -45,6 +43,7 @@ export function FollowUps({ items }: { items: Items }) {
   const active = items.some(item => groups[group].matches(item.priority)) ? group : 0;
   const filtered = items.filter(item => groups[active].matches(item.priority));
   const start = offset < filtered.length && active === group ? offset : 0;
+  const hasFollowUp = filtered.some(item => !item.session.sale);
   return <Card className={styles.lowerCard}>
     <CardHeader className={styles.lowerHeader}>
       <CardTitle>Suggested follow-ups</CardTitle>
@@ -59,16 +58,14 @@ export function FollowUps({ items }: { items: Items }) {
       })}
     </div>}
     {error && <p role="alert" className="px-4 py-2 text-detail text-danger">Couldn’t mark this follow-up as done. Try again.</p>}
-    {filtered.length > 0 && <div data-schedule={reminders.enabled} data-completion={canComplete} className={styles.columns} aria-hidden="true">
+    {filtered.length > 0 && <div data-schedule={hasFollowUp} data-completion={canComplete} className={styles.columns} aria-hidden="true">
       <span>Customer</span><span>Reason</span><span>Next action</span>
     </div>}
     {filtered.length ? <ul className={styles.compactList}>
       {filtered.slice(start, start + pageSize).map(({ session, priority, status, time, action }) => {
-        const Icon = priority < 0 ? FileText : icons[priority];
         const name = session.customer_name || session.title;
         return <li key={session.id} className={styles.taskRow}>
           <Link className={styles.task} href={actionHref(session.id, action)}>
-            <span className={styles.symbol} data-priority={priority}><Icon size={17} aria-hidden /></span>
             <span className={styles.identity}>
               <strong>{session.customer_name || session.title}</strong>
               <small>{[session.customer_name && session.title, session.assigned_salesperson].filter(Boolean).join(" · ")}</small>
@@ -76,15 +73,15 @@ export function FollowUps({ items }: { items: Items }) {
             <span className={styles.reason}><span>{status}</span>
               <small>{priority === 4 ? "Created " : "Last activity "}<time dateTime={time}>{date.format(new Date(time))}</time></small>
             </span>
-            <span className={styles.next}>{action.label} <ArrowRight size={14} aria-hidden /></span>
+            <span className={styles.next}>{action.label === "Follow up" ? "View session" : action.label}</span>
           </Link>
-          {reminders.enabled && session.sale && <span aria-hidden="true" />}
-          {!session.sale && <Button size="icon" variant="ghost" className={styles.scheduleAction}
+          {session.sale && hasFollowUp && <span className={styles.scheduleSpacer} aria-hidden="true" />}
+          {!session.sale && <Button size="chip" variant="ghost" className={styles.scheduleAction}
             title="WhatsApp or schedule follow-up" aria-label={"Follow up with " + name}
             onClick={() => reminders.compose({ ...session, action, through: time })}>
-            <MessageCircle size={17} aria-hidden />
+            Follow up
           </Button>}
-          {canComplete && <Button variant="outline" size="chip" disabled={busy}
+          {canComplete && <Button variant="ghost" size="chip" disabled={busy}
             aria-label={`Mark follow-up for ${session.customer_name || session.title} as done for the team`}
             title="Clear this suggestion. Scheduled reminders remain separate."
             onClick={() => complete(session.id, time)}>Done</Button>}

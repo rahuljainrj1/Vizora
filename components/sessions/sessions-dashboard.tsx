@@ -16,7 +16,6 @@ import {
   CopyPlus,
   MessageCircle,
   MoreHorizontal,
-  Plus,
   RotateCcw,
   Users,
 } from "lucide-react";
@@ -34,6 +33,7 @@ import {
 } from "@/components/sessions/session-migration-notice";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SessionActivity } from "@/components/sessions/session-activity";
+import { planNote, quantity } from "@/lib/railing-plan";
 import { Button, buttonVariants, FilterPill } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
@@ -78,7 +78,6 @@ function EmptySessions() {
     icon={<Users aria-hidden="true" size={22} />}
     title="No sessions yet"
     description="Create a session to share a product selection with a customer."
-    action={<Button asChild variant="warm" size="compact"><Link href="/sessions/create"><Plus aria-hidden="true" /> New Session</Link></Button>}
   />;
 }
 
@@ -265,9 +264,8 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
           <h2 id="customer-sessions-heading" className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">
             Sessions
           </h2>
-          <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Active showroom consultations, product selections, and quote handoffs.</p>
         </div>
-        <Link href="/sessions/create" className={btnAccent}><Plus aria-hidden="true" /> New Session</Link>
+        <Link href="/sessions?create=1" className={btnAccent}>Create session</Link>
       </header>
 
       {isPaused && !data ? (
@@ -293,7 +291,7 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                   ))}
                 </div>
                 <Input ref={searchRef} type="search" aria-label="Filter sessions" maxLength={120} value={query} placeholder="Customer, action or SKU"
-                  onChange={(event) => setQuery(event.target.value)} className={"sm:w-[190px]"} />
+                  onChange={(event) => setQuery(event.target.value)} className="desktop:w-60" />
               </div>
               <p className="sr-only" aria-live="polite">{filteredSessions.length} {filteredSessions.length === 1 ? "session" : "sessions"}</p>
 
@@ -340,13 +338,13 @@ export function SessionsDashboard({ appUrl, initialStatus = "active", initialSes
                                   else if (action.copyLink) void copy(sessionUrl(session), session.id, "Session link copied");
                                   else openSession(session.id, action.tab);
                                 }}>{action.copyLink && copiedKey === session.id ? "Copied" : action.label}</button>}
-                            {!contact && !session.sale && <button type="button" className="min-h-11 text-detail font-medium hover:underline"
-                              aria-label={"WhatsApp follow-up for " + (session.customer_name || session.title)} onClick={followUp}>WhatsApp</button>}
+                            {!contact && !session.sale && <button type="button" className="min-h-11 text-detail font-medium text-body hover:underline"
+                              title="WhatsApp or schedule follow-up" aria-label={"Follow up with " + (session.customer_name || session.title)} onClick={followUp}>Follow up</button>}
                             </div>
                             <span className="text-caption text-body">{action.reason}{scheduled && !session.sale ? " · " + dueLabel(scheduled) : ""}</span>
                           </div> : session.sale ? "Closed" : session.status === "archived" ? "Archived" : "—"}
                         </TableCell>
-                        <TableCell label="Status" className={cell}><Badge size="compact" variant={state.variant}>{state.label}</Badge></TableCell>
+                        <TableCell label="Status" className={cell}>{session.status === "active" ? state.label : <Badge size="compact" variant={state.variant}>{state.label}</Badge>}</TableCell>
                         <TableCell label="Updated" className={cn(cell, "whitespace-nowrap text-[var(--ink-secondary)]")}>{formatDate(session.updated_at)}</TableCell>
                       </tr>;
                     })}
@@ -537,6 +535,17 @@ function SessionDetail({
 
         <TabsContent value="overview" className={panel}>
           <div className="grid gap-4">
+            {session.railing_plan && <section className={cn(card, "grid gap-3 p-4 text-detail")}>
+              <h3 className={sectionLabel}>Railing plan</h3>
+              <p className="whitespace-pre-wrap break-words">{planNote(session.railing_plan)}</p>
+              {session.railing_plan.parts.map(part=>{
+                const item = session.products.find(p => p.id === part.id);
+                return <div key={part.id} className="border-t border-hairline pt-2">
+                  <strong>{item?.name ?? "Unavailable product"}</strong>
+                  <p>{[item?.options.find(o=>o.id===part.variant)?.label,part.basis,quantity(session.railing_plan!,part)].filter(Boolean).join(" · ")}</p>
+                </div>;
+              })}
+            </section>}
             {session.sale_version !== undefined && <SessionSale session={session} />}
             {!session.sale && session.status === "active" && <SessionReminder id={session.id} name={session.customer_name || session.title} />}
             <section className={cn(card, "grid gap-3.5 p-4 shadow-[0_4px_16px_rgba(17,17,17,0.03)]")}>

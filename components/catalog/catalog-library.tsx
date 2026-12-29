@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { Input } from "@/components/ui/input";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   BookOpen,
@@ -9,12 +10,10 @@ import {
   Clock3,
   Copy,
   Eye,
-  FileText,
   Grid2X2,
   Link2,
   List,
   Pencil,
-  Plus,
   RotateCcw,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -23,7 +22,7 @@ import { EmptyState, ErrorState } from "@/components/app/workspace-feedback";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CatalogueBrowser, CatalogueImage } from "./catalogue-browser";
 import { useWorkspaceRole } from "@/components/app/workspace-role-context";
-import { Button, buttonVariants, FilterPill } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -52,15 +51,9 @@ const PdfDownloadButton = dynamic(
 const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
 const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
 const btnChip = buttonVariants({ variant: "chip", size: "chip" });
-const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]";
-const chip = "inline-flex items-center rounded-3xl px-[9px] py-0.5 text-caption font-semibold whitespace-nowrap";
 const card = "vizora-panel";
 const gutter = "vizora-page-gutter";
 const cell = "border-b border-[var(--border-rule)] px-3.5 py-[11px] align-middle text-detail text-[var(--ink-dashboard)]";
-const tone = {
-  won: "bg-[var(--status-won-bg)] text-[var(--status-won-ink)]",
-  neutral: "bg-[var(--status-neutral-bg)] text-[var(--status-neutral-ink)]",
-} as const;
 
 const statusOptions = [
   { value: "all", label: "All catalogues" },
@@ -71,7 +64,7 @@ const statusOptions = [
 ];
 
 const sortOptions = [
-  { value: "updated", label: "Recently updated" },
+  { value: "updated", label: "Last updated" },
   { value: "title", label: "Title A–Z" },
   { value: "opens", label: "Most opens" },
   { value: "links", label: "Most links" },
@@ -94,7 +87,7 @@ function EmptyCatalogues({ isOwner }: { isOwner: boolean }) {
     <h2 id="catalogues-empty-title" className="text-h3 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">No saved catalogues yet</h2>
     <p className="mt-1.5 text-caption text-[var(--ink-secondary)]">{isOwner ? "Build a catalogue from the products in your library." : "Catalogues created by your workspace owner will appear here."}</p>
     {isOwner && <div className="mt-5 flex justify-center">
-      <Link href="/catalog/create-catalog" className={btnAccent}><Plus aria-hidden="true" /> Create catalogue</Link>
+      <Link href="/catalog/create-catalog" className={btnAccent}>Create catalogue</Link>
     </div>}
   </section>;
 }
@@ -238,8 +231,7 @@ export function CatalogLibrary() {
       {selectedItem ? (
         <CatalogueBrowser key={selectedItem.catalog.id} item={selectedItem}
           headerAction={selectedItem.products.length > 0 && (
-            <Button size="sm" asChild><Link href={`/sessions/create?catalog=${selectedItem.catalog.id}`} aria-label="Create customer session">
-              <Plus size={16} aria-hidden="true" />
+            <Button size="sm" asChild><Link href={`/sessions?create=1&catalog=${selectedItem.catalog.id}`} aria-label="Create customer session">
               <span className="sm:hidden">New session</span>
               <span className="hidden sm:inline">Create customer session</span>
             </Link></Button>
@@ -267,12 +259,11 @@ export function CatalogLibrary() {
           className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]">
           <header className={cn("vizora-page-heading shrink-0 py-(--vizora-page-top)", gutter)}>
             <div>
-              <h2 id="saved-catalogues-heading" className="text-h3 leading-[1.25] font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Saved catalogues</h2>
-              <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Curated product selections ready to share with customers.</p>
+              <h2 id="saved-catalogues-heading" className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Saved catalogues</h2>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Link href="/catalogue?tab=documents" className={btnSecondary}><FileText aria-hidden="true" /> PDF imports</Link>
-              {isOwner && <Link href="/catalog/create-catalog" className={btnAccent}><Plus aria-hidden="true" /> Create catalogue</Link>}
+              <Link href="/catalogue?tab=documents" className={btnSecondary}>PDF imports</Link>
+              {isOwner && !showEmpty && <Link href="/catalog/create-catalog" className={btnAccent}>Create catalogue</Link>}
             </div>
           </header>
 
@@ -293,21 +284,20 @@ export function CatalogLibrary() {
               <div className="@container min-w-0 vizora-page-gutter pb-9">
                 <section aria-label="Saved catalogue results" className="overflow-hidden vizora-panel">
                   <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
-                    <div role="group" aria-label="Catalogue filter" className="flex flex-wrap items-center gap-1.5">
-                      {statusOptions.map(option => <FilterPill key={option.value} active={statusFilter === option.value}
-                        onClick={() => setStatusFilter(option.value)}>{option.label}</FilterPill>)}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input type="text" aria-label="Search saved catalogues" maxLength={120} value={query} placeholder="Search catalogues..."
-                        onChange={event => setQuery(event.target.value)} className={cn(fieldPill, "min-w-0 w-full sm:w-[190px]")} />
-                      <OptionSelect label="Sort saved catalogues" className="sm:w-44" value={sortBy} onValueChange={setSortBy} options={sortOptions} />
-                      <div role="group" aria-label="Catalogue view" className="flex shrink-0 gap-0.5">
-                        {([["list", "List view", List], ["grid", "Grid view", Grid2X2]] as const).map(([value, label, Icon]) =>
-                          <button key={value} type="button" aria-label={label} aria-pressed={layout === value} onClick={() => setLayout(value)}
-                            className={cn("inline-flex size-[30px] items-center justify-center rounded-lg transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)]",
-                              layout === value ? "bg-[var(--bg-chip)] text-[var(--ink-primary)]" : "text-[var(--ink-secondary)]")}>
-                            <Icon size={16} aria-hidden="true" />
-                          </button>)}
+                    <div className="grid w-full min-w-0 grid-cols-1 @[22rem]:grid-cols-2 items-stretch gap-2 @3xl:grid-cols-[12rem_12rem_minmax(0,1fr)_auto]">
+                      <OptionSelect wrapLabel label="Catalogue filter" value={statusFilter} onValueChange={setStatusFilter} options={statusOptions} />
+                      <OptionSelect wrapLabel label="Sort saved catalogues" value={sortBy} onValueChange={setSortBy} options={sortOptions} />
+                      <div className="col-span-full flex min-w-0 items-center gap-2 @3xl:col-span-2 @3xl:justify-end">
+                        <Input type="search" aria-label="Search saved catalogues" maxLength={120} value={query} placeholder="Search catalogues"
+                          onChange={event => setQuery(event.target.value)} className="min-w-0 @3xl:max-w-60" />
+                        <div role="group" aria-label="Catalogue view" className="flex shrink-0 gap-0.5">
+                          {([["list", "List view", List], ["grid", "Grid view", Grid2X2]] as const).map(([value, label, Icon]) =>
+                            <button key={value} type="button" aria-label={label} aria-pressed={layout === value} onClick={() => setLayout(value)}
+                              className={cn("inline-flex size-(--vizora-touch-size) items-center justify-center rounded-control transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)]",
+                                layout === value ? "bg-[var(--bg-chip)] text-[var(--ink-primary)]" : "text-[var(--ink-secondary)]")}>
+                              <Icon size={16} aria-hidden="true" />
+                            </button>)}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -399,17 +389,17 @@ function CatalogueTable({ items, open }: { items: CatalogLibraryItem[]; open: (h
           className="cursor-pointer transition-colors duration-[120ms] motion-reduce:transition-none hover:bg-[var(--bg-row-selected)] [&:last-child>td]:border-b-0 [&:last-child>th]:border-b-0">
           <th scope="row" className={cn(cell, "font-normal")}>
             <div className="flex min-w-0 items-center gap-2.5">
-              <CatalogueImage image={item.thumbnails[0]} className="size-[38px] shrink-0 overflow-hidden rounded-lg border border-[var(--border-card)]" />
+              <CatalogueImage image={item.thumbnails[0]} className="size-[38px] shrink-0 overflow-hidden rounded-control" />
               <div className="min-w-0">
                 <Link href={href} title={item.coverTitle}
                   className="block text-left font-semibold break-words text-[var(--ink-primary)] hover:underline focus-visible:outline-2 focus-visible:outline-focus-ring">{item.coverTitle}</Link>
-                <span className="block text-caption text-[var(--ink-muted)]">{item.catalog.title !== item.coverTitle ? item.catalog.title : "Saved catalogue"}</span>
+                {item.catalog.title !== item.coverTitle && <span className="block text-caption text-[var(--ink-muted)]">{item.catalog.title}</span>}
               </div>
             </div>
           </th>
           <td className={cn(cell, "tabular-nums")}>{item.products.length}</td>
           <td className={cn(cell, "tabular-nums")}>
-            {item.stats.links > 0 ? <span className={cn(chip, tone.neutral)}>{item.stats.links} {item.stats.links === 1 ? "link" : "links"}</span> : <span className="text-[var(--ink-muted)]">—</span>}
+            {item.stats.links}
           </td>
           <td className={cn(cell, "tabular-nums")}>{item.stats.opens}</td>
           <td className={cn(cell, "whitespace-nowrap text-[var(--ink-secondary)]")}>{formatDate(item.catalog.updated_at)}</td>
@@ -428,7 +418,7 @@ function CatalogueGrid({ items }: { items: CatalogLibraryItem[] }) {
         <span className="grid flex-1 content-start gap-1 p-3 @lg:p-4">
           <span className="line-clamp-2 break-words text-caption font-semibold leading-snug text-[var(--ink-primary)] group-hover:underline @lg:text-detail" title={item.coverTitle}>{item.coverTitle}</span>
           <span className="block truncate text-caption text-[var(--ink-secondary)]">{item.products.length} {item.products.length === 1 ? "product" : "products"} · Updated {formatDate(item.catalog.updated_at)}</span>
-          {item.stats.links > 0 && <span className={cn(chip, tone.neutral, "mt-1 w-fit")}>{item.stats.links} {item.stats.links === 1 ? "share link" : "share links"}</span>}
+          {item.stats.links > 0 && <span className="mt-1 text-caption text-body">{item.stats.links} {item.stats.links === 1 ? "share link" : "share links"}</span>}
         </span>
       </Link>
     </li>)}

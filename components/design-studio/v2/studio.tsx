@@ -1,7 +1,16 @@
 "use client";
+import { lightOptions } from "./light-presets";
+import { runFor } from "../../../lib/kitchen-rendering/footprint";
+import { assembly } from "./assembly";
+import dynamic from "next/dynamic";
+import { blankPlan, blankRun, type Plan } from "@/lib/railing-plan";
+const RailWorkspace = dynamic(() => import("@/components/sessions/session-create-workspace").then(m=>m.SessionCreateWorkspace));
+import { startingProject } from "./starters";
+import type { Space } from "@/lib/kitchen-rendering/space";
 import { SupplierPicker, surfaceFor, useSupplierMaps } from "./supplier";
 import { furnishings, selectedFurnishings } from "./furnishings";
 import { estimate } from "./ideas";
+import { DesignReview } from "./design-review";
 import { Planner } from "./planner";
 import { PhotoGenie } from "./photo";
 import { OptionSelect } from "@/components/ui/option-select";
@@ -10,9 +19,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createStore, useStore } from "zustand";
 import {
   Aperture,
-  Moon,
   Images,
-  Sparkles,
+  Palette,
   Maximize,
   RotateCcw,
   Share2,
@@ -41,15 +49,41 @@ import {
 } from "./catalog";
 import type { mount } from "./scene";
 
+function RailPreview({ profile }: { profile: number }) {
+  return (
+    <span className="bg-surface-soft p-1">
+      <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 64 38"
+        stroke="currentColor" fill="none" strokeLinejoin="round">
+        {profile >= 3 && (
+          <g stroke="#699894" fill="#b9dad9" fillOpacity=".6">
+            <path d={profile === 4 ? "M3 3H31V34H3ZM33 3H61V34H33Z" : "M6 7H29V32H6ZM35 7H58V32H35Z"} />
+            <path d="M11 24l9-10M15 26l7-8M41 24l9-10M45 26l7-8" stroke="white" />
+          </g>
+        )}
+        {profile === 4 ? (
+          <path d="M2 34H62" strokeWidth="5" />
+        ) : (
+          <path d="M2 4H62M4 4V36M32 4V36M60 4V36" strokeWidth="3" />
+        )}
+        {profile === 1 && <path d="M4 10H60M4 16H60M4 22H60M4 28H60M4 34H60" strokeWidth="1.5" />}
+        {(profile === 0 || profile === 2) && (
+          <path d="M4 33H60M11 4V33M18 4V33M25 4V33M39 4V33M46 4V33M53 4V33"
+            strokeWidth={profile === 2 ? 4 : 1.5} />
+        )}
+      </svg>
+    </span>
+  );
+}
+
 const views = ["Overview", "Focus", "Eye level", "Plan", "Walk"];
 const options = (labels: string[]) =>
   labels.map((label, i) => ({ label, value: String(i) }));
 const field =
   "vizora-control w-full min-w-0 rounded-control border border-hairline bg-surface px-2 py-2 text-detail";
-export function Studio({ workspace = "guest" }: { workspace?: string }) {
+export function Studio({ workspace = "guest", startingSpace }: { workspace?: string; startingSpace?: Space["type"] }) {
   const [store] = useState(() =>
     createStore(() => ({
-      project: initial(),
+      project: startingProject(startingSpace),
       index: 0,
       light: 0,
       mode: "Overview",
@@ -59,7 +93,7 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
   );
   const { project, index, light, mode, parallel, stage } = useStore(store);
   const [panel, setPanel] = useState<
-    "item" | "estimate" | "view" | "space" | "design" | null
+    "item" | "estimate" | "view" | "space" | "design" | "review" | null
   >(null);
   const products = catalog(project.space);
   const baseline = useMemo(
@@ -81,7 +115,9 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
     message("");
     setFallback("");
   }
-  function apply(next: Project) {
+  const [references,setReferences]=useState<File[]>([]);
+  function apply(next: Project,sources?:File[]) {
+    if(sources)setReferences(sources);
     if (panel === "design") {
       commit(next);
       return;
@@ -123,6 +159,9 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
   const supplierMaps = useSupplierMaps(project, workspace === "guest", message);
   const [fallback, setFallback] = useState("");
   const [loading, setLoading] = useState(true);
+  const reviewButton=<button className={styles.row} disabled={loading} onClick={()=>toggle("review")}>
+    <Scan/> Design review <ChevronRight/>
+  </button>;
   const key = "vizora:studio:2:" + workspace;
   useEffect(() => {
     try {
@@ -132,7 +171,7 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
       if (raw) store.setState({ project: decode(raw), index: 0 });
     } catch {
       queueMicrotask(() =>
-        message("Could not open this design. Showing the sample kitchen."),
+        message("Could not open this design. Showing the starting space."),
       );
     }
   }, [key, store]);
@@ -308,19 +347,46 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
         title={a.label + " · " + (delta > 0 ? "+" : "") + money(delta)}
         onClick={() => edit(next, true)}
       >
-        <span
+        {p.id.startsWith("rail") ? <RailPreview profile={i} /> : <span
           style={{
-            backgroundImage: "url(" + a.maps.albedo + ")",
+            backgroundImage: a.category === "Metal" ? "linear-gradient(120deg, #0004, #fff6 40%, #0002 70%, #fff3)" : "url(" + a.maps.albedo + ")",
             backgroundColor: a.tint ?? "#ffffff",
           }}
-        />
+        />}
         {a.label}
         <small>{finishes[c[1]]}</small>
       </button>
     );
   });
+  const [railDraft,setRailDraft] = useState<Plan|null>(null);
+  const [railOpen,setRailOpen] = useState(false);
+  const space = project.space;
+  const outdoor = space?.type === "Balcony" || space?.type === "Terrace";
+  const [draftGeometry,setDraftGeometry]=useState("");
+  function openRail() {
+    const geometry=JSON.stringify([space?.type,space?.edges.map(edge=>[edge,runFor(space.room,edge).length])]);
+    if (railDraft && geometry!==draftGeometry && !confirm("The space has changed. Replace your current railing draft with the new measurements?")) return;
+    if (!railDraft || geometry!==draftGeometry) {
+      setDraftGeometry(geometry);
+      const draft = blankPlan();
+      if (space && outdoor) {
+        draft.location = space.type === "Terrace" ? "Terrace" : "Balcony";
+        if (space.edges.length) draft.runs = space.edges.map((edge,i)=>({
+          ...blankRun(i+1), label:edge,
+          length:String(+runFor(space.room,edge).length.toFixed(4)),
+        }));
+      }
+      setRailDraft(draft);
+    }
+    setPanel(null);
+    setRailOpen(true);
+  }
   return (
-    <div
+    <>
+      {workspace !== "guest" && railDraft && <div hidden={!railOpen} className="fixed inset-0 z-[var(--vizora-layer-overlay)] overflow-auto bg-surface-soft text-ink" onKeyDown={e=>e.stopPropagation()}>
+        <RailWorkspace key={draftGeometry} studioPlan={railDraft} exitStudioPlan={()=>setRailOpen(false)} />
+      </div>}
+    <div inert={railOpen} style={railOpen ? {visibility:"hidden"} : undefined}
       ref={root}
       className={styles.room}
       onKeyDown={(e) => {
@@ -352,22 +418,13 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
           >
             <Scan /> <span>Angle</span>
           </button>
-          <button
-            title="Daylight"
-            aria-label="Daylight"
-            aria-pressed={light === 0}
-            onClick={() => store.setState({ light: 0 })}
-          >
-            <Sun />
-          </button>
-          <button
-            title="Evening"
-            aria-label="Evening"
-            aria-pressed={light === 2}
-            onClick={() => store.setState({ light: 2 })}
-          >
-            <Moon />
-          </button>
+          <OptionSelect
+            label="Presentation lighting"
+            className={styles.lightPicker}
+            value={String(light)}
+            options={lightOptions}
+            onValueChange={(v) => store.setState({ light: +v })}
+          />
           <PhotoGenie
             name={project.name}
             disabled={loading}
@@ -412,7 +469,7 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
                 title="Budget and design"
                 onClick={() => toggle("design")}
               >
-                <Sparkles />
+                <Palette />
                 <span>Surprise me</span>
               </button>
               <button onClick={save} aria-label="Save">
@@ -498,11 +555,11 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
               key={panel}
               ref={inspector}
               aria-label="Studio controls"
-              className={styles.panel}
+              className={[styles.panel,panel==="review"?styles.reviewPanel:""].join(" ")}
             >
               <div className={styles.heading}>
                 <h2>
-                  {panel === "space"
+                  {panel==="review"?"Design review":panel === "space"
                     ? "My space"
                     : panel === "design"
                       ? "Budget & design"
@@ -516,13 +573,19 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
                   <X />
                 </button>
               </div>
-              {panel === "space" || panel === "design" ? (
+              {panel==="review"?(
+                <DesignReview key={JSON.stringify([project.items,project.space,index,light,stage])}
+                  scene={scene} project={project} references={references} waiting={loading}
+                  edit={()=>setPanel("space")} settings={()=>setPanel("view")}/>
+              ):panel === "space" || panel === "design" ? (
+                <>
+                {workspace !== "guest" && panel==="space" && <button onClick={openRail}>Measured railing plan</button>}
                 <Planner
                   guest={workspace === "guest"}
                   project={project}
                   apply={apply}
                   design={panel === "design"}
-                />
+                /></>
               ) : panel === "item" ? (
                 <>
                   <OptionSelect
@@ -533,7 +596,7 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
                   />
                   <div className="grid gap-2">
                     <div className="flex justify-between">
-                      Material{" "}
+                      {p.id.startsWith("rail") ? "Railing style" : "Material"}{" "}
                       <span className="opacity-75">
                         {selectedSupplier?.label ?? asset.label}
                       </span>
@@ -571,7 +634,7 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
                       Public links use the sample finish.
                     </p>
                   )}
-                  <div className="grid gap-2">
+                  {!selectedSupplier && <div className="grid gap-2">
                     Colour tint
                     <div className={styles.colours}>
                       {[
@@ -600,7 +663,7 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
                         onChange={(e) => tint(e.target.value)}
                       />
                     </div>
-                  </div>
+                  </div>}
                   <div className="grid gap-1">
                     Finish
                     <OptionSelect
@@ -627,6 +690,16 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
                   )}
                   {p.id.startsWith("rail") && (
                     <>
+                      {(() => {
+                        const parts=assembly(p.size[0]/1000,c);
+                        return <details>
+                          <summary className="cursor-pointer">Components · {p.size[0]} mm run</summary>
+                          <p>{parts.posts ? parts.posts+" posts · "+parts.posts+" mounting plates · "+Math.round(parts.handrail*1000)+" mm handrail" : Math.round(parts.channel*1000)+" mm base channel"}</p>
+                          {parts.panels>0 && <p>{parts.panels} glass panels · {Math.round(parts.panelWidth*1000)} × {Math.round(parts.panelHeight*1000)} × 14 mm each</p>}
+                          <p>{parts.clamps} clamps · {parts.bolts} visible anchors</p>
+                          <p>Preview quantities only. Verify dimensions and fixings on site.</p>
+                        </details>;
+                      })()}
                       <OptionSelect
                         label="Mounting"
                         value={String(c[3])}
@@ -701,6 +774,7 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
                 </>
               ) : panel === "view" ? (
                 <>
+                  {reviewButton}
                   <div className="grid gap-1">
                     Camera
                     <OptionSelect
@@ -718,12 +792,7 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
                     <OptionSelect
                       label="Light"
                       value={String(light)}
-                      options={options([
-                        "Daylight",
-                        "Studio",
-                        "Evening",
-                        "Sunset",
-                      ])}
+                      options={lightOptions}
                       onValueChange={(v) => store.setState({ light: +v })}
                     />
                   </div>
@@ -772,6 +841,7 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
                     />
                   </label>
                   <strong className="text-h4">{money(total)}</strong>
+                  {reviewButton}
                   {project.budget && (
                     <p>
                       {money(Math.abs(project.budget - total))}{" "}
@@ -989,7 +1059,9 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
                 )}
               </div>
             )}
-            <button
+            {workspace !== "guest" && outdoor ? <button className={styles.estimate} onClick={openRail}>
+              <span>Railing plan<strong>{railDraft ? "Resume" : "Measure & price"}</strong></span><ChevronRight/>
+            </button> : <button
               className={styles.estimate}
               aria-label="Project estimate"
               aria-expanded={panel === "estimate"}
@@ -1002,10 +1074,11 @@ export function Studio({ workspace = "guest" }: { workspace?: string }) {
                 )}
               </span>
               <ChevronRight />
-            </button>
+            </button>}
           </footer>
         </>
       )}
     </div>
+    </>
   );
 }

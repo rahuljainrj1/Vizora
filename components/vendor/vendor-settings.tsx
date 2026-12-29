@@ -13,12 +13,10 @@ import {
   Upload,
 } from "lucide-react";
 import { cloneElement, isValidElement, useId, useState, type ReactNode } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { showroomOptions } from "@/lib/showroom";
+import { OptionSelect } from "@/components/ui/option-select";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useToast } from "@/components/app/toast";
-import {
-  ErrorState,
-  WorkspaceLoading,
-} from "@/components/app/workspace-feedback";
 import { WorkspaceSplitView } from "@/components/app/workspace-split-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,7 +25,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/client-api";
 import { compressImage } from "@/lib/image-compression";
-import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
+import { useInvalidateWorkspaceQueries } from "@/lib/queries";
 import { vendorSchema, type VendorInput } from "@/lib/schemas/vendor";
 import { cn } from "@/lib/utils";
 import type { Vendor } from "@/lib/types";
@@ -55,42 +53,7 @@ const sections = [
 
 type SettingsSection = (typeof sections)[number]["id"];
 
-export function VendorSettings() {
-  const {
-    data,
-    error: loadError,
-    isLoading,
-    refetch,
-  } = useBootstrapQuery();
-
-  if (isLoading) return <WorkspaceLoading />;
-
-  if (loadError && !data?.vendor) {
-    return (
-      <ErrorState
-        title="Couldn’t load settings"
-        description={
-          loadError instanceof Error ? loadError.message : "Please try again."
-        }
-        onRetry={() => void refetch()}
-      />
-    );
-  }
-
-  if (!data?.vendor) {
-    return (
-      <ErrorState
-        title="Settings unavailable"
-        description="Vendor profile data is unavailable. Please try again."
-        onRetry={() => void refetch()}
-      />
-    );
-  }
-
-  return <VendorSettingsForm initialVendor={data.vendor} />;
-}
-
-function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
+export function VendorSettings({ initialVendor }: { initialVendor: Vendor }) {
   const invalidateWorkspaceQueries = useInvalidateWorkspaceQueries();
   const { pushToast } = useToast();
   const [vendor, setVendor] = useState<Vendor>(initialVendor);
@@ -195,7 +158,6 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
   return (
     <div className="vizora-page vizora-page-flow vizora-density-compact">
     <header className="grid gap-1">
-      <p className="text-caption font-semibold uppercase tracking-[0.14em] text-accent">Administration</p>
       <h2 className="text-h1 font-semibold tracking-tight">Showroom settings</h2>
       <p className="text-detail text-muted">Manage the business details your customers see.</p>
     </header>
@@ -291,6 +253,12 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
                     placeholder="Your showroom name"
                   />
                 </Field>
+                <Field label="Showroom type">
+                  <Controller control={form.control} name="businessCategory" render={({ field }) => (
+                    <OptionSelect label="Showroom type" value={field.value ?? ""} placeholder="Choose showroom type"
+                      options={showroomOptions(initialVendor.business_category)} onValueChange={field.onChange} />
+                  )} />
+                </Field>
                 <Field label="Website" error={form.formState.errors.website?.message}>
                   <Input
                     {...form.register("website")}
@@ -355,7 +323,6 @@ function VendorSettingsForm({ initialVendor }: { initialVendor: Vendor }) {
                 <Field label="City"><Input autoComplete="address-level2" {...form.register("city")} /></Field>
                 <Field label="State"><Input autoComplete="address-level1" {...form.register("state")} /></Field>
                 <Field label="Country"><Input autoComplete="country-name" {...form.register("country")} /></Field>
-                <Field label="Business category"><Input {...form.register("businessCategory")} /></Field>
               </div>
             </SettingsGroup>
           ) : null}

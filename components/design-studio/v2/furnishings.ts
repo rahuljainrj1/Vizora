@@ -1,3 +1,4 @@
+import { outsideCut } from "../../../lib/kitchen-rendering/footprint";
 import type { Space } from "@/lib/kitchen-rendering/space";
 
 export const pieces = {
@@ -12,6 +13,12 @@ export const pieces = {
     price: 12500,
     width: 0.74,
     depth: 1.64,
+  },
+  lowTable: {
+    name: "Outdoor table and rug",
+    price: 9500,
+    width: 0.78,
+    depth: 0.78,
   },
   seating: { name: "Two-seat sofa", price: 32000, width: 1.96, depth: 0.88 },
   bed: { name: "Bed and linens", price: 36500, width: 1.7, depth: 2.15 },
@@ -37,6 +44,8 @@ export function furnishings(space?: Space) {
     if (space) {
       const { room } = space;
       if (
+        space.doors?.some(door=>Math.abs(x-door.x)<(piece.width+door.width)/2+.35 && Math.abs(z-door.z)<(piece.depth+door.depth)/2+.35) ||
+        outsideCut(room,{x,z,width:piece.width,depth:piece.depth}) ||
         Math.abs(x) + piece.width / 2 > room.width / 2 - 0.09 ||
         Math.abs(z) + piece.depth / 2 > room.depth / 2 - 0.09
       )
@@ -74,6 +83,14 @@ export function furnishings(space?: Space) {
   const { width, depth } = space.room;
   if (["Balcony", "Terrace"].includes(space.type) && width > 2.68)
     add("cafe", -width / 2 + 0.64, 0);
+  if (space.type === "Terrace" && width >= 4.2 && depth >= 2.8)
+    add("seating", width * 0.14, -depth / 2 + 0.83);
+  if (
+    space.type === "Terrace" &&
+    list.some((p) => p.kind === "seating") &&
+    depth >= 3.6
+  )
+    add("lowTable", width * 0.14, -depth / 2 + 1.96, 0.54);
   if (space.type === "Living room" && depth > 2.88)
     add("seating", 0, -depth / 2 + 0.79);
   if (space.type === "Bedroom") add("bed", 0, -depth / 2 + 1.32);

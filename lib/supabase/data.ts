@@ -1,3 +1,4 @@
+import { planNote } from "@/lib/railing-plan";
 import { sessionActivity, type InsightEvent } from "@/lib/showroom-insights";
 import { salesAction, currentQuotes, type ActionQuote } from "@/lib/sales-action";
 import { savedComparison } from "@/lib/session/comparison";
@@ -610,10 +611,24 @@ async function createVendorSession(client: SupabaseAdmin, vendorId: string, inpu
     assertVendorRows(client, vendorId, "products", productIds),
     assertVendorRows(client, vendorId, "catalogs", input.catalogId ? [input.catalogId] : []),
   ]);
+  const plan = input.railingPlan;
+  const finishes = plan?.parts.filter(p => p.variant) ?? [];
+  const labels = new Map<string,string>();
+  if (finishes.length) {
+    const result = await client.from("product_options").select("id,product_id,label")
+      .eq("vendor_id",vendorId).in("id",finishes.map(p=>p.variant));
+    assertNoError(result.error);
+    for (const part of finishes) {
+      const option = result.data?.find(o => o.product_id === part.id && o.id === part.variant);
+      if (!option) throw new Error("A selected finish is unavailable. Review the railing plan.");
+      labels.set(part.id,option.label);
+    }
+  }
   const shareToken = crypto.randomUUID().replace(/-/g, "");
-  const { data, error } = await client
+  const insertSession = (structured: boolean) => client
     .from("sessions")
     .insert({
+      ...(structured && plan ? { railing_plan: plan } : {}),
       vendor_id: vendorId,
       catalog_id: input.catalogId || null,
       title: input.title,
@@ -625,13 +640,20 @@ async function createVendorSession(client: SupabaseAdmin, vendorId: string, inpu
     })
     .select("*")
     .single();
-  assertNoError(error);
-
-  const session = data as CustomerSession;
+  let result = await insertSession(Boolean(plan));
+  if (plan && result.error && ["PGRST204","42703"].includes(result.error.code) && result.error.message.includes("railing_plan")) {
+    result = await insertSession(false);
+  }
+  assertNoError(result.error);
+  const session = result.data as CustomerSession;
+  const notes = new Map(plan?.parts.map(part => [
+    part.id, [planNote(plan,part), labels.get(part.id)].filter(Boolean).join("\n"),
+  ]));
   const productRows = productIds.map((productId, index) => ({
     session_id: session.id,
     vendor_id: vendorId,
     product_id: productId,
+    ...(plan && !session.railing_plan ? { sales_note: notes.get(productId)?.slice(0,4000) } : {}),
     sort_order: index,
   }));
 

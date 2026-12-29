@@ -1,3 +1,4 @@
+import { railGroups } from "@/lib/catalogue/railing.mjs";
 import { readUpload } from "@/lib/catalogue/read-upload";
 import { z } from "zod";
 import { fail, ok, parseRouteError } from "@/lib/api";
@@ -20,7 +21,7 @@ const timeZone = z.string().max(100).refine(value => {
 }, "Invalid time zone").default("UTC");
 const querySchema = z.discriminatedUnion("view", [
   z.object({ view: z.literal("products"), offset, productId: uuid.optional(), status: z.enum(["active", "archived"]).optional(),
-    category: uuid.optional(), brand: z.string().max(500).optional(), material: z.string().max(500).optional(), search: z.string().max(120).optional() }),
+    category: z.union([uuid, z.enum(railGroups.map(group => "rail:" + group))]).optional(), brand: z.string().max(500).optional(), material: z.string().max(500).optional(), search: z.string().max(120).optional() }),
   z.object({ view: z.literal("jobs"), offset, jobId: uuid.optional() }),
   z.object({ view: z.literal("review"), offset, document: uuid.optional(),
     search: z.string().max(120).optional(), category: z.string().max(500).optional(),

@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   CircleAlert,
-  Inbox,
   Info,
   LoaderCircle,
   RefreshCw,
@@ -71,7 +70,7 @@ export function EmptyState({
   className?: string;
 }) {
   if (compact) return (
-    <div className={cn("rounded-panel border border-dashed border-hairline-strong bg-surface-elevated px-5 py-10 text-center", className)}>
+    <div className={cn("px-5 py-10 text-center", className)}>
       <h3 className="mb-1 text-detail font-semibold text-ink">{title}</h3>
       <div className="text-caption text-body">{description}{children}{action}</div>
     </div>
@@ -79,13 +78,11 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex min-h-64 flex-col items-center justify-center rounded-panel border border-dashed border-hairline-strong bg-surface-soft px-6 py-10 text-center",
+        "flex min-h-64 flex-col items-center justify-center px-6 py-10 text-center",
         className,
       )}
     >
-      <span className="mb-4 grid size-12 place-items-center rounded-panel border border-hairline bg-surface-card text-muted">
-        {icon ?? <Inbox className="size-5" aria-hidden="true" />}
-      </span>
+      {icon && <span className="mb-3 text-muted" aria-hidden="true">{icon}</span>}
       <h2 className="text-h4 font-semibold text-ink">{title}</h2>
       {description && <p className="mt-2 max-w-sm text-detail leading-6 text-muted">{description}</p>}
       {children}
@@ -113,7 +110,7 @@ export function ErrorState({
         className,
       )}
     >
-      <span className="mb-4 grid size-12 place-items-center rounded-panel border border-danger/20 bg-surface-soft text-danger">
+      <span className="mb-3 inline-flex text-danger">
         <CircleAlert className="size-5" aria-hidden="true" />
       </span>
       <h2 className="text-h4 font-semibold text-ink">{title}</h2>

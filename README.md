@@ -136,3 +136,9 @@ Evaluate features by whether they improve product selection, customer collaborat
 ### Estimate worksheet
 
 See [Estimate worksheet](docs/estimate-worksheet.md) for pricing and draft recovery, and [Selection-to-estimate reconciliation](docs/selection-estimate-reconciliation.md) for customer decisions, Sales review, migrations, and tests.
+
+### Railing plans
+
+Apply `supabase/migrations/20261228120000_railing_plan.sql` to store structured plans on new customer sessions. Without that column, the server saves an internal sales note per product. These notes require manual quotation and are not converted retroactively. The customer selection link does not expose the site plan.
+
+In Create session, choose Add railing measurements. Enter horizontal distances and vertical rises in one unit. Deduct openings along the rail. Quantities use net length, with no cutting allowance or stock optimisation. Check supplier fit, counts and site dimensions before ordering. A new draft uses plan quantities only for confirmed or requested products. Existing drafts are unchanged.

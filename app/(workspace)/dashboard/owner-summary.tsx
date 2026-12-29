@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import type { OwnerMetric } from "@/lib/owner-metrics";
 import { useReminders, dueLabel } from "@/components/app/reminders";
 import { FilterPill } from "@/components/ui/button";
@@ -18,8 +18,9 @@ export function OwnerSummary({ metrics, name = "Showroom estimates", followUp }:
   const [offset, setOffset] = useState(0);
   const current = selected === null ? null : metrics[selected];
   const start = current && offset < current.rows.length ? offset : 0;
-  return <section aria-label={name} className="grid min-w-0 gap-3">
-    <div className={metrics.length === 5 ? styles.workMetrics : styles.metrics}>
+  const isWork = name === "Open work";
+  const metricsPanel = (
+    <div className={isWork ? styles.workMetrics : styles.metrics}>
       {metrics.map(({ label, value, context, rows }, index) => {
         const expanded = selected === index && rows.length > 0;
         const Icon = expanded ? ChevronUp : ChevronDown;
@@ -35,6 +36,15 @@ export function OwnerSummary({ metrics, name = "Showroom estimates", followUp }:
         </Card>;
       })}
     </div>
+  );
+  const clear = isWork && metrics.length === 5 && metrics.every(metric =>
+    metric.value === "0" && metric.rows.length === 0
+  );
+  return <section aria-label={name} className="grid min-w-0 gap-3">
+    {clear ? <details className={styles.clearWork}>
+      <summary>No pending quotes, replies, closures or overdue follow-ups</summary>
+      {metricsPanel}
+    </details> : metricsPanel}
     {current && current.rows.length > 0 && <Card className={styles.lowerCard}>
       <h3 className={styles.lowerHeader}>{current.label} · {current.rows.length}</h3>
       <ul className={styles.compactList}>
@@ -44,7 +54,7 @@ export function OwnerSummary({ metrics, name = "Showroom estimates", followUp }:
             <span className="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
               <strong>{row.customer}</strong><span className="text-caption text-body">{row.detail}</span>
             </span>
-            <span className={styles.next}>{row.action}<ArrowRight size={14} aria-hidden /></span>
+            <span className={styles.next}>{row.action}</span>
           </>;
           return <li key={row.id}>{followUp && current === followUp.metric
             ? <button type="button" className={className} onClick={() => followUp.open(row.id)}>{content}</button>
@@ -68,7 +78,7 @@ export function OwnerBrief({ work, sales, pipeline, actions, days }: {
   const overdue: OwnerMetric = {
     label: "Overdue follow-ups", value: enabled ? String(due.length) : "—",
     context: enabled ? (due.length ? "Oldest due " + dueLabel(due[0]) : "No overdue reminders")
-      : failed ? "Refresh to retry" : "Waiting for reminders",
+      : failed ? "Follow-ups unavailable" : "Waiting for reminders",
     rows: due.map(row => ({
       id: row.session_id, customer: row.sessions.customer_name || row.sessions.title,
       detail: [row.sessions.customer_name && row.sessions.title, row.sessions.assigned_salesperson || "Unassigned", dueLabel(row), row.note].filter(Boolean).join(" · "),
@@ -87,7 +97,7 @@ export function OwnerBrief({ work, sales, pipeline, actions, days }: {
         {Object.keys(panels).map(label => panels[label] &&
           <FilterPill key={label} active={selected === label} onClick={() => setView(label)}>{label}</FilterPill>)}
       </div>
-      <Link className="py-2 text-detail font-medium underline underline-offset-2" href={`/analytics?days=${days}`}>Team performance</Link>
+      <Link className="py-2 text-detail font-medium text-accent hover:underline underline-offset-2" href={`/analytics?days=${days}`}>Team performance</Link>
     </div>
     <OwnerSummary key={selected} name={selected} metrics={panels[selected]!} followUp={{ metric: overdue, open: id => {
       const row = due.find(item => item.session_id === id);

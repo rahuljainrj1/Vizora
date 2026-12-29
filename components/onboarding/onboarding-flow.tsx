@@ -199,7 +199,7 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations, catego
             <p className="max-w-[60ch] text-detail leading-relaxed text-body">{step === "catalogue" && hasChoices ? "Use your recent products to make a customer link, or open the full catalogue for more options." : copy.description}</p>
           </header>
           {error && <div role="alert" className="rounded-control border border-danger/20 bg-danger-soft p-3 text-detail text-danger">{error}</div>}
-          {step === "profile" && <ShowroomProfileStep vendor={vendor} busy={busy} onSave={(profile, exit) =>
+          {step === "profile" && <ShowroomProfileStep startingSpace={state.startingSpace} vendor={vendor} busy={busy} onSave={(profile, exit) =>
             save({ action: "profile", profile }, exit ? "/sessions" : setupHref("catalogue"))} />}
           {step === "catalogue" && <>
             {hasChoices ? <FirstSelection vendorId={vendor.id} added={added} recent={recent}
@@ -266,7 +266,7 @@ export function OnboardingFlow({ state, step, vendor, facts, invitations, catego
             </dl>
             <div className="flex flex-wrap gap-3 border-t border-hairline pt-5">
               <Button variant="ink" loading={busy} onClick={() => void save({ action: "finish" }, "/dashboard")}>Open my dashboard <ArrowRight size={15} aria-hidden /></Button>
-              <Button variant="outline" disabled={busy} onClick={() => void save({ action: "finish" }, "/sessions/create")}>Add my first customer</Button>
+              <Button variant="outline" disabled={busy} onClick={() => void save({ action: "finish" }, "/sessions?create=1")}>Add my first customer</Button>
             </div>
           </>}
       </section>

@@ -1,3 +1,4 @@
+import { outsideCut } from "../../../lib/kitchen-rendering/footprint";
 // Coordinates in metres, with clearance around the rear worktop, stools and island.
 export function walkStep(position, yaw, forward, right, room, obstacles = []) {
   const dx = right * Math.cos(yaw) - forward * Math.sin(yaw);
@@ -175,6 +176,7 @@ export function walkingCamera(
 
 export function canStand(room, x, z) {
   return (
+    !outsideCut(room,{x,z,width:.3,depth:.3}) &&
     Math.abs(x) < room.width / 2 - 0.15 &&
     Math.abs(z) < room.depth / 2 - 0.15 &&
     !room.parts.some(

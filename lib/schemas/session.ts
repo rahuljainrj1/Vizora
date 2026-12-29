@@ -1,7 +1,9 @@
+import { planSchema } from "@/lib/railing-plan";
 import { z } from "zod";
 import { customerDecisionSchema } from "@/lib/estimates/selection";
 
 export const sessionCreateSchema = z.object({
+  railingPlan: planSchema.optional(),
   publish: z.boolean().optional(),
   title: z.string().trim().min(2, "Session title is required"),
   customerName: z.string().trim().optional().default(""),
@@ -12,6 +14,9 @@ export const sessionCreateSchema = z.object({
   productIds: z
     .array(z.string().uuid())
     .min(1, "Choose at least one product for the session"),
+}).refine(input => !input.railingPlan || (input.railingPlan.parts.length === input.productIds.length &&
+  input.railingPlan.parts.every(part => input.productIds.includes(part.id))), {
+  path: ["railingPlan"], message: "Check selected railing components.",
 });
 
 export const sessionStatusSchema = z.object({

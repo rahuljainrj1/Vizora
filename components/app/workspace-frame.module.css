@@ -116,7 +116,7 @@
   block-size: var(--vizora-header-control-size, 2.125rem);
   min-block-size: var(--vizora-header-control-size, 2.125rem);
   min-inline-size: var(--vizora-header-control-size, auto);
-  border-radius: var(--vizora-radius-pill);
+  border-radius: var(--vizora-radius-control);
   padding-inline: var(--vizora-space-3);
   font-size: var(--vizora-text-action);
 }

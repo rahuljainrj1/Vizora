@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { WorkspacePage } from "@/components/app/workspace-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,7 +49,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
 
           <div>
             <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Analytics</h2>
-            <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Interest includes shortlists, notes, discussions and estimate activity.</p>
+            <p className="mt-1 text-detail text-body">Interest includes shortlists, notes, discussions and estimate activity.</p>
           </div>
 
           <nav aria-label="Reporting period" className="flex flex-wrap gap-2">
@@ -128,13 +127,13 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           </Card>
 
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-hairline p-4 sm:px-5 sm:py-4">
-              <div>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-hairline p-4 sm:px-5 sm:py-4">
+              <div className="min-w-0 flex-1">
                 <CardTitle className="text-detail">Most shortlisted products</CardTitle>
                 <p className="mt-1 text-caption text-muted">Sessions with a shortlist or selection update in the last {days} days</p>
               </div>
               <Button asChild variant="ghost" size="sm">
-                <Link href="/products">Products <ArrowUpRight size={14} aria-hidden="true" /></Link>
+                <Link href="/products" className="shrink-0 whitespace-nowrap">Products</Link>
               </Button>
             </CardHeader>
             <CardContent className="p-4 sm:p-5">

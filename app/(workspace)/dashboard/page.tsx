@@ -1,11 +1,11 @@
+import { isRailingShowroom } from "@/lib/showroom";
 import { currentQuotes, salesAction, actionHref } from "@/lib/sales-action";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOnboarding } from "@/lib/onboarding/server";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { WorkspacePage } from "@/components/app/workspace-page";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { insightStart, type InsightDays } from "@/lib/showroom-insights";
@@ -27,6 +27,7 @@ const focusClass = "focus-visible:outline-2 focus-visible:-outline-offset-2 focu
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
   const [context, params, cookieStore] = await Promise.all([requireWorkspaceMemberPage(), searchParams, cookies()]);
+  const railing = isRailingShowroom(context.vendor.business_category);
   const onboarding = context.access === "sales" ? null : await getOnboarding(context);
   if (onboarding && onboarding.status !== "completed") redirect("/onboarding");
   const requestedDays = Number(params.days);
@@ -42,12 +43,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <div className="vizora-page vizora-page-flow [--vizora-page-limit:var(--vizora-reading-max)]">
         <div>
           <h2 className="text-h1 font-semibold tracking-tight">Welcome to {context.vendor.business_name}</h2>
-          <p className="mt-2 text-detail text-body">Start a customer session to create and share your first product selection.</p>
+          <p className="mt-2 text-detail text-body">{railing ? "Choose a railing system, handrails and fittings for your first customer." : "Start a customer session to create and share your first product selection."}</p>
         </div>
         <Card className="grid gap-4 p-(--vizora-card-padding)">
           <div><CardTitle>Your first customer visit</CardTitle><CardDescription className="mt-1">Add the customer’s details and choose products for their selection.</CardDescription></div>
           <div className="flex flex-wrap gap-3">
-            <Button asChild><Link href="/sessions/create">Add my first customer <ArrowRight size={16} aria-hidden /></Link></Button>
+            <Button asChild><Link href="/sessions?create=1">Add my first customer</Link></Button>
             {owner && <Button variant="outline" asChild><Link href="/catalogue?tab=documents">Manage catalogue</Link></Button>}
           </div>
         </Card>
@@ -88,6 +89,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   return (
     <WorkspacePage title="Dashboard">
       <div className={`vizora-page vizora-dashboard-page ${styles.dashboard}`}>
+        {railing && <nav aria-label="Railing showroom" className="flex flex-wrap gap-x-5 gap-y-2 text-detail font-medium text-accent">
+          <Link className="hover:underline" href="/products">Railing products</Link>
+          <Link className="hover:underline" href="/design-studio/v2">Plan a railing</Link>
+          <Link className="hover:underline" href="/estimates">Review estimates</Link>
+        </nav>}
         {!insights && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-danger/20 bg-danger-soft p-3 text-detail text-danger">
           <p>Couldn’t load showroom activity.</p>
           <Button asChild size="sm" variant="outline"><a href={days === 30 ? "/dashboard" : `/dashboard?days=${days}`}>Retry</a></Button>
@@ -107,7 +113,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </Card>)}
         </dl>}
 
-        {pending && revisions && <PendingOrders revisions={revisions.rows} key={context.vendor.id} report={pending} vendorId={context.vendor.id} />}
+        {pending && revisions && <PendingOrders revisions={revisions.rows} key={`pending-orders-${context.vendor.id}`} report={pending} vendorId={context.vendor.id} />}
         {insights && !pending && <p role="alert" className="text-detail text-danger">Couldn’t load estimate responses. Refresh to retry.</p>}
         <Scheduled actions={actionBySession} />
         {insights && <div className={owner ? styles.overview : "min-w-0"}>
@@ -132,7 +138,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <div className={styles.track}><span style={{width: `${100 * product.count / insights.products[0].count}%`}} /></div>
               </li>)}
             </ol> : <p className={styles.lowerEmpty}>No products shortlisted in this period.</p>}
-            <Button asChild variant="link"><Link href="/analytics">30-day analytics <ArrowUpRight size={14} aria-hidden /></Link></Button>
+            <Button asChild variant="link"><Link href="/analytics">30-day analytics</Link></Button>
           </Card>}
         </div>}
 
@@ -140,7 +146,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Card className={styles.lowerCard}>
             <CardHeader className={styles.lowerHeader}>
               <div className="flex items-center gap-2"><CardTitle>Recent sessions</CardTitle>{recentSessions.length > 0 && <span className={styles.count}>{count.format(recentSessions.length)}</span>}</div>
-              <Button asChild size="sm" variant="link" className="px-2"><Link href={sessionsHref}>View all <ArrowUpRight size={14} aria-hidden="true" /></Link></Button>
+              <Button asChild size="sm" variant="link" className="px-2"><Link href={sessionsHref}>View all</Link></Button>
             </CardHeader>
             {recentSessions.length ? <ul className={styles.sessionList}>
               {recentSessions.map(session => {
@@ -149,7 +155,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 <Link href={action ? actionHref(session.id, action) : `${sessionsHref}&session=${session.id}`} className={`${styles.sessionRow} ${focusClass}`}>
                   <span className={styles.sessionIdentity}><strong>{session.customer_name || session.title}</strong>{action ? <small>{action.copyLink ? "Share link" : action.label} · {action.reason}</small> : session.customer_name && <small>{session.title}</small>}</span>
                   <span className={styles.sessionStat}>{session.open_count} {session.open_count === 1 ? "view" : "views"}</span>
-                  <Badge variant={session.status === "active" ? "accent" : "outline"}>{session.status}</Badge>
+                  <span className={styles.sessionStatus}>{session.status}</span>
                   <time dateTime={session.updated_at}>{dayLabel(session.updated_at.slice(0, 10))}</time>
                   <ArrowRight size={15} aria-hidden="true" />
                 </Link>

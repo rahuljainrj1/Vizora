@@ -90,7 +90,7 @@ export function FirstSelection({ vendorId, added, recent, busy, setBusy, onAdd }
     <div className="flex flex-wrap gap-2">
       <Button type="submit" variant="ink" disabled={!ids.length || busy} loading={busy}>Create customer link ({ids.length})</Button>
       <Button type="button" variant="outline" disabled={busy} onClick={onAdd}>{added.length ? "Add another product" : "Add a product"}</Button>
-      <Button type="button" variant="ghost" asChild><Link href="/sessions/create">Use full catalogue</Link></Button>
+      <Button type="button" variant="ghost" asChild><Link href="/sessions?create=1">Use full catalogue</Link></Button>
     </div>
   </form>;
 }

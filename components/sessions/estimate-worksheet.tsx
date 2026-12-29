@@ -14,7 +14,7 @@ import { OptionSelect } from "@/components/ui/option-select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ApiError, workspaceFetch } from "@/lib/client-api";
 import {
-  calculateEstimate, currencies, needsProductDetails, newEstimateLine, saveSchema, selectedSku, units,
+  calculateEstimate, currencies, needsProductDetails, newEstimateLine, saveSchema, selectedSku, supplierTerms, units,
   type Estimate, type EstimateLine, type Pricing, type ProductSnapshot, type Worksheet,
 } from "@/lib/estimates/calculation";
 import { cn } from "@/lib/utils";
@@ -225,6 +225,12 @@ function WorksheetEditor({ estimate, revisionNote, vendorId, session, library, n
     edit({ pricing, lines: lines.map((line) => line.id === id ? { ...line, ...values } : line) });
   }
 
+  function changeSku(line: EstimateLine, enteredSku: string) {
+    if (!line.snapshot) return;
+    const terms = supplierTerms(line.snapshot, line.variantId, pricing.currency, enteredSku);
+    changeLine(line.id, { enteredSku, unitPrice: line.unit === terms.unit ? terms.unitPrice : "" });
+  }
+
   function move(index: number, offset: number) {
     const next = [...lines];
     const [line] = next.splice(index, 1);
@@ -237,7 +243,7 @@ function WorksheetEditor({ estimate, revisionNote, vendorId, session, library, n
   }
 
   function append(product: ProductSnapshot | null, name = "") {
-    edit({ pricing, lines: [...lines, newEstimateLine(crypto.randomUUID(), product, name)] });
+    edit({ pricing, lines: [...lines, newEstimateLine(crypto.randomUUID(), product, name, pricing.currency)] });
   }
 
   async function save() {
@@ -352,7 +358,7 @@ function WorksheetEditor({ estimate, revisionNote, vendorId, session, library, n
                   <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-rule)] px-4 py-3">
                     <div className="relative min-w-44 flex-1">
                       <Input aria-label="Find a product in your library" type="search" value={search}
-                        className={"rounded-(--vizora-radius-chip)"}
+                        className={"rounded-control"}
                         onChange={(event) => setSearch(event.target.value)} placeholder="Add product by name or SKU" />
                       {search.trim() && (
                         <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-auto rounded-[12px] border border-[var(--border-card)] bg-[var(--bg-surface)] p-1 shadow-[0_12px_32px_rgba(17,17,17,0.08)]">
@@ -410,15 +416,15 @@ function WorksheetEditor({ estimate, revisionNote, vendorId, session, library, n
                                     <p className="break-words font-semibold text-[var(--ink-primary)]">{line.snapshot.name}</p>
                                     {sku && <p className="break-all text-caption tabular-nums text-[var(--ink-muted)]">{sku}</p>}
                                     {line.snapshot.variants.length > 0 && (
-                                      <OptionSelect label={`Finish for line ${number}`} className={`${selectClass} max-w-64`} value={line.variantId ?? ""}
+                                      <OptionSelect wrapLabel label={`Finish for line ${number}`} className={`${selectClass} max-w-64`} value={line.variantId ?? ""}
                                         placeholder="Choose finish" disabled={frozen} options={[
                                           { value: "base", label: line.snapshot.finish || "Base product" },
                                           ...line.snapshot.variants.map(({ id, label, sku }) => ({ value: id, label: sku ? `${label} · ${sku}` : label })),
-                                        ]} onValueChange={(variantId) => changeLine(line.id, { variantId, enteredSku: "", unitPrice: "" })} />
+                                        ]} onValueChange={(variantId) => changeLine(line.id, { variantId, enteredSku: "", ...supplierTerms(line.snapshot!, variantId, pricing.currency) })} />
                                     )}
                                     {line.variantId && !selectedSku({ ...line, enteredSku: "" }) && (
                                       <Input className={input} aria-label={`SKU for line ${number}`} placeholder="Enter SKU" value={line.enteredSku} maxLength={120}
-                                        onChange={(event) => changeLine(line.id, { enteredSku: event.target.value, unitPrice: "" })} />
+                                        onChange={(event) => changeSku(line, event.target.value)} />
                                     )}
                                   </div>
                                 ) : <Input className={input} aria-label={`Charge name for line ${number}`} placeholder="Charge name" value={line.name} maxLength={300}
@@ -432,7 +438,7 @@ function WorksheetEditor({ estimate, revisionNote, vendorId, session, library, n
                               <td className={cell}>
                                 <span className={mobileLabel}>Unit</span>
                                 <OptionSelect label={`Unit for line ${number}`} className={selectClass} value={line.unit} options={unitOptions}
-                                  disabled={frozen} onValueChange={(unit) => changeLine(line.id, { unit: unit as EstimateLine["unit"] })} />
+                                  disabled={frozen} onValueChange={(unit) => changeLine(line.id, { unit: unit as EstimateLine["unit"], unitPrice: "" })} />
                                 {line.unit === "Custom" && <Input className={cn(input, "mt-1")} aria-label={`Custom unit for line ${number}`}
                                   value={line.customUnit} maxLength={80} onChange={(event) => changeLine(line.id, { customUnit: event.target.value })} />}
                               </td>
@@ -481,7 +487,15 @@ function WorksheetEditor({ estimate, revisionNote, vendorId, session, library, n
                   <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
                     <div className={fieldClass}>Currency
                       <OptionSelect label="Currency" className={selectClass} value={pricing.currency} options={currencyOptions}
-                        disabled={frozen} onValueChange={(currency) => changePricing({ currency: currency as Pricing["currency"] })} />
+                        disabled={frozen} onValueChange={(currency) => edit({
+                          pricing: { ...pricing, currency: currency as Pricing["currency"] },
+                          lines: lines.map(line => {
+                            if (!line.snapshot) return line;
+                            const current = supplierTerms(line.snapshot, line.variantId, pricing.currency, line.enteredSku);
+                            if (!current.unitPrice || current.unitPrice !== line.unitPrice || current.unit !== line.unit) return line;
+                            return { ...line, unitPrice: "" };
+                          }),
+                        })} />
                     </div>
                     <div className={fieldClass}>Discount type
                       <OptionSelect label="Discount type" className={selectClass} value={pricing.discountType} options={discountOptions}

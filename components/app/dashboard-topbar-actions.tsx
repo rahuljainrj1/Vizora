@@ -31,6 +31,6 @@ export function DashboardTopbarActions() {
         </DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>
-    <Button asChild variant="ink" className={styles.headerAction}><Link href="/sessions/create"><Plus size={15} aria-hidden="true" /><span className="vizora-compact-action-label">New session</span></Link></Button>
+    <Button asChild variant="default" className={styles.headerAction}><Link href="/sessions?create=1"><Plus size={15} aria-hidden="true" /><span className="vizora-compact-action-label">Create session</span></Link></Button>
   </div>;
 }

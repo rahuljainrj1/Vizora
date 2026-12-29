@@ -3,25 +3,33 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/client-api";
 import { compressImage } from "@/lib/image-compression";
 import {
-  balcony,
   edges,
   spaces,
   resizeSpace,
   spaceSchema,
   type Space,
 } from "@/lib/kitchen-rendering/space";
+import { alignFloor, edgeConflicts, inspectLayout } from "./quality";
+import { PlanReview } from "./plan-review";
+import { footprint } from "../../../lib/kitchen-rendering/footprint";
+import { catalog } from "./catalog";
+import { startingProject } from "./starters";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Button } from "@/components/ui/button";
-import {
-  initial,
-  fromSpace,
-  money,
-  type Project,
-  type Choice,
-} from "./catalog";
+import { fromSpace, money, type Project, type Choice } from "./catalog";
 import { palettes, estimate, propose } from "./ideas";
 import styles from "./showroom.module.css";
-const angles = ["Front", "Left", "Right", "Back", "Top", "Detail"];
+const angles = [
+  "Front",
+  "Left",
+  "Right",
+  "Back",
+  "Top",
+  "Detail",
+  "Sketch",
+  "Floor plan",
+  "Brochure",
+];
 const opts = (labels: readonly string[]) =>
   labels.map((label) => ({ label, value: label }));
 type Shot = { file: File; angle: string; mark?: string };
@@ -68,13 +76,19 @@ export function Planner({
 }: {
   project: Project;
   guest: boolean;
-  apply: (p: Project) => void;
+  apply: (p: Project, sources?: File[]) => void;
   design: boolean;
 }) {
+  const [sample, setSample] = useState<Space["type"]>(
+    project.space?.type ?? "Kitchen",
+  );
+  const [editing, setEditing] = useState(!!project.space);
   const [space, setSpace] = useState(project.space);
   const [type, setType] = useState<Space["type"]>(
     project.space?.type ?? "Balcony",
   );
+  const [imported, setImported] = useState(false);
+  const [adjusted, setAdjusted] = useState<number[]>([]);
   const [shots, setShots] = useState<Shot[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -144,7 +158,23 @@ export function Planner({
           body: form,
         }),
       );
-      setSpace(parsed);
+      const aligned = alignFloor(parsed);
+      setAdjusted(aligned.adjusted);
+      setImported(true);
+      setSpace({
+        ...aligned.space,
+        sources: {
+          width: measure[0]
+            ? "Entered"
+            : (parsed.sources?.width ?? "Estimated"),
+          depth: measure[1]
+            ? "Entered"
+            : (parsed.sources?.depth ?? "Estimated"),
+          height: measure[2]
+            ? "Entered"
+            : (parsed.sources?.height ?? "Estimated"),
+        },
+      });
       setMeasure(
         [parsed.room.width, parsed.room.depth, parsed.room.height].map(
           (v, i) => measure[i] || String(+v.toFixed(3)),
@@ -186,11 +216,43 @@ export function Planner({
     setBusy(false);
   }
   function review(s: Space) {
+    setImported(false);
+    setAdjusted([]);
+    setEditing(false);
     setSpace(s);
     setType(s.type);
     setMeasure([s.room.width, s.room.depth, s.room.height].map(String));
     setError("");
   }
+  const keys = ["width", "depth", "height"] as const;
+  const fallback = editing ? "Estimated" : "Sample";
+  const sources =
+    space?.sources ??
+    ({ width: fallback, depth: fallback, height: fallback } as const);
+  const origin = (i: number) =>
+    space && +measure[i] !== space.room[keys[i]] ? "Entered" : sources[keys[i]];
+  function correctedSpace() {
+    if (!space) return;
+    try {
+      return resizeSpace(
+        {
+          ...space,
+          sources: { width: origin(0), depth: origin(1), height: origin(2) },
+        },
+        +measure[0],
+        +measure[1],
+        +measure[2],
+      );
+    } catch {
+      return undefined;
+    }
+  }
+  const corrected = correctedSpace();
+  const runs = space ? footprint(corrected?.room ?? space.room).runs : [];
+  const blocked = corrected ? edgeConflicts(corrected) : [];
+  const warnings = corrected
+    ? inspectLayout(corrected).slice(blocked.length)
+    : [];
   const cost = estimate(project);
   const validBudget = Number.isFinite(+budget) && +budget > 0 && +budget <= 1e9;
   if (design)
@@ -262,12 +324,24 @@ export function Planner({
     );
   return (
     <>
+      <h3>Sample spaces</h3>
       <div className="flex flex-wrap gap-2">
-        <Button size="compact" onClick={() => apply(initial())}>
-          Kitchen demo
-        </Button>
-        <Button size="compact" onClick={() => review(balcony)}>
-          Balcony demo
+        <OptionSelect
+          label="Sample space"
+          value={sample}
+          options={opts(spaces)}
+          className="min-w-0 flex-1"
+          onValueChange={(value) => setSample(value as Space["type"])}
+        />
+        <Button
+          size="compact"
+          onClick={() => {
+            const next = startingProject(sample);
+            if (next.space) review(next.space);
+            else apply(next, []);
+          }}
+        >
+          {sample === "Kitchen" ? "Open sample" : "Review sample"}
         </Button>
       </div>
       {space ? (
@@ -280,7 +354,7 @@ export function Planner({
           </p>
           {["Width", "Depth", "Height"].map((label, i) => (
             <label key={label}>
-              {label} (m)
+              {label} (m) · {origin(i)}
               <input
                 className={styles.entry}
                 type="number"
@@ -294,47 +368,93 @@ export function Planner({
               />
             </label>
           ))}
+          {!!adjusted.length && (
+            <p>
+              Aligned parts {adjusted.join(", ")} to the floor. Their estimated
+              gaps were 15 mm or less. Review their base heights below.
+            </p>
+          )}
+          <PlanReview space={space} preview={corrected} update={setSpace} />
           {["Balcony", "Terrace"].includes(space.type) && (
             <>
               <h3>Exposed railing edges</h3>
               <p>
                 Front faces away from the building. Only select clear, straight
-                slab edges. The model assumes a rectangular floor.
+                slab edges. Select each return and recess separately.
               </p>
-              {edges.map((edge) => (
-                <label key={edge} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={space.edges.includes(edge)}
-                    onChange={() =>
-                      setSpace({
-                        ...space,
-                        edges: space.edges.includes(edge)
-                          ? space.edges.filter((e) => e !== edge)
-                          : [...space.edges, edge],
-                      })
-                    }
-                  />
-                  {edge}
-                </label>
-              ))}
+              {edges
+                .filter((e) => runs.some((r) => r.edge === e))
+                .map((edge) => (
+                  <label key={edge} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={space.edges.includes(edge)}
+                      onChange={() =>
+                        setSpace({
+                          ...space,
+                          edges: space.edges.includes(edge)
+                            ? space.edges.filter((e) => e !== edge)
+                            : [...space.edges, edge],
+                        })
+                      }
+                    />
+                    {edge} ·{" "}
+                    {runs.find((r) => r.edge === edge)?.length.toFixed(2)} m
+                  </label>
+                ))}
             </>
           )}
+          {!!warnings.length && (
+            <details open>
+              <summary>Review {warnings.length} possible conflicts</summary>
+              {warnings.slice(0, 10).map((issue) => (
+                <p key={issue}>{issue}</p>
+              ))}
+            </details>
+          )}
+          {blocked.length > 0 && (
+            <p role="alert">
+              Wall, glazing or doorway conflicts with{" "}
+              {blocked.map((r) => r.edge).join(", ")}. Correct the plan or
+              deselect the edge.
+            </p>
+          )}
           <Button
+            disabled={!corrected || !!blocked.length}
             onClick={() => {
-              try {
-                const corrected = resizeSpace(
-                  space,
-                  +measure[0],
-                  +measure[1],
-                  +measure[2],
+              if (!corrected) return;
+              const next = fromSpace(corrected);
+              if (
+                editing &&
+                project.space &&
+                project.space.type === corrected.type &&
+                project.space.room.parts.length ===
+                  corrected.room.parts.length &&
+                project.space.room.parts.every(
+                  (p, i) => p.kind === corrected.room.parts[i].kind,
+                )
+              ) {
+                const old = catalog(project.space);
+                const products = catalog(corrected);
+                next.items = products.map(
+                  (p, i) =>
+                    project.items[old.findIndex((o) => o.id === p.id)] ??
+                    next.items[i],
                 );
-                apply(fromSpace(corrected));
-              } catch {
-                setError(
-                  "Check the proportions. Width and depth must be 1.5–16 m, height 2–4.5 m.",
-                );
+                next.name = project.name;
+                next.budget = project.budget;
+                next.extras = project.extras;
+                if (project.supplier)
+                  next.supplier = Object.fromEntries(
+                    Object.entries(project.supplier).filter(([id]) =>
+                      products.some((p) => p.id === id),
+                    ),
+                  );
               }
+              apply(
+                next,
+                editing ? undefined : imported ? shots.map((s) => s.file) : [],
+              );
             }}
           >
             Open 3D space
@@ -342,6 +462,7 @@ export function Planner({
           <Button
             variant="outline"
             onClick={() => {
+              setEditing(false);
               setSpace(undefined);
               setMeasure(["", "", ""]);
               setError("");
@@ -368,7 +489,7 @@ export function Planner({
               add(e.dataTransfer.files);
             }}
           >
-            Drop or choose 1–6 photos
+            Drop or choose 1–6 photos, sketches or plans
             <input
               className="sr-only"
               type="file"

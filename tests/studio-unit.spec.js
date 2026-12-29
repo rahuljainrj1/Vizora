@@ -1,3 +1,8 @@
+import { inspectLayout,alignFloor,edgeConflicts,reviewViews,inspectPixels } from "../components/design-studio/v2/quality";
+import { inspectMeshes,reviewCamera } from "../components/design-studio/v2/scene-review";
+import { startingProject } from "../components/design-studio/v2/starters";
+import { spaces } from "../lib/kitchen-rendering/space";
+import { newOnboarding, setupTransition } from "../lib/onboarding/model";
 import { prepare } from "../lib/kitchen-rendering/path-tracing";
 import { fitAppliances } from "../components/design-studio/v2/details";
 import { architecturalLight, finishResponse } from "../components/design-studio/v2/lighting";
@@ -502,6 +507,9 @@ test("appliance switches operate independently of the counter and each other", (
     }
     expect(find("Main countertop").userData.switchName).toBeUndefined();
     expect(find("Oven glass").userData.switchName).toBe("Oven");
+    expect(find("Extractor baffle").userData.switchName).toBe("Hood light");
+    expect(find("Oven convection guard").parent).toBe(find("Oven interior"));
+    expect(find("Appliance switches").children.filter(c => c.name === "Rocker recess")).toHaveLength(4);
     expect(find("Hood light switch").children).toHaveLength(0);
     expect(find("Fridge display switch").children).toHaveLength(0);
     expect(find("Oven indicator").material.emissive.getHex()).toBe(0);
@@ -542,8 +550,8 @@ test("PhotoGenie renders at a fixed pixel budget regardless of the preview size"
  const {photoScale}=await import("../components/design-studio/v2/scene");
  for(const [w,h] of [[390,844],[768,1024],[1280,720],[2560,1440]]){
    const scale=photoScale(w,h,4096);
-   expect(w*h*scale**2).toBeLessThanOrEqual(3200001);
-   expect(Math.max(w,h)*scale).toBeGreaterThan(2000);
+   expect(w*h*scale**2).toBeLessThanOrEqual(2100001);
+   expect(Math.max(w,h)*scale).toBeGreaterThan(1650);
    expect(Math.max(w,h)*photoScale(w,h,2048)).toBeLessThanOrEqual(2048);
  }
 });
@@ -567,4 +575,600 @@ test("PhotoGenie keeps physical surfaces and a switched-on local hood light",asy
    expect(glass.isMeshPhysicalMaterial).toBe(true);
    expect(glass.clearcoat).toBeCloseTo(.85);
  }finally{owned.forEach(x=>x.dispose());controls.dispose();kitchen.dispose();}
+});
+
+test("kitchen has no exterior scenery and the breakfast setting is optional and clear of the hob", () => {
+  const set = buildEnvironment(undefined, () => {});
+  try {
+    expect(set.shell.getObjectByName("Planted courtyard")).toBeUndefined();
+    expect(set.shell.getObjectByName("Terrace garden")).toBeUndefined();
+    const station = set.decor.getObjectByName("Espresso machine");
+    const bounds = new Box3().setFromObject(station);
+    expect(bounds.min.y).toBeCloseTo(.925);
+    expect(bounds.max.x).toBeLessThan(-2.19);
+    const towel = new Box3().setFromObject(set.decor.getObjectByName("Linen tea towel"));
+    expect(towel.min.x).toBeGreaterThan(.913);
+    expect(towel.min.y).toBeLessThan(.885);
+    set.setMode("designed");
+    const visible = [];
+    set.root.traverseVisible(o => visible.push(o.name));
+    expect(visible).not.toContain("Courtyard canopy");
+    expect(visible).not.toContain("Espresso machine");
+    expect(visible).not.toContain("Linen tea towel");
+  } finally { set.dispose(); }
+});
+
+test("the fridge doors share display control and stay separate from the surround", () => {
+  const kitchen = buildKitchen("island", undefined, undefined, true);
+  const {picks} = bindProducts(kitchen);
+  const controls = fitAppliances(kitchen.root,picks);
+  try {
+    const doors = picks.filter(o=>o.name==="Refrigerator upper door");
+    expect(doors).toHaveLength(2);
+    for(const door of doors) expect(door.userData.switchName).toBe("Fridge display");
+    const left = new Box3().setFromObject(doors[0]);
+    const right = new Box3().setFromObject(doors[1]);
+    expect(right.min.x-left.max.x).toBeCloseTo(.006,4);
+    expect(kitchen.root.getObjectByName("Refrigerator cabinet side").userData.product).toBe("tower");
+  } finally {controls.dispose();kitchen.dispose();}
+});
+
+test("courtyard joinery preserves panel picks and wraps timber around woven seats", () => {
+  const kitchen = buildKitchen("island", undefined, undefined, true);
+  const set = buildEnvironment(undefined, () => {});
+  try {
+    const { nodes } = bindProducts(kitchen);
+    const panels = nodes.get("panels").meshes.filter(o => o.name === "Island rear panel");
+    expect(panels).toHaveLength(3);
+    for (const panel of panels) {
+      const {position, uv1, uv2} = panel.geometry.attributes;
+      expect(uv1.count).toBe(position.count);
+      expect(uv2.count).toBe(position.count);
+      expect(new Set(Array.from({length:position.count}, (_,i)=>position.getZ(i))).size).toBeGreaterThan(3);
+    }
+    const stools = kitchen.root.children.filter(o => o.name === "Counter stool");
+    expect(stools).toHaveLength(2);
+    for (const stool of stools) {
+      set.dressStool(stool);
+      stool.updateMatrixWorld(true);
+      const rail = stool.getObjectByName("Bentwood rail");
+      expect(rail.material).toBe(stool.getObjectByName("Tapered leg").material);
+      expect(stool.getObjectByName("Leather seat").material.map.isDataTexture).toBe(true);
+      expect(new Box3().setFromObject(rail).min.z).toBeGreaterThan(1.34);
+    }
+  } finally { kitchen.dispose(); set.dispose(); }
+});
+
+test("all showroom starting spaces survive onboarding and project sharing", async () => {
+  for (const startingSpace of spaces) {
+    const state = setupTransition({...newOnboarding(), startingSpace}, "profile", "completed", "now");
+    const saved = setupTransition(state, "finish", "completed", "later");
+    expect(saved.startingSpace).toBe(startingSpace);
+    const project = startingProject(saved.startingSpace);
+    expect(decode(JSON.stringify(project))).toEqual(project);
+    expect(project.space?.type ?? "Kitchen").toBe(startingSpace);
+    expect(project.items).toHaveLength(catalog(project.space).length);
+    if (startingSpace === "Bedroom") expect(furnishings(project.space).some(p=>p.kind==="bed")).toBe(true);
+    if (startingSpace === "Living room") expect(furnishings(project.space).some(p=>p.kind==="seating")).toBe(true);
+  }
+  expect(startingProject()).toEqual(initial());
+});
+
+test("sun follows openings and outdoor spaces use sky instead of ceiling fill", async () => {
+  const { daylightRig } = await import("../components/design-studio/v2/lighting");
+  const bedroom = startingProject("Bedroom").space;
+  expect(daylightRig(bedroom).direction.x).toBeLessThan(0);
+  bedroom.room.parts.find(p=>p.kind==="window").x *= -1;
+  expect(daylightRig(bedroom).direction.x).toBeGreaterThan(0);
+  bedroom.room.parts = bedroom.room.parts.filter(p=>p.kind!=="window");
+  expect(daylightRig(bedroom).power).toBe(0);
+  const scene = new Scene();
+  const set = architecturalLight(scene, balcony.room, daylightRig(balcony).outdoor);
+  set(0);
+  const sky = scene.getObjectByName("Open sky");
+  const day = sky.intensity;
+  set(2);
+  expect(sky.intensity).toBeLessThan(day);
+  expect(scene.getObjectByName("Ceiling bounce")).toBeUndefined();
+});
+
+test("all five railing profiles remain selectable with either mounting method", () => {
+  const root = new Scene(), node = {}, picks = [];
+  for (const style of [0,1,2,3,4]) {
+    for (const mount of [0,1]) {
+      const old = node.meshes ?? [];
+      replaceRailing(root, balcony.room, node, picks, "railRight", [style,1,"#ffffff",mount,125,78,30]);
+      const bounds = new Box3().setFromObject(node.group);
+      expect(bounds.max.y).toBeCloseTo(1.125,4);
+      expect(bounds.min.y < -.01).toBe(Boolean(mount));
+      expect(node.meshes.length).toBeLessThanOrEqual(5);
+      expect(picks.length).toBe(node.meshes.length);
+      expect(picks.every(o=>o.userData.product==="railRight" && !old.includes(o))).toBe(true);
+      expect(!!node.group.getObjectByName("Polished glass edge")).toBe(style>=3);
+      if (style>=3) {
+        const resources=[];
+        const photo=prepare(root,"photos","daylight",resources,balcony.room);
+        const pane=photo.getObjectByName("Balustrade glass");
+        expect(pane.material.transmission**2).toBeCloseTo(.78);
+        expect(node.glass.transmission).toBeCloseTo(.78);
+        expect(node.glass.opacity).toBe(1);
+        expect(node.glass.metalness).toBe(0);
+        expect(node.glass.thickness).toBeCloseTo(.014);
+        expect(node.glass.ior).toBeCloseTo(1.52);
+        resources.forEach(r=>r.dispose());
+      }
+    }
+  }
+  node.meshes.forEach(o=>o.geometry.dispose());
+  [node.mat,node.glass,...node.trim].forEach(m=>m.dispose());
+});
+
+test("exterior context stays outside the editable deck and respects a free rear edge", () => {
+  for (const type of ["Balcony", "Terrace"]) {
+    const space = startingProject(type).space;
+    if (type === "Terrace") space.edges.push("Back");
+    const set = buildEnvironment(space, () => {});
+    try {
+      const building = set.shell.getObjectByName("Building exterior");
+      const bounds = new Box3().setFromObject(building);
+      if (type === "Balcony") expect(bounds.max.x).toBeGreaterThan(space.room.width / 2);
+      else expect(bounds.max.y).toBeLessThan(0);
+      const fascia = building.getObjectByName("Stone slab fascia");
+      expect(new Box3().setFromObject(fascia).max.y).toBeCloseTo(-.12);
+      expect(set.shell.getObjectByName("Lower garden")).toBeUndefined();
+      expect(set.shell.getObjectByName("Courtyard canopy")).toBeUndefined();
+      expect(set.obstacles.length).toBe(furnishings(space).length);
+      set.setMode("original");
+      expect(set.shell.visible).toBe(false);
+      set.setMode("designed");
+      expect(set.shell.visible).toBe(true);
+    } finally {set.dispose();}
+  }
+});
+
+test("living room decor respects existing furniture, walking clearance and design mode",()=>{
+ const space=startingProject("Living room").space;
+ const set=buildEnvironment(space,()=>{});
+ try {
+  const table=set.decor.getObjectByName("Oval coffee table");
+  expect(table).toBeTruthy();
+  expect(set.decor.getObjectByName("Reading light").isPointLight).toBe(true);
+  expect(set.decor.getObjectByName("Woven throw")).toBeTruthy();
+  expect(set.decor.getObjectByName("Bound spine")).toBeTruthy();
+  expect(set.decor.getObjectByName("Terracotta vase").material.bumpMap.isDataTexture).toBe(true);
+  expect(set.decor.getObjectByName("Olive arrangement").children.filter(c => c.name === "Olive leaf")).toHaveLength(27);
+  expect(set.obstacles.some(p=>p.z===table.position.z)).toBe(true);
+  const start={x:0,z:1.25};
+  expect(walkStep(start,0,1.4,0,space.room,set.obstacles).z).toBeGreaterThan(.41);
+  expect(walkStep({x:-.9,z:1.25},0,1.4,0,space.room,set.obstacles).z).toBeLessThan(0);
+  set.setMode("designed");
+  const visible=[];
+  set.root.traverseVisible(o=>visible.push(o.name));
+  expect(visible).not.toContain("Reading light");
+  expect(visible).not.toContain("Media wall");
+ } finally {set.dispose();}
+ space.room.parts.push({kind:"fixture",x:0,y:0,z:0,width:1,height:.62,depth:.55});
+ const blocked=buildEnvironment(space,()=>{});
+ try{expect(blocked.decor.getObjectByName("Oval coffee table")).toBeUndefined();}
+ finally{blocked.dispose();}
+});
+
+test("dining room has four complete settings and dimmable pendant",()=>{
+ const set=buildEnvironment(undefined,()=>{});
+ try{
+  const items=set.decor.children;
+  for(const name of ["Water tumbler","Dinner plate"])expect(items.filter(m=>m.name===name)).toHaveLength(4);
+  const lamp=set.decor.getObjectByName("Dining light");
+  set.light(0);
+  const daylight=lamp.intensity;
+  set.light(2);
+  expect(lamp.intensity).toBeGreaterThan(daylight);
+ }finally{set.dispose();}
+});
+
+test("salon sofa replaces the fallback within the existing footprint in both renderers", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+  const bytes = await readFile("public/models/salon.glb");
+  const space = startingProject("Living room").space;
+  const set = buildEnvironment(space, () => {}, () =>
+    new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, ""),
+  );
+  const resources = [];
+  try {
+    await set.ready;
+    set.setMode("styled");
+    const sofa = set.decor.getObjectByName("Salon sofa");
+    expect(sofa).toBeTruthy();
+    expect(set.decor.getObjectByName("Soft scatter cushion")).toBeUndefined();
+    const bounds = new Box3().setFromObject(sofa);
+    const size = bounds.getSize(new Vector3());
+    expect(size.x).toBeLessThanOrEqual(1.96);
+    expect(size.z).toBeLessThanOrEqual(0.88);
+    expect(bounds.min.y).toBeCloseTo(0);
+    const photo = prepare(set.root, "photos", "daylight", resources, space.room);
+    for (const name of ["Velour", "Flax", "Clay_linen", "Cord", "Walnut", "Bronze"]) {
+      const mesh = sofa.getObjectByName(name);
+      expect(photo.getObjectByName(name).geometry.attributes.position.count)
+        .toBe(mesh.geometry.attributes.position.count);
+    }
+    expect(photo.getObjectByName("Velour").material.map.isDataTexture).toBe(true);
+  } finally {
+    resources.forEach(resource => resource.dispose());
+    set.dispose();
+  }
+});
+
+test("picture and cabinet lighting follow styling, ceiling clearance and photo presets", () => {
+  const space = startingProject("Living room").space;
+  const set = buildEnvironment(space, () => {});
+  const scene = new Scene();
+  const resources = [];
+  try {
+    scene.add(set.root);
+    set.setMode("styled");
+    set.light(0);
+    const picture = set.decor.getObjectByName("Picture light");
+    expect(picture.isRectAreaLight).toBe(true);
+    const daylight = picture.intensity;
+    set.light(2);
+    expect(picture.intensity).toBeGreaterThan(daylight);
+    const photo = prepare(scene, "photos", "warm", resources, space.room);
+    expect(photo.getObjectByName("Picture light").intensity).toBe(picture.intensity);
+    expect(photo.children.filter(c => c.name === "Shelf wash")).toHaveLength(4);
+    expect(photo.getObjectByName("River study")).toBeTruthy();
+    set.setMode("designed");
+    const bare = prepare(scene, "photos", "warm", resources, space.room);
+    expect(bare.getObjectByName("Shelf wash")).toBeUndefined();
+    expect(bare.getObjectByName("Picture light")).toBeUndefined();
+  } finally {
+    resources.forEach(r => r.dispose());
+    set.dispose();
+  }
+  space.room.parts.push({kind:"fixture", x:0, y:2.1, z:-1.9, width:1, height:0.2, depth:0.2});
+  const occupied = buildEnvironment(space, () => {});
+  try {
+    expect(occupied.decor.getObjectByName("Picture light")).toBeUndefined();
+    expect(occupied.decor.getObjectByName("River study")).toBeTruthy();
+  } finally { occupied.dispose(); }
+});
+
+test("studio glazing keeps the exterior private across view modes and photo preparation", () => {
+  for (const type of ["Kitchen", "Living room", "Bedroom", "Bathroom", "Terrace", "Balcony"]) {
+    const space = startingProject(type).space;
+    const room = space ? buildPhotoKitchen(space.room, true) : buildKitchen("island", undefined, undefined, true);
+    const set = buildEnvironment(space, () => {});
+    const scene = new Scene();
+    scene.add(room.root, set.root);
+    const owned = [];
+    try {
+      for (const mode of ["original", "designed", "styled"]) {
+        set.setMode(mode);
+        const visible = new Set();
+        scene.traverseVisible(o => {
+          visible.add(o.name);
+          if (o.name === "window" || o.name === "Exposed window glazing")
+            expect(o.material.map).toBeNull();
+        });
+        for (const name of ["Courtyard view", "Lower garden", "Courtyard canopy", "Terrace garden"])
+          expect(visible.has(name)).toBe(false);
+      }
+      const photo = prepare(scene, "photos", "daylight", owned, space?.room);
+      expect(photo.background.isColor).toBe(true);
+      if (type === "Living room") {
+        expect(photo.getObjectByName("Voile diffuser").material.castShadow).toBe(false);
+        expect(photo.getObjectByName("Voile diffuser").geometry.attributes.color.itemSize).toBe(4);
+        expect(photo.getObjectByName("window").material.emissiveMap).toBeNull();
+      }
+    } finally {
+      owned.forEach(r => r.dispose());
+      set.dispose();
+      room.dispose();
+    }
+  }
+});
+
+test("salon cloth clears the seat and polished stone retains its finish in PhotoGenie", () => {
+  const space = startingProject("Living room").space;
+  const set = buildEnvironment(space, () => {});
+  const owned = [];
+  try {
+    set.setMode("styled");
+    const photo = prepare(set.root, "photos", "daylight", owned, space.room);
+    for (const root of [set.decor, photo]) {
+      const cloth = root.getObjectByName("Woven throw").geometry;
+      const vertices = cloth.attributes.position;
+      const columns = 57;
+      let clearance = Infinity;
+      for (let i = columns * 42; i < vertices.count; i++)
+        clearance = Math.min(clearance, vertices.getZ(i));
+      expect(clearance).toBeGreaterThan(0.44);
+      expect(vertices.getY(vertices.count - 1)).toBeGreaterThan(0.1);
+      expect(root.getObjectByName("Throw binding")).toBeTruthy();
+      const polish = root.getObjectByName("Oval coffee table").material.roughnessMap;
+      expect(polish.isDataTexture).toBe(true);
+      expect(new Set(polish.image.data.slice(0, 2048)).size).toBeGreaterThan(20);
+    }
+  } finally {
+    owned.forEach(resource => resource.dispose());
+    set.dispose();
+  }
+});
+
+test("living daylight spans the measured opening and survives PhotoGenie preparation", () => {
+  const { room } = startingProject("Living room").space;
+  const windowPart = room.parts.find(p => p.kind === "window");
+  const scene = new Scene();
+  const preset = architecturalLight(scene, room, false, true);
+  preset(0);
+  const owned = [];
+  try {
+    const photo = prepare(scene, "photos", "daylight", owned, room);
+    for (const view of [scene, photo]) {
+      const sky = view.getObjectByName("Window sky");
+      const ground = view.getObjectByName("Ground reflection");
+      expect(sky.intensity).toBeGreaterThan(ground.intensity);
+      expect(sky.position.y + sky.height / 2).toBeCloseTo(windowPart.y + windowPart.height);
+      expect(sky.position.y - sky.height / 2).toBeCloseTo(ground.position.y + ground.height / 2);
+      expect(ground.position.y - ground.height / 2).toBeCloseTo(windowPart.y);
+      expect(sky.width).toBeCloseTo(windowPart.depth);
+    }
+    preset(2);
+    expect(scene.getObjectByName("Window sky").intensity).toBeLessThan(0.3);
+    expect(photo.getObjectByName("Window sky").intensity).toBeGreaterThan(4);
+  } finally {
+    owned.forEach(resource => resource.dispose());
+  }
+});
+
+test("studio photo lens preserves aim, verticals and the interactive camera", async () => {
+  const { studioProof } = await import("../components/design-studio/v2/lighting");
+  const { captureLens } = await import("../lib/kitchen-rendering/path-tracing");
+  for (const aspect of [390/844, 768/1024, 16/9]) {
+    const camera = new PerspectiveCamera(52, aspect, .025, 70);
+    const target = new Vector3(-.067, .805, -1.24);
+    camera.position.set(.312, 1.1, 2.04);
+    camera.lookAt(target);
+    const proof = studioProof(camera, "Overview", target, 0);
+    const lens = captureLens(proof);
+    expect(lens.projectionMatrix.equals(proof.projectionMatrix)).toBe(true);
+    expect(target.clone().project(lens).lengthSq()).toBeLessThan(1);
+    expect(target.clone().project(lens).y).toBeCloseTo(0, 5);
+    const tableFoot = new Vector3(.25, .014, .145);
+    expect(tableFoot.project(lens).y).toBeGreaterThan(-.96);
+    expect(lens.getWorldDirection(new Vector3()).y).toBeCloseTo(0, 6);
+    expect(lens.bokehSize).toBeCloseTo(lens.getFocalLength()/7.1);
+    expect(lens.focusDistance).toBeCloseTo(camera.position.distanceTo(target));
+    expect(captureLens(studioProof(camera, "Focus", target, 0)).fStop).toBe(4);
+    expect(studioProof(camera, "Walk", target, 0).userData.photoLens).toBeUndefined();
+    expect(camera.view).toBeNull();
+    expect(camera.fov).toBe(52);
+  }
+});
+
+test("six styled spaces preserve decor visibility and photo geometry", () => {
+  for (const [type, names] of [
+    ["Kitchen", ["Porcelain cup", "Extractor canopy"]],
+    ["Bedroom", ["Linen pillow", "Woven duvet", "Folded linen", "Channel headboard", "Voile diffuser"]],
+    ["Bathroom", ["Vessel basin", "Basin mixer", "Vanity mirror"]],
+    ["Balcony", ["Saucer", "Porcelain cup", "Sliding door pull", "Window lintel"]],
+    ["Terrace", ["Porcelain cup", "Soft scatter cushion"]],
+    ["Living room", ["Terracotta vase", "Woven throw"]],
+  ]) {
+    const space = startingProject(type).space;
+    const set = buildEnvironment(space, () => {});
+    const kitchen = space ? buildPhotoKitchen(space.room, true, type !== "Bathroom") : buildKitchen("island", undefined, undefined, true);
+    const scene = new Scene();
+    scene.add(set.root, kitchen.root);
+    const owned = [];
+    try {
+      set.setMode("styled");
+      const photo = prepare(scene, space ? "photos" : "island", "daylight", owned, space?.room);
+      for (const name of names) expect(photo.getObjectByName(name), type+" "+name).toBeTruthy();
+      set.setMode("designed");
+      const visible = new Set();
+      set.root.traverseVisible(obj => visible.add(obj.name));
+      expect(visible.has(names[0])).toBe(false);
+    } finally {
+      owned.forEach(r => r.dispose());
+      set.dispose();
+      kitchen.dispose();
+    }
+  }
+});
+
+test("stepped balcony retains calibrated edges, net floor and walk limits after sharing", () => {
+  const space = structuredClone(balcony);
+  space.room.left = {width: 1, depth: .8};
+  space.room.right = {width: .6, depth: .5};
+  space.edges.push("Left return", "Left recess", "Right return", "Right recess");
+  space.sources = {width:"Label",depth:"Scale",height:"Entered"};
+  const restored = decode(JSON.stringify(fromSpace(space))).space;
+  expect(restored).toEqual(space);
+  const list = catalog(restored);
+  expect(list.slice(0,7).map(p=>p.size[0])).toEqual([3200,1400,1700,800,1000,500,600]);
+  expect(list.find(p=>p.id==="floor").price).toBe(Math.round(9.46*1400));
+  expect(canStand(space.room,-2,.8)).toBe(false);
+  expect(canStand(space.room,0,.8)).toBe(true);
+  const scene=buildPhotoKitchen(restored.room);
+  try {
+    expect(scene.surfaces.floor).toHaveLength(3);
+    const node={meshes:[]};
+    replaceRailing(scene.root,space.room,node,[],"railLeft return",[3,1,"#ffffff",0,100,65,30]);
+    expect(node.group.position.x).toBeCloseTo(-1.34);
+    expect(node.group.position.z).toBeCloseTo(.7);
+    const components=node.meshes.flatMap(mesh=>mesh.geometry.userData.components);
+    expect(new Set(components.map(p=>p.id)).size).toBe(components.length);
+    expect(components.filter(p=>p.id.includes("/panel/"))).toHaveLength(1);
+    expect(node.group.userData.schedule).toMatchObject({panels:1,clamps:4,posts:2,bolts:8});
+  } finally {scene.dispose()}
+  expect(()=>resizeSpace(space,1.6,2.2,2.9)).toThrow();
+  expect(()=>resizeSpace({...balcony,edges:["Left recess"]},4,3,3)).toThrow();
+});
+
+test("P2 brushed and powder finishes retain independent, disposable microtexture", async () => {
+  const {metalFinish}=await import("../components/design-studio/v2/materials");
+  const brushed=metalFinish("Steel","#dadada","#ffffff",5);
+  const powder=metalFinish("Aluminium","#494d50","#ffffff",3,true);
+  const polished=metalFinish("Steel","#dadada","#ffffff",4);
+  expect(brushed.anisotropy).toBeGreaterThan(0);
+  expect(brushed.roughnessMap.repeat.x).toBeLessThan(brushed.roughnessMap.repeat.y);
+  expect(powder.metalness).toBeLessThan(.1);
+  expect(powder.roughness).toBeGreaterThan(brushed.roughness);
+  expect(polished.roughness).toBeLessThan(brushed.roughness);
+  expect(polished.roughnessMap).toBeNull();
+  let disposed=0;
+  brushed.roughnessMap.addEventListener("dispose",()=>disposed++);
+  brushed.dispose();
+  expect(disposed).toBe(1);
+  powder.dispose();
+  polished.dispose();
+});
+
+test("P2 finish response preserves substrate and grain differences",async()=>{
+  const {wallFinish,backsplashFinishes}=await import("../lib/product-assets/materials");
+  const samples=[wallFinish,cabinetFinishes.oak,worktopFinishes.marble,backsplashFinishes.ceramic].map(asset=>{
+    const mat=new MeshPhysicalMaterial();
+    finishResponse(mat,asset,1);
+    return mat;
+  });
+  const [wall,oak,stone,tile]=samples;
+  expect(wall.roughness).toBeGreaterThan(oak.roughness);
+  expect(oak.roughness).toBeGreaterThan(stone.roughness);
+  expect(tile.clearcoat).toBeGreaterThan(oak.clearcoat);
+  expect(oak.normalScale.x).toBeGreaterThan(stone.normalScale.x);
+  samples.forEach(m=>m.dispose());
+});
+
+test("all Studio lighting presets preserve window direction and photo lighting", async () => {
+  const { DirectionalLight, HemisphereLight } = await import("three");
+  const { daylightRig } = await import("../components/design-studio/v2/lighting");
+  const { applyDaylight, sunDirection } = await import("../components/design-studio/v2/daylight");
+  const { lightingPresets } = await import("../components/design-studio/v2/light-presets");
+  const bedroom = startingProject("Bedroom").space;
+  const rig = daylightRig(bedroom);
+  expect(sunDirection(rig,4).x).toBeLessThan(0);
+  expect(sunDirection(rig,4).z * sunDirection(rig,3).z).toBeLessThan(0);
+  expect(sunDirection(rig,3).y).toBeLessThan(sunDirection(rig,0).y);
+  const scene = new Scene(), sun = new DirectionalLight(), fill = new HemisphereLight();
+  scene.add(sun,fill);
+  const lights = architecturalLight(scene, bedroom.room, false, true);
+  const original = rig.direction.clone();
+  for (const [i, preset] of lightingPresets.entries()) {
+    lights(i);
+    applyDaylight(scene,sun,fill,rig,5,i);
+    expect(sun.intensity===0).toBe(preset.label==="Evening");
+    expect(rig.direction.equals(original)).toBe(true);
+    scene.traverse(o=>{ if(o.isLight) expect(Number.isFinite(o.intensity)).toBe(true) });
+    const owned=[];
+    const photo=prepare(scene,"photos",preset.key,owned,bedroom.room);
+    expect(photo.getObjectByName("Window sky").color.equals(scene.getObjectByName("Window sky").color)).toBe(true);
+    expect(photo.environmentIntensity).toBeCloseTo(preset.panorama*.4);
+    owned.forEach(r=>r.dispose());
+  }
+  bedroom.room.parts=bedroom.room.parts.filter(p=>p.kind!=="window");
+  applyDaylight(scene,sun,fill,daylightRig(bedroom),5,4);
+  expect(sun.intensity).toBe(0);
+});
+
+test("exterior skies are replaced cleanly and balcony lamps follow the soffit",async()=>{
+  const { DirectionalLight, HemisphereLight }=await import("three");
+  const { daylightRig }=await import("../components/design-studio/v2/lighting");
+  const { applyDaylight }=await import("../components/design-studio/v2/daylight");
+  const env=buildEnvironment(balcony,()=>{});
+  const scene=new Scene(), sun=new DirectionalLight(), fill=new HemisphereLight();
+  const rig=daylightRig(balcony);
+  try{
+    const lamps=env.root.getObjectsByProperty("name","Balcony downlight");
+    expect(lamps).toHaveLength(2);
+    env.light(0);
+    expect(lamps[0].intensity).toBe(0);
+    env.light(2);
+    expect(lamps[0].intensity).toBeGreaterThan(0);
+    expect(lamps[0].position.y).toBeLessThan(balcony.room.height);
+    applyDaylight(scene,sun,fill,rig,5,0);
+    const sky=scene.background;
+    let disposed=false;
+    sky.addEventListener("dispose",()=>disposed=true);
+    applyDaylight(scene,sun,fill,rig,5,2);
+    expect(disposed).toBe(true);
+    const zenith = (sky.image.height-1)*sky.image.width*4;
+    expect(scene.background.image.data[zenith]).toBeLessThan(sky.image.data[zenith]);
+  }finally{env.dispose();scene.background?.dispose()}
+});
+
+test("nested kitchen glazing dims at dusk without changing the daytime material",async()=>{
+  const { lightGlazing }=await import("../components/design-studio/v2/daylight");
+  const kitchen=buildKitchen("island",undefined,undefined,true);
+  try {
+    const pane=kitchen.root.getObjectByName("Exposed window glazing");
+    lightGlazing(kitchen.root,"Kitchen",0);
+    const day=pane.material.color.clone();
+    lightGlazing(kitchen.root,"Kitchen",2);
+    expect(pane.material.color.r).toBeLessThan(day.r*.1);
+    expect(pane.material.color.b).toBeGreaterThan(pane.material.color.r);
+    expect(kitchen.root.getObjectByName("Window highlight spill").visible).toBe(false);
+    lightGlazing(kitchen.root,"Kitchen",0);
+    expect(pane.material.color.equals(day)).toBe(true);
+  } finally { kitchen.dispose(); }
+});
+
+test("P4 marks blocked doorways, overlapping cabinets and unsupported fixtures",async()=>{
+  const space=structuredClone(balcony);
+  expect(inspectLayout(space)).toEqual([]);
+  space.doors=[{x:0,z:1.05,width:.85,depth:.1,height:2}];
+  expect(edgeConflicts(space).map(r=>r.edge)).toEqual(["Front"]);
+  space.room.parts.push(
+    {kind:"cabinet",width:.5,depth:.6,height:.8,x:0,z:-.75,y:0},
+    {kind:"fixture",width:.3,depth:.3,height:.5,x:0,z:.89,y:.12},
+    {kind:"appliance",width:.3,depth:.3,height:.5,x:1,z:0,y:.01});
+  const warnings=inspectLayout(space).join(" ");
+  expect(warnings).toContain("overlaps wall");
+  expect(warnings).toContain("120 mm");
+  expect(warnings).toContain("obstructs doorway");
+  const aligned=alignFloor(space);
+  expect(aligned.adjusted).toEqual([6]);
+  expect(aligned.space.room.parts[5].y).toBe(0);
+  expect(space.room.parts[5].y).toBe(.01);
+  expect(alignFloor(aligned.space).adjusted).toEqual([]);
+  space.room.parts.splice(3);
+  const resized=resizeSpace(space,6,3,3);
+  expect(resized.doors[0].width).toBeCloseTo(.85*6/4.8);
+  expect(decode(JSON.stringify(fromSpace(resized))).space.doors).toEqual(resized.doors);
+});
+
+test("P4 inspects real batched geometry, mounts and glass across all profiles",async()=>{
+  const scene=new Scene(),node={},picks=[];
+  const product=catalog(balcony)[0];
+  const nodes=new Map([[product.id,node]]);
+  for(const style of [0,1,2,3,4])for(const mount of [0,1]){
+    node.choice=[style,1,"#ffffff",mount,100,65,30];
+    replaceRailing(scene,balcony.room,node,picks,product.id,node.choice);
+    expect(inspectMeshes([product],nodes,balcony)).toEqual([]);
+    node.group.position.z+=.2;
+    expect(inspectMeshes([product],nodes,balcony).join(" ")).toContain("misaligned");
+    node.group.position.z-=.2;
+    if(style===3){
+      const glass=node.meshes.find(m=>m.material===node.glass);
+      glass.geometry.translate(.04,0,0);
+      expect(inspectMeshes([product],nodes,balcony).join(" ")).toContain("intersecting");
+      node.meshes=node.meshes.filter(m=>m!==glass);
+      expect(inspectMeshes([product],nodes,balcony).join(" ")).toContain("missing");
+      node.meshes.push(glass);
+    }
+  }
+  node.meshes.forEach(mesh=>mesh.geometry.dispose());
+  [node.mat,node.glass,...node.trim].forEach(m=>m.dispose());
+});
+
+test("P4 six review cameras and pixel checks distinguish blank, dark and clipped views",async()=>{
+  const box=new Box3(new Vector3(-1,0,1),new Vector3(1,1.1,1.1));
+  const cameras=reviewViews.map(v=>reviewCamera(v,balcony,box));
+  expect(new Set(cameras.map(c=>c.position.toArray().join())).size).toBe(6);
+  expect(cameras[1].isOrthographicCamera).toBe(true);
+  const pixels=(values)=>new Uint8Array(values.flatMap(v=>[v,v,v,255]));
+  expect(inspectPixels(pixels([50,50]))).toContain("detail");
+  expect(inspectPixels(pixels([255,255,255,90]))).toContain("highlights");
+  expect(inspectPixels(pixels([2,4,8,110]))).toContain("shadow");
+  expect(inspectPixels(pixels([10,80,130,175]))).toBe("");
 });

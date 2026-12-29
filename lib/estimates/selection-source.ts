@@ -44,7 +44,7 @@ function replay(events: SessionEvent[], membership: Membership[]) {
 }
 
 export async function getSelectionSource({ client, vendor }: VendorContext, sessionId: string) {
-  const sessionQuery = () => client.from("sessions").select("id,title,customer_name,status,selection_version")
+  const sessionQuery = () => client.from("sessions").select("*")
     .eq("vendor_id", vendor.id).eq("id", sessionId).maybeSingle();
 
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -65,7 +65,9 @@ export async function getSelectionSource({ client, vendor }: VendorContext, sess
     if (last.error) throw new Error(last.error.message);
     if (!last.data) return null;
     if (first.data.selection_version !== last.data.selection_version) continue;
-    const session = last.data as Pick<CustomerSession, "id" | "title" | "customer_name" | "status"> & { selection_version: number };
+    const { id, title, customer_name, status, selection_version, railing_plan } = last.data;
+    const session = { id, title, customer_name, status, selection_version, railing_plan } as
+      Pick<CustomerSession, "railing_plan" | "id" | "title" | "customer_name" | "status"> & { selection_version: number };
     return {
       session, membership, ...replay(events, membership),
       notes: events.filter(({ event_type }) => event_type === "note_added").reverse(),

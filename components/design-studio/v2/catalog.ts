@@ -1,3 +1,4 @@
+import { footprint,runFor } from "../../../lib/kitchen-rendering/footprint";
 import { spaceSchema, type Space } from "@/lib/kitchen-rendering/space";
 import {
   catalogueReferenceSchema,
@@ -52,6 +53,8 @@ const stone = [
 ];
 const metals = ["Steel", "Brass", "Graphite"].map((label, i) => ({
   ...wallFinish,
+  category: "Metal",
+  source: "Procedural metal",
   id: label,
   label,
   tint: ["#dedbd5", "#d6ad65", "#484849"][i],
@@ -174,7 +177,7 @@ export function catalog(space?: Space): Product[] {
     ];
   const { room } = space;
   const list = space.edges.map((edge) => {
-    const length = ["Front", "Back"].includes(edge) ? room.width : room.depth;
+    const length = runFor(room,edge).length;
     return product(
       "rail" + edge,
       edge + " railing",
@@ -188,7 +191,7 @@ export function catalog(space?: Space): Product[] {
       "floor",
       "Floor",
       floorOptions,
-      Math.round(room.width * room.depth * 1400),
+      Math.round(footprint(room).area * 1400),
     ),
   );
   room.parts.forEach((part, i) => {
@@ -289,7 +292,7 @@ export function decode(raw: string): Project {
   const data = z
     .object({
       name: z.string().max(60),
-      items: z.array(choice).max(95),
+      items: z.array(choice).max(99),
       space: spaceSchema.optional(),
       supplier: z
         .record(z.string().regex(/^[a-z]+[0-9]*$/), supplierSchema)

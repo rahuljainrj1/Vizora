@@ -1,3 +1,5 @@
+import { railGroup, railGroups } from "./railing.mjs";
+import { isRailingShowroom } from "@/lib/showroom";
 import type { VendorContext } from "@/lib/supabase/auth";
 import { signStorageObjects } from "@/lib/supabase/server";
 import { categorySurfaces } from "./model.mjs";
@@ -8,6 +10,7 @@ export function checked<T>({ data, error }: { data: T; error: { message: string 
   return data;
 }
 
+const productFields = "id,source_document_id,name,sku,brand,manufacturer,collection,description,material_type,finish_color,status,updated_at,category_id,catalogue_attributes";
 export const pageSize = 24;
 export async function catalogueProducts({ client, vendor }: VendorContext, filters: {
   offset?: number; status?: "active" | "archived"; category?: string; brand?: string;
@@ -18,11 +21,13 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
   const surface = filters.surface;
   const offset = filters.offset ?? 0;
   let query = client.from("products")
-    .select("id,source_document_id,name,sku,brand,manufacturer,collection,description,material_type,finish_color,status,updated_at,category_id,catalogue_attributes", { count: "exact" })
+    .select(productFields, { count: "exact" })
     .eq("vendor_id", vendor.id);
   if (filters.productId) query = query.eq("id", filters.productId);
   if (filters.status) query = query.eq("status", filters.status);
-  if (filters.category) query = query.eq("category_id", filters.category);
+  const group = filters.category?.startsWith("rail:") ? filters.category.slice(5) : null;
+  const dedicated = isRailingShowroom(vendor.business_category);
+  if (filters.category && !group) query = query.eq("category_id", filters.category);
   if (filters.brand) query = query.eq("brand", filters.brand);
   if (filters.material) query = query.eq("material_type", filters.material);
   if (surface) {
@@ -36,16 +41,41 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
     query = query.or(["name", "sku", "brand", "material_type", "finish_color", "catalogue_attributes->>colour"]
       .map(column => column + '.ilike."%' + search + '%"').join(","));
   }
-  const [categoryResponse, response] = await Promise.all([
-    categoryRequest,
-    query.order("updated_at", { ascending: false }).order("id").range(offset, offset + pageSize - 1),
-  ]);
-  const categories = checked(categoryResponse) ?? [];
+  // Classify before pagination so matching items on later pages remain discoverable.
+  // Fetch only identifiers and classification fields for the group filter.
+  const categories = checked(await categoryRequest) ?? [];
+  const byCategory = new Map(categories.map(c => [c.id, c.name]));
+  const showGroups = dedicated || !vendor.business_category || vendor.business_category === "Multi-category" || !!group;
   const compatibleCategories = surface
     ? categories.filter(category => categorySurfaces(category.name).includes(surface))
-    : categories;
+    : filters.studio || !showGroups ? categories : [
+      ...railGroups.map(name => ({ id: "rail:" + name, name: dedicated || name === "Railing systems" ? name : "Railing · " + name })),
+      ...categories,
+    ];
+  let matching: string[] | undefined;
+  if (group) {
+    matching = [];
+    const lookup = query.select("id,name,sku,category_id,parentSku:catalogue_attributes->>parentSku,productType:catalogue_attributes->>productType,subcategory:catalogue_attributes->>subcategory,sourceCategory:catalogue_attributes->>category")
+      .order("updated_at", { ascending: false }).order("id");
+    for (let start = 0; ; start += 250) {
+      const batch = checked(await lookup.range(start, start + 249)) ?? [];
+      for (const row of batch) {
+        if (railGroup({ ...row, category: byCategory.get(row.category_id),
+          catalogue_attributes: { ...row, category: row.sourceCategory } }, dedicated) === group) matching.push(row.id);
+      }
+      if (batch.length < 250) break;
+    }
+    const page = matching.slice(offset, offset + pageSize);
+    if (!page.length) return { products: [], count: matching.length, categories: compatibleCategories };
+    query = client.from("products")
+      .select(productFields, { count: "exact" })
+      .eq("vendor_id", vendor.id).in("id", page);
+  }
+  const start = matching ? 0 : offset;
+  const response = await query.order("updated_at", { ascending: false }).order("id").range(start, start + pageSize - 1);
   const products = checked(response) ?? [];
-  if (!products.length) return { products: [], count: response.count ?? 0, categories: compatibleCategories };
+  const count = matching?.length ?? response.count ?? 0;
+  if (!products.length) return { products: [], count, categories: compatibleCategories };
   const ids = products.map(row => row.id);
   const [assetResult, variantsResult] = await Promise.all([
     client.from("product_images").select("id,product_id,storage_path,asset_type,asset_metadata,is_primary")
@@ -82,7 +112,7 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
   const variants = checked(variantsResult) ?? [];
   const urls = await signStorageObjects(client, "product-images", vendor.id, assets.map(asset => asset.storage_path));
   return {
-    count: response.count ?? 0,
+    count,
     categories: compatibleCategories,
     products: products.map(product => {
       const category = categories.find(item => item.id === product.category_id)?.name ?? null;
@@ -91,7 +121,7 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
         parentProduct: parents?.length===1 ? parents[0] : undefined,
         spareParts: spareParts ?? [],
         status: product.status as CatalogueProduct["status"],
-        category,
+        category: filters.studio || !showGroups ? category : railGroup({ ...product, category }, dedicated) ?? category,
         compatibleSurfaces: categorySurfaces(category ?? ""),
         variants: variants.filter(variant => variant.product_id === product.id),
         assets: assets.filter(asset => asset.product_id === product.id).map(asset => ({

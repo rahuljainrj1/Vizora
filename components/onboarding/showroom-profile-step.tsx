@@ -1,8 +1,11 @@
 "use client";
 
+import { showroomOptions, suggestedSpace } from "@/lib/showroom";
 import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { spaces, type Space } from "@/lib/kitchen-rendering/space";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
@@ -15,18 +18,21 @@ const fields = [
   { name: "email", label: "Business email", type: "email", autoComplete: "email", placeholder: "hello@showroom.com" },
   { name: "phone", label: "Contact number", type: "tel", autoComplete: "tel", placeholder: "+91 98765 43210" },
   { name: "website", label: "Website", type: "url", autoComplete: "url", placeholder: "https://yourshowroom.com" },
-  { name: "businessCategory", label: "Business category", placeholder: "Kitchen and bath showroom" },
   { name: "address", label: "Business address", autoComplete: "street-address", placeholder: "Street address", wide: true },
   { name: "city", label: "City", autoComplete: "address-level2" },
   { name: "state", label: "State", autoComplete: "address-level1" },
   { name: "country", label: "Country", autoComplete: "country-name" },
 ] as const;
 
-export function ShowroomProfileStep({ vendor, busy, onSave }: {
+export function ShowroomProfileStep({ vendor, busy, onSave, startingSpace }: {
+  startingSpace?: Space["type"];
   vendor: Vendor;
   busy: boolean;
   onSave: (profile: Record<string, FormDataEntryValue>, exit: boolean) => Promise<void>;
 }) {
+  const [industry, setIndustry] = useState(vendor.business_category ?? "");
+  const [room, setRoom] = useState<string>(startingSpace ?? suggestedSpace(industry));
+  const [pickedRoom, setPickedRoom] = useState(Boolean(startingSpace));
   const router = useRouter();
   const [logo, setLogo] = useState(vendor.logo_url);
   const [uploading, setUploading] = useState(false);
@@ -41,7 +47,6 @@ export function ShowroomProfileStep({ vendor, busy, onSave }: {
     city: vendor.city,
     state: vendor.state,
     country: vendor.country,
-    businessCategory: vendor.business_category,
   };
 
   async function upload(file: File) {
@@ -96,6 +101,23 @@ export function ShowroomProfileStep({ vendor, busy, onSave }: {
 
   return <form onSubmit={submit} className="grid gap-(--vizora-section-gap)" aria-busy={busy || uploading}>
     {renderFields(fields.slice(0, 1))}
+    <div className="grid min-w-0 gap-2">
+      <p className="text-detail font-semibold">Showroom type</p>
+      <OptionSelect label="Showroom type" placeholder="Choose your showroom type" value={industry}
+        options={showroomOptions(vendor.business_category)} disabled={busy || uploading}
+        onValueChange={value => {
+          setIndustry(value);
+          if (!pickedRoom) setRoom(suggestedSpace(value));
+        }} />
+      <input type="hidden" name="businessCategory" value={industry} />
+    </div>
+    <div className="grid min-w-0 gap-2">
+      <p className="text-detail font-semibold">Which space should Design Studio open first?</p>
+      <OptionSelect label="Starting space" value={room} onValueChange={value => { setPickedRoom(true); setRoom(value); }}
+        options={spaces.map(value => ({ value, label: value }))} disabled={busy || uploading} className="w-full" />
+      <input type="hidden" name="startingSpace" value={room} />
+      <p className="text-caption text-muted">This sets the default for Design Studio 2.0. Switch rooms anytime in My space. Saved designs open as usual.</p>
+    </div>
     <details className="min-w-0" onInvalidCapture={event => { event.currentTarget.open = true; }}>
       <summary className="min-h-11 cursor-pointer py-2 text-detail font-semibold">Logo and business details (optional)</summary>
       <div className="grid gap-4">

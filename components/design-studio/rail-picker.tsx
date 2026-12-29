@@ -11,8 +11,9 @@ export type Rail = {id:string; sku:string; name:string; parent:string|null; supp
 type Inventory = {products:Rail[];pending:number};
 type Code = keyof typeof systems;
 export function linkedRail(product:Rail) {
-  const code = (Object.keys(systems) as Code[]).find(key => key===product.sku ||
-    (product.parent===key && systems[key].parts.includes(product.sku)));
+  const code = (Object.keys(systems) as Code[]).find(key =>
+    product.documentId && systems[key].supplier === product.supplier.trim().toUpperCase() &&
+    (key === product.sku || (product.parent === key && systems[key].parts.includes(product.sku))));
   return {
     railProduct:{id:product.id, sku:product.sku, documentId:product.documentId, photoOnly:!code},
     railing:code, spare:code && product.sku!==code ? product.sku : undefined, camera:"main" as const,
@@ -38,7 +39,7 @@ export function RailPicker({inventory,design,change}:{inventory:Inventory|null|u
   const {products,pending}=inventory;
   const current=products.find(p=>p.id===design.railProduct?.id);
   const parent=current?.parent ?? current?.sku;
-  const family=parent ? products.filter(p=>p.documentId===current?.documentId && (p.parent===parent || p.sku===parent)) : [];
+  const family=parent && current?.documentId ? products.filter(p=>p.documentId===current.documentId && p.supplier===current.supplier && (p.parent===parent || p.sku===parent)) : [];
   const matches=products.filter(row=>[row.name,row.sku,row.supplier].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   function pick(id:string){
     const option=products.find(row=>row.id===id);

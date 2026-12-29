@@ -180,7 +180,7 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
       <header className="vizora-page-heading vizora-page-gutter py-(--vizora-page-top)">
         <div>
           <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{heading}</h2>
-          <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Explore and refine saved kitchen concepts.</p>
+          <p className="mt-1 text-detail text-body">Explore and refine saved kitchen concepts.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/design-studio/v2" className={btnSecondary}>Design Studio 2.0</Link>
@@ -199,9 +199,9 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
               {matches.length} {matches.length === 1 ? "design" : "designs"}
             </span>
             <div className="flex items-center gap-2">
-              <input ref={search} type="search" aria-label="Search designs" maxLength={120} value={query} placeholder="Search designs..."
+              <Input ref={search} type="search" aria-label="Search designs" maxLength={120} value={query} placeholder="Search designs..."
                 onChange={event => setQuery(event.target.value)}
-                className="vizora-control min-h-(--vizora-compact-size) min-w-0 w-full sm:w-[190px] rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)]" />
+                className="desktop:w-60" />
               <div role="group" aria-label="Design view" className="flex shrink-0 gap-0.5">
                 {([["table", "List view", List], ["grid", "Grid view", Grid2X2]] as const).map(([value, label, Icon]) =>
                   <button key={value} type="button" aria-label={label} aria-pressed={layout === value} onClick={() => setLayout(value)}

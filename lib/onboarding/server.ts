@@ -1,9 +1,12 @@
+import { suggestedSpace } from "@/lib/showroom";
+import { spaces } from "@/lib/kitchen-rendering/space";
 import { z } from "zod";
 import { setupSteps, setupTransition, type Onboarding, type SetupFacts } from "./model";
 import { vendorProfileColumns, vendorSchema } from "@/lib/schemas/vendor";
 import { VendorAccessError, type VendorContext } from "@/lib/supabase/auth";
 
 const profileSchema = vendorSchema.omit({ brandColor: true, contactName: true }).extend({
+  startingSpace: z.enum(spaces).optional(),
   website: z.url({ protocol: /^https?$/ }).max(300).or(z.literal("")).optional(),
 });
 
@@ -43,11 +46,12 @@ export async function saveSetup(context: VendorContext, input: SetupAction): Pro
   let profile;
   if (input.action === "profile") {
     profile = vendorProfileColumns({ ...input.profile, brandColor: vendor.brand_color, contactName: vendor.contact_name ?? undefined });
-    if (state.steps.profile.status === "completed" &&
+    const startingSpace = input.profile.startingSpace ?? state.startingSpace ?? suggestedSpace(input.profile.businessCategory);
+    if (state.startingSpace === startingSpace && state.steps.profile.status === "completed" &&
       Object.entries(profile).every(([key, value]) => vendor[key as keyof typeof vendor] === value)) {
       return state;
     }
-    updated = setupTransition(state, "profile", "completed", now);
+    updated = setupTransition({ ...state, startingSpace }, "profile", "completed", now);
   } else {
     if (state.steps.profile.status !== "completed") {
       throw new VendorAccessError("Save your showroom profile to continue.", 422);

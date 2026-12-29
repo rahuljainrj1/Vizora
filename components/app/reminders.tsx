@@ -28,6 +28,8 @@ type Feed = {
   now: Date;
   enabled: boolean;
   failed: boolean;
+  retryFeed: () => void;
+  refreshing: boolean;
   compose: (target: FollowUpTarget) => void;
   edit: (target: Target) => void;
 };
@@ -53,7 +55,8 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
     queryFn: ({signal}) => workspaceFetch<Reminder[]>(scope, path, {signal, cache:"no-store"}),
     refetchInterval: state => state.state.error instanceof ApiError && state.state.error.status === 501 ? false : 60000,
     refetchOnWindowFocus: "always",
-    retry: false,
+    retry: (count, error) => count < 1 && (error instanceof TypeError ||
+      (error instanceof ApiError && [429, 502, 503, 504].includes(error.status))),
   });
   const unavailable = query.error instanceof ApiError && query.error.status === 501;
   const rows = query.data ?? [];
@@ -71,7 +74,8 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   }, [query.data, query.dataUpdatedAt, query.isError, pushToast]);
 
   return <Context.Provider value={{rows, now:new Date(query.dataUpdatedAt), enabled:!!query.data && !query.isError,
-    failed:query.isError && !unavailable, edit, compose}}>
+    failed:query.isError && !unavailable, edit, compose,
+    retryFeed: () => void query.refetch({ cancelRefetch: false }), refreshing: query.isFetching}}>
     {children}
     {draft && <FollowUpComposer target={draft} close={() => compose(null)} />}
     {target && <ReminderEditor target={target} close={() => edit(null)} />}
@@ -171,10 +175,20 @@ export function ReminderActions({ row }: {row: Reminder}) {
   </div>;
 }
 
+export function ReminderRecovery() {
+  const { retryFeed, refreshing } = useReminders();
+  return <div role="alert" className="flex flex-wrap items-center gap-3 text-detail">
+    <span className="text-danger">Couldn’t refresh scheduled follow-ups.</span>
+    <Button type="button" variant="outline" size="compact" disabled={refreshing} onClick={retryFeed}>
+      {refreshing ? "Retrying…" : "Try again"}
+    </Button>
+  </div>;
+}
+
 export function SessionReminder({ id, name }: {id:string; name:string}) {
   const {rows,enabled,edit,now,failed} = useReminders();
   const row = rows.find(item=>item.session_id===id);
-  if (failed) return <p role="alert" className="text-detail text-danger">Scheduled follow-ups unavailable.</p>;
+  if (failed) return <ReminderRecovery />;
   if (!enabled) return null;
   return <section className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-hairline bg-surface-soft p-4">
     <div className="grid min-w-0 gap-1 text-detail [overflow-wrap:anywhere]">

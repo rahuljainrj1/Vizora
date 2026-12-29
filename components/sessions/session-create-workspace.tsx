@@ -39,6 +39,9 @@ import { useWorkspaceRole } from "@/components/app/workspace-role-context";
 import { apiFetch } from "@/lib/client-api";
 import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
 import { sessionCreateSchema } from "@/lib/schemas/session";
+import { RailingPlanner, withParts } from "./railing-planner";
+import { quantity, planSchema, totals, type Plan } from "@/lib/railing-plan";
+import { railingPrice, railGroup, rateSummary } from "@/lib/catalogue/railing.mjs";
 import type { BootstrapData, Catalog, CustomerSession, ProductWithImages } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -77,13 +80,14 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-export function SessionCreateWorkspace({ initialCatalogId }: { initialCatalogId?: string } = {}) {
+type StudioProps = {studioPlan?: Plan; exitStudioPlan?: ()=>void};
+export function SessionCreateWorkspace({ initialCatalogId, studioPlan, exitStudioPlan }: StudioProps & { initialCatalogId?: string } = {}) {
   const { data = null, error: loadError, isLoading, refetch } = useBootstrapQuery();
   const error =
     loadError instanceof Error ? loadError.message : loadError ? "Load failed" : null;
 
   if (!initialCatalogId) {
-    return <SessionCreateForm data={data ?? { products: [], catalogs: [] }} loading={!data}
+    return <SessionCreateForm studioPlan={studioPlan} exitStudioPlan={exitStudioPlan} data={data ?? { products: [], catalogs: [] }} loading={!data}
       loadError={error} retry={() => void refetch()} />;
   }
   if (isLoading) return <WorkspaceLoading />;
@@ -110,7 +114,7 @@ export function SessionCreateWorkspace({ initialCatalogId }: { initialCatalogId?
   return <SessionCreateForm data={data} initialCatalog={initialCatalog} />;
 }
 
-function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: {
+function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, studioPlan, exitStudioPlan }: StudioProps & {
   data: Pick<BootstrapData, "products" | "catalogs">;
   initialCatalog?: Catalog;
   loading?: boolean;
@@ -133,6 +137,7 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
   const [picking, setPicking] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const [selection, setSelectedIds] = useState<string[] | null>(() => {
+    if (studioPlan) return [];
     if (initialCatalog) {
       const availableIds = new Set(data.products.map(product => product.id));
       return catalogProductIds(initialCatalog).filter(id => availableIds.has(id));
@@ -155,10 +160,13 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
         .filter((product): product is ProductWithImages => Boolean(product)),
     [productById, selectedIds],
   );
+  const [measurements, setMeasurements] = useState<Plan | null>(studioPlan ?? null);
+  const [preview,setPreview] = useState(!!studioPlan);
+  const plan = measurements ? withParts(measurements, selectedProducts) : null;
   const visibleProducts = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return data.products.filter((product) =>
-      [product.sku, product.name, product.category?.name ?? "", product.tags.join(" ")]
+      [product.sku, product.name, railGroup(product), product.category?.name, product.tags.join(" "), ...product.options.map(o => o.label)]
         .join(" ")
         .toLowerCase()
         .includes(normalized),
@@ -203,7 +211,12 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
   async function createSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading || busy) return;
+    if (plan && !planSchema.safeParse(plan).success) {
+      setActionError("Check the railing plan. Enter positive lengths, openings smaller than each run and whole component counts. Limit the plan to 100 products.");
+      return;
+    }
     const parsed = sessionCreateSchema.safeParse({
+      railingPlan: plan ?? undefined,
       title,
       publish: (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "publish",
       customerName,
@@ -214,6 +227,9 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
       productIds: selectedIds,
     });
     if (!parsed.success) {
+      if (parsed.error.issues.some(issue => issue.path[0] === "railingPlan")) {
+        setActionError("Check the selected products and finishes before saving this plan.");
+      }
       const fieldErrors = parsed.error.flatten().fieldErrors;
       setErrors({
         title: fieldErrors.title?.[0],
@@ -249,6 +265,8 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
   function resetWorkspace() {
     setActionError(null);
     setErrors({});
+    setMeasurements(studioPlan ?? null);
+    setPreview(!!studioPlan);
     setTitle("Showroom follow-up");
     setCustomerName("");
     setCustomerEmail("");
@@ -258,7 +276,7 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
     setQuery("");
     setPicking(false);
     setSelectedIds(
-      data.products.filter((product) => product.featured).map((product) => product.id),
+      studioPlan ? [] : data.products.filter((product) => product.featured).map((product) => product.id),
     );
     setCreated(null);
   }
@@ -267,9 +285,13 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
     ? encodeURIComponent(`Here is your Vizora showroom session: ${created.url}`)
     : "";
 
+  const fallbackNotice = created && plan && !created.session.railing_plan
+    ? <p role="status" className="text-detail">Measurements saved as internal sales notes. Enter quantities manually in estimates until the railing plan migration is applied.</p>
+    : null;
   if (created && !created.url) {
     return (
       <Shell>
+      {exitStudioPlan && <button type="button" className={cn(btnSecondary,"self-start m-2")} onClick={exitStudioPlan}>Back to 3D room</button>}
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto grid w-full max-w-lg gap-3 p-4 sm:p-6">
             <section className={cn(card, cardShadow, "grid gap-3 p-5")}>
@@ -277,6 +299,7 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
               <h2 className="break-words text-h3 font-semibold leading-tight tracking-[-0.02em] text-[var(--ink-primary)]">{created.session.title}</h2>
               <p className="text-caption text-[var(--ink-secondary)]">Public access is unpublished. You can publish a customer link from session details.</p>
             </section>
+            {fallbackNotice}
             <Link href={`/sessions?session=${created.session.id}`} className={btnAccent}>Open session details</Link>
             <button type="button" className={btnSecondary} onClick={resetWorkspace}>Create another session</button>
           </div>
@@ -289,8 +312,10 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
     const url = created.url;
     return (
       <Shell>
+      {exitStudioPlan && <button type="button" className={cn(btnSecondary,"self-start m-2")} onClick={exitStudioPlan}>Back to 3D room</button>}
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto grid w-full max-w-lg gap-3 p-4 sm:p-6">
+            {fallbackNotice}
             <SessionReadyCard
               created={{ ...created, url }}
               copied={copiedKey === "created-session-link"}
@@ -311,10 +336,24 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
 
   return (
     <Shell>
+      {exitStudioPlan && <button type="button" className={cn(btnSecondary,"self-start m-2")} onClick={exitStudioPlan}>Back to 3D room</button>}
+      {preview && plan ? <div className="min-h-0 flex-1 overflow-auto">
+        <div className={cn("mx-auto grid max-w-7xl items-start gap-5 pb-8 lg:grid-cols-2",gutter)}>
+          <div className="grid min-w-0 gap-4 lg:sticky lg:top-0 lg:max-h-[80dvh] lg:overflow-auto">
+            <h2 className="text-h2 font-semibold">Design Studio 2.0 · Railing plan</h2>
+            {studioPlan && <p className="text-detail text-body">Check starting dimensions on site. This draft stays separate from later room edits.</p>}
+            <button type="button" className={btnSecondary} onClick={()=>setPreview(false)}>Continue to session</button>
+            {loadError ? <button onClick={retry}>Inventory unavailable. Retry</button> : loading ? "Loading inventory…" : null}
+            <RailReview plan={plan} products={selectedProducts}/>
+          </div>
+          <RailingPlanner plan={plan} change={value=>{setMeasurements(value); if(!value)setPreview(false)}} products={data.products}
+              selected={selectedProducts} add={toggleProduct} openPicker={openPicker} />
+        </div>
+      </div> : <>
       <header className={cn("vizora-page-heading shrink-0 py-(--vizora-page-top)", gutter)}>
         <div>
           <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Create session</h2>
-          <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Pick products for a customer and share a session link.</p>
+          <p className="mt-1 text-detail text-body">Pick products for a customer and share a session link.</p>
         </div>
         <Link href="/sessions" className={btnSecondary}>View sessions</Link>
       </header>
@@ -382,6 +421,10 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
               </div>
             </section>
 
+            {plan && <button type="button" className={btnSecondary} onClick={()=>setPreview(true)}>Review railing in Design Studio 2.0</button>}
+            <RailingPlanner plan={plan} change={setMeasurements} products={data.products}
+              selected={selectedProducts} add={toggleProduct} openPicker={openPicker} />
+
             <section aria-labelledby="session-product-heading" className={cn(card, "overflow-hidden")}>
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
                 <div className="flex items-center gap-2">
@@ -413,7 +456,7 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-caption font-semibold tabular-nums uppercase tracking-[0.08em] text-[var(--ink-muted)]">{product.sku}</p>
                         <p className="truncate text-caption font-semibold text-[var(--ink-primary)]">{product.name}</p>
-                        <p className="truncate text-caption text-[var(--ink-secondary)]">{product.finish_color || product.category?.name || "On request"}</p>
+                        <p className="break-words text-caption text-[var(--ink-secondary)]">{[railGroup(product) || product.finish_color || product.category?.name, rateSummary(product)].filter(Boolean).join(" · ") || "On request"}</p>
                       </div>
                       <button type="button" aria-label={`Remove ${product.name}`} onClick={() => toggleProduct(product.id)}
                         className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring">
@@ -446,6 +489,10 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
                 <div className="min-w-0"><dt className="text-caption text-[var(--ink-muted)]">Project</dt><dd className="mt-0.5 break-words text-caption font-medium text-[var(--ink-primary)]">{title.trim() || "—"}</dd></div>
                 <div className="min-w-0"><dt className="text-caption text-[var(--ink-muted)]">Customer</dt><dd className="mt-0.5 break-words text-caption font-medium text-[var(--ink-primary)]">{customerName.trim() || "—"}</dd></div>
                 <div className="min-w-0"><dt className="text-caption text-[var(--ink-muted)]">Products</dt><dd className="mt-0.5 text-caption font-medium tabular-nums text-[var(--ink-primary)]">{selectedProducts.length}</dd></div>
+                {plan && planSchema.safeParse(plan).success && <div>
+                  <dt className="text-caption text-body">{plan.location} · {plan.system}</dt>
+                  <dd className="text-detail font-semibold">{+totals(plan).metres.toFixed(4)} m / {+totals(plan).feet.toFixed(4)} ft</dd>
+                </div>}
               </dl>
               <div className="grid gap-2 border-t border-[var(--border-rule)] pt-3">
                 <button type="submit" value="publish" form="session-create-form" disabled={busy || loading}
@@ -462,6 +509,7 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
         </div>
       </div>
 
+      </>}
       <Sheet open={picking} onOpenChange={setPicking}>
         <SheetContent side="right"
           className="flex h-dvh w-full max-w-none flex-col gap-0 border-0 bg-[var(--bg-page)] p-0 text-reading text-[var(--ink-dashboard)] min-[481px]:w-[min(var(--vizora-detail-drawer-max),90vw)] sm:max-w-none"
@@ -481,13 +529,13 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
               </span>
             </div>
             <SheetTitle className="mt-3 text-reading font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Add products</SheetTitle>
-            <SheetDescription className="mt-0.5 text-caption text-[var(--ink-secondary)]">Search the catalogue and select products for this session.</SheetDescription>
+            <SheetDescription className="mt-1 text-detail text-body">Search the catalogue and select products for this session.</SheetDescription>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <div className="relative min-w-0 flex-1 basis-40">
                 <label htmlFor="session-product-search" className="sr-only">Search products</label>
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--ink-muted)]" aria-hidden="true" />
                 <Input id="session-product-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search products or SKU" className={"rounded-(--vizora-radius-chip) pl-9"} />
+                  placeholder="Search products or SKU" className={"rounded-control pl-9"} />
               </div>
               {visibleProducts.length > 0 && <button type="button" className={btnChip} onClick={selectVisibleProducts}>Select results</button>}
               <button type="button" className={btnChip} disabled={!selectedIds.length} onClick={clearSelection}>Clear</button>
@@ -511,19 +559,19 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry }: 
                             : "border-[var(--border-card)] bg-[var(--bg-surface)] hover:border-[var(--border-input)]",
                         )}>
                         {image ? (
-                          <img src={image.public_url} alt="" loading="lazy" className="size-14 rounded-lg border border-[var(--border-card)] object-cover" />
+                          <img src={image.public_url} alt="" loading="lazy" className="size-14 rounded-control object-cover" />
                         ) : (
-                          <span className="grid size-14 place-items-center rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-muted)]">
+                          <span className="grid size-14 place-items-center rounded-control bg-[var(--bg-avatar)] text-[var(--ink-muted)]">
                             <PackageOpen className="size-5" aria-hidden="true" />
                           </span>
                         )}
                         <span className="min-w-0">
                           <span className="block truncate text-caption font-semibold tabular-nums uppercase tracking-[0.08em] text-[var(--ink-muted)]">{product.sku}</span>
                           <span className="mt-0.5 block truncate text-caption font-semibold text-[var(--ink-primary)]">{product.name}</span>
-                          <span className="mt-0.5 block truncate text-caption text-[var(--ink-secondary)]">{product.finish_color || product.category?.name || "On request"}</span>
+                          <span className="mt-0.5 block break-words text-caption text-[var(--ink-secondary)]">{[railGroup(product) || product.finish_color || product.category?.name, rateSummary(product)].filter(Boolean).join(" · ") || "On request"}</span>
                         </span>
-                        <span aria-hidden="true" className={cn("grid size-8 place-items-center rounded-full border",
-                          selected ? "border-[var(--accent-tan)] bg-[var(--accent-tan)] text-white" : "border-[var(--border-input)] text-[var(--ink-muted)]")}>
+                        <span aria-hidden="true" className={cn("grid size-8 place-items-center rounded-control",
+                          selected ? "bg-accent text-accent-foreground" : "text-muted")}>
                           {selected ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
                         </span>
                       </button>
@@ -613,10 +661,55 @@ function ProductThumb({ product }: { product: ProductWithImages }) {
   const image = product.images.find((item) => item.is_primary) ?? product.images[0];
   if (!image) {
     return (
-      <span className="grid size-11 shrink-0 place-items-center rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-muted)]">
+      <span className="grid size-11 shrink-0 place-items-center rounded-control bg-[var(--bg-avatar)] text-[var(--ink-muted)]">
         <PackageOpen className="size-4" aria-hidden="true" />
       </span>
     );
   }
-  return <img src={image.public_url} alt="" loading="lazy" className="size-11 shrink-0 rounded-lg border border-[var(--border-card)] object-cover" />;
+  return <img src={image.public_url} alt="" loading="lazy" className="size-11 shrink-0 rounded-control object-cover" />;
+}
+
+function RailReview({plan, products}: {plan:Plan; products:ProductWithImages[]}) {
+  if (!planSchema.safeParse(plan).success) return <p role="status">Check run lengths, openings and component counts to preview pricing.</p>;
+  const span = Math.max(...plan.runs.map(r=>Math.hypot(+r.length,+r.rise)));
+  const subtotals = new Map<string,number>();
+  let pending = 0;
+  const rows = products.map((product,i)=>{
+    const part = plan.parts[i];
+    const amount = quantity(plan,part);
+    const {variant,rate,cents} = railingPrice(product,part,amount);
+    if (amount && cents !== null && rate) subtotals.set(rate.currency,(subtotals.get(rate.currency)??0)+cents);
+    else if (amount) pending++;
+    return <li key={product.id} className="flex items-center gap-3 py-2">
+      <ProductThumb product={product}/>
+      <div className="min-w-0 break-words">
+        <strong>{product.name}</strong> · {product.sku}
+        <p>{variant?.label}</p>
+        <p>{amount ? amount+" · "+part.basis : "Reference only"} {amount && (cents===null || !rate ? "· Check finish or rate" : "· "+formatPrice(cents,rate.currency))}</p>
+      </div>
+    </li>;
+  });
+  function formatPrice(cents:number,currency:string) {
+    return new Intl.NumberFormat("en-IN",{style:"currency",currency}).format(cents/100);
+  }
+  return <section className="vizora-panel grid min-w-0 gap-3 p-4 text-detail" aria-label="Measured railing review">
+    <h3 className="font-semibold">{plan.location} · {plan.system} · {plan.mount}</h3>
+    <p className="text-caption">Developed lengths including rise. Shaded ends show deductions only. Opening positions and hardware are unspecified.</p>
+    {plan.runs.map((run,i)=>{
+      const length = Math.hypot(+run.length,+run.rise);
+      return <div key={i} className="break-words">
+        {run.label} · {+(length- +run.opening).toFixed(4)} {plan.unit} net
+        <div className="my-1 h-3 rounded-sm bg-[var(--bg-avatar)]" style={{width:length/span*100+"%"}}>
+          <div className="h-full rounded-sm bg-current" style={{width:(1- +run.opening/length)*100+"%"}}/>
+        </div>
+      </div>;
+    })}
+    <strong>{+totals(plan).metres.toFixed(4)} m / {+totals(plan).feet.toFixed(4)} ft · {plan.ends} ends · {plan.corners} corners</strong>
+    <div aria-live="polite" className="border-t border-hairline pt-3">
+      {subtotals.size ? <strong>{pending ? "Partial subtotal" : "Priced components"} · {Array.from(subtotals,([currency,cents])=>formatPrice(cents,currency)).join(" + ")}</strong> : "Select a component with a matching supplier rate to see pricing."}
+      {pending>0 && <p>Excluded pending a rate check · {pending}</p>}
+      <p className="text-caption">Selected lines only. No room finishes, reference items or added taxes.</p>
+    </div>
+    <ul>{rows}</ul>
+  </section>;
 }

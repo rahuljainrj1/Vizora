@@ -1,3 +1,4 @@
+import { variantRate } from "../catalogue/railing.mjs";
 import type { Resolution, SelectionState } from "./selection";
 import { z } from "zod";
 
@@ -56,7 +57,7 @@ export const saveSchema = z.object({
 export type Pricing = z.infer<typeof pricingSchema>;
 export type LineInput = z.infer<typeof lineInputSchema>;
 export type Variant = { id: string; label: string; sku: string; finish?: string };
-export type ProductSnapshot = { id: string; name: string; sku: string; description: string; finish: string; material?: string; colour?: string; imagePath?: string; variants: Variant[] };
+export type ProductSnapshot = { defaultUnit?: LineInput["unit"]; rate?: NonNullable<ReturnType<typeof variantRate>>; id: string; name: string; sku: string; description: string; finish: string; material?: string; colour?: string; imagePath?: string; variants: Variant[] };
 export type EstimateLine = LineInput & { snapshot: ProductSnapshot | null };
 export type Worksheet = { pricing: Pricing; lines: EstimateLine[] };
 export type Estimate = {
@@ -78,12 +79,28 @@ export type Estimate = {
   totals: ReturnType<typeof calculateEstimate>;
 };
 
-export function newEstimateLine(id: string, snapshot: ProductSnapshot | null, name = ""): EstimateLine {
+const supplierUnits: Record<string, LineInput["unit"]> = {
+  RFT: "Running foot", RMT: "Running metre", SFT: "Square foot", SQFT: "Square foot",
+  SQM: "Square metre", PCS: "Each", PC: "Each", EACH: "Each", SET: "Set",
+};
+
+export function supplierTerms(snapshot: ProductSnapshot, variantId: string | null, currency: string, enteredSku = "") {
+  const variant = snapshot.variants.find(item => item.id === variantId);
+  const rate = variantId === "base" ? snapshot.rate : variantRate(variant?.label ?? "");
+  const unit = (rate && supplierUnits[rate.unit]) || snapshot.defaultUnit || "Each";
+  const sku = variantId === "base" ? snapshot.sku : variant?.sku;
+  const unitPrice = rate && rate.currency === currency && supplierUnits[rate.unit] &&
+    (sku || enteredSku.trim()) && decimalPattern.test(rate.price) ? rate.price : "";
+  return { unit, unitPrice };
+}
+
+export function newEstimateLine(id: string, snapshot: ProductSnapshot | null, name = "", currency = "INR"): EstimateLine {
   return {
     id, productId: snapshot?.id ?? null, name,
     snapshot, variantId: snapshot?.variants.length ? null : "base",
-    enteredSku: "", quantity: "1", unit: snapshot ? "Each" : "Fixed amount",
-    customUnit: "", unitPrice: "", notes: "",
+    enteredSku: "", quantity: "1", customUnit: "", notes: "",
+    ...(snapshot ? supplierTerms(snapshot, snapshot.variants.length ? null : "base", currency) :
+      {unit: "Fixed amount" as const, unitPrice: ""}),
   };
 }
 

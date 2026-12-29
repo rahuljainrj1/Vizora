@@ -63,6 +63,8 @@ export type ProductOption = {
 };
 
 export type Product = {
+  source_document_id?: string | null;
+  status?: string;
   id: string;
   vendor_id: string;
   category_id: string | null;
@@ -112,6 +114,7 @@ export type CatalogSession = {
 };
 
 export type CustomerSession = {
+  railing_plan?: import("./railing-plan").Plan | null;
   follow_up_handled_through?: string | null;
   sale?: import("./sale").Sale | null;
   sale_version?: number;

@@ -2,6 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- Existing product images use private signed URLs. */
 
+import { rateSummary } from "@/lib/catalogue/railing.mjs";
 import { Pagination } from "@/components/ui/pagination";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -14,8 +15,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Boxes, ChevronRight, ClipboardCheck, FileText, Grid2X2, ImageIcon, List, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
-import { Button, buttonVariants, FilterPill } from "@/components/ui/button";
+import { ArrowLeft, Boxes, ChevronRight, FileText, Grid2X2, ImageIcon, List, Pencil, Trash2, X } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -320,21 +321,20 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
         <div className="vizora-page-heading">
           <div className="min-w-0">
             <h2 id="pdf-import-heading" className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">{tab === "review" ? "Review queue" : "PDF imports"}</h2>
-            <p className="mt-0.5 max-w-[52ch] text-caption text-[var(--ink-secondary)]">Track PDF imports and review extracted products before adding them to your library.</p>
           </div>
-          <button type="button" id="catalogue-upload" className={btnAccent} onClick={openUpload}><Upload aria-hidden="true" /> Upload Catalogue</button>
+          <button type="button" id="catalogue-upload" className={btnAccent} onClick={openUpload}>Upload PDF</button>
         </div>
       </header>
       <nav aria-label="PDF import views" className={cn("flex shrink-0 flex-wrap items-center gap-x-6 border-b border-[var(--border-rule)]", gutter)}>
         <button type="button" aria-current={tab === "documents" ? "page" : undefined} onClick={() => go("documents")} className={tabClass(tab === "documents")}>
-          <FileText size={15} aria-hidden="true" /> Uploaded documents
+          Uploaded documents
         </button>
         <button type="button" aria-current={tab === "review" ? "page" : undefined} onClick={() => go("review")} className={tabClass(tab === "review")}>
-          <ClipboardCheck size={15} aria-hidden="true" /> Review queue
+          Review queue
           {!!metrics.data?.pending && tab === "documents" && <span className={cn("rounded-full px-2 py-0.5 text-caption tabular-nums", tone.warn)}>{metrics.data.pending}</span>}
         </button>
         {tab === "review" && <Link href="/products" className="ml-auto inline-flex h-10 items-center gap-1.5 text-caption font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
-          View products <ArrowRight size={14} aria-hidden="true" />
+          View products
         </Link>}
       </nav>
       <div ref={importsScroll} role="region" aria-label={tab === "documents" ? "Import list" : "Review results"} tabIndex={0}
@@ -348,7 +348,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
           <section aria-label="Uploaded documents" className="grid gap-3">
             {jobs.data?.count === 0 && <EmptyState compact title="Upload your first catalogue">
               <p>Choose a searchable or scanned PDF up to 20 MB.</p>
-              <button type="button" className={cn(btnAccent, "mt-4")} onClick={openUpload}><Upload aria-hidden="true" /> Upload a PDF</button>
+              <button type="button" className={cn(btnAccent, "mt-4")} onClick={openUpload}>Upload PDF</button>
             </EmptyState>}
             {!!jobs.data?.count && <>
               <p role="status" className="text-caption tabular-nums text-[var(--ink-muted)]">{jobs.data.count} {jobs.data.count === 1 ? "document" : "documents"}</p>
@@ -364,12 +364,12 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
         ) : (
           <div className="grid gap-4">
             <div className="flex flex-wrap items-center gap-2.5">
-              <OptionSelect label="Review status" className="w-full sm:w-52" value={reviewStatus} onValueChange={value => { setReviewStatus(value); setOffset(0); setSelected([]); }}
+              <OptionSelect wrapLabel label="Review status" className="w-full sm:w-52" value={reviewStatus} onValueChange={value => { setReviewStatus(value); setOffset(0); setSelected([]); }}
                 options={[{ value: "pending_review", label: "Review required" }, { value: "ready", label: "Ready for approval" },
                   { value: "draft", label: "Draft" }, { value: "active", label: "Approved" }, { value: "rejected", label: "Rejected" }]} />
               <Input type="search" className={"sm:w-56"} aria-label="Search candidates" placeholder="Search name or SKU" value={reviewSearch}
                 onChange={event => { setReviewSearch(event.target.value); setOffset(0); setSelected([]); }} />
-              <OptionSelect label="Review category" className="w-full sm:w-52" value={reviewCategory || "all"}
+              <OptionSelect wrapLabel label="Review category" className="w-full sm:w-52" value={reviewCategory || "all"}
                 onValueChange={value => { setReviewCategory(value === "all" ? "" : value); setOffset(0); setSelected([]); }}
                 options={[{ value: "all", label: "All categories" }, { value: "uncategorized", label: "Uncategorized" },
                   ...Object.keys(taxonomy).map(value => ({ value, label: value }))]} />
@@ -381,7 +381,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
                 <button type="button" className={btnAccent} disabled={!eligibleIds.length || busy} onClick={() => void act({ action: "approve", ids: eligibleIds },
                   eligibleIds.length === selected.length ? "Selected products approved." :
                     `${eligibleIds.length} approved. ${selected.length - eligibleIds.length} still require review.`)}>Approve selected ({eligibleIds.length})</button>
-                <OptionSelect label="Reassign category" value={batchCategory || "choose"}
+                <OptionSelect wrapLabel label="Reassign category" value={batchCategory || "choose"}
                   onValueChange={value => setBatchCategory(value === "choose" ? "" : value)}
                   options={[{ value: "choose", label: "Reassign category" }, { value: "uncategorized", label: "Uncategorized" },
                     ...Object.keys(taxonomy).map(value => ({ value, label: value }))]} />
@@ -398,7 +398,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
                 return <article key={candidate.id} className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors duration-[120ms] motion-reduce:transition-none hover:bg-[var(--bg-row-selected)] sm:flex-nowrap">
                   {candidate.status !== "rejected" && candidate.status !== "active" && <Checkbox aria-label={`Select ${candidate.fields.name || candidate.fields.sku || "unnamed candidate"}`} checked={selected.includes(candidate.id)} disabled={busy}
                     onCheckedChange={checked => setSelected(previous => checked === true ? [...previous, candidate.id] : previous.filter(id => id !== candidate.id))} />}
-                  <div className="size-14 shrink-0 overflow-hidden rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)]"><ProductImage url={candidate.thumbnailUrl ?? candidate.imageUrl} /></div>
+                  <div className="size-14 shrink-0 overflow-hidden rounded-control bg-[var(--bg-avatar)]"><ProductImage url={candidate.thumbnailUrl ?? candidate.imageUrl} /></div>
                   <div className="min-w-0 flex-1 basis-32">
                     <p className="break-words text-caption font-semibold text-[var(--ink-primary)]">{candidate.fields.name || "Unnamed product"}</p>
                     <p className="mt-0.5 break-words text-caption text-[var(--ink-muted)]">{candidate.documentName} · Page {candidate.source_page}</p>
@@ -469,12 +469,11 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
     className="flex vizora-workspace-height min-h-0 flex-col overflow-hidden bg-[var(--bg-page)] text-reading text-[var(--ink-dashboard)]">
     <header className={cn("vizora-page-heading shrink-0 py-(--vizora-page-top)", gutter)}>
       <div>
-        <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Product Catalogue</h2>
-        <p className="mt-0.5 text-caption text-[var(--ink-secondary)]">Showroom finishes, cabinetry, countertops, and manufacturer SKUs.</p>
+        <h2 className="text-h1 font-semibold tracking-[-0.02em] text-[var(--ink-primary)]">Products</h2>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {isOwner && !showEmpty && <button type="button" className={btnSecondary} onClick={openAddProduct}><Plus aria-hidden="true" /> Add product</button>}
-        <Link href="/catalogue?tab=documents" className={btnAccent}>Import Catalogue / PDF</Link>
+        {isOwner && !showEmpty && <button type="button" className={btnSecondary} onClick={openAddProduct}>Add product</button>}
+        <Link href="/catalogue?tab=documents" className={btnAccent}>PDF imports</Link>
       </div>
     </header>
     {hasFeedback && <div className={cn("grid shrink-0 gap-2 pb-3", gutter)}>{feedbackBody}</div>}
@@ -482,26 +481,24 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
       {showEmpty ? <EmptyProducts onAdd={isOwner ? openAddProduct : undefined} /> : <div className="@container vizora-page-gutter min-w-0 pb-9">
         <section aria-label="Product list" className="overflow-hidden vizora-panel">
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div role="group" aria-label="Product category" className="flex flex-wrap items-center gap-1.5">
-                <FilterPill active={!category} onClick={() => { setCategory(""); setOffset(0); }}>All</FilterPill>
-                {(products.data?.categories ?? []).map(item => <FilterPill key={item.id} active={category === item.id}
-                  onClick={() => { setCategory(item.id); setOffset(0); }}>{item.name}</FilterPill>)}
-              </div>
-              <span aria-hidden="true" className="mx-1 h-4 w-px bg-[var(--border-rule)]" />
-              <div role="group" aria-label="Product status" className="flex flex-wrap items-center gap-1.5">
-                {([["active", "Active"], ["archived", "Archived"], ["all", "All products"]] as const).map(([value, label]) =>
-                  <FilterPill key={value} active={status === value} onClick={() => { setStatus(value); setOffset(0); }}>{label}</FilterPill>)}
-              </div>
+            <div className="grid w-full min-w-0 grid-cols-1 @[22rem]:grid-cols-[minmax(0,1fr)_auto] gap-2 @3xl:w-auto @3xl:grid-cols-[13rem_10rem]">
+              <OptionSelect wrapLabel label="Product category" value={category || "all"}
+                options={[{ value: "all", label: "All categories" }, ...(products.data?.categories ?? []).map(item => ({ value: item.id, label: item.name }))]}
+                onValueChange={value => { setCategory(value === "all" ? "" : value); setOffset(0); }} />
+              <OptionSelect wrapLabel label="Product status" value={status}
+                options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "all", label: "All products" }]}
+                onValueChange={value => {
+                  if (value === "active" || value === "archived" || value === "all") { setStatus(value); setOffset(0); }
+                }} />
             </div>
-            <div className="flex items-center gap-2">
-              <Input ref={productSearch} type="search" aria-label="Search products" maxLength={120} value={search} placeholder="Search SKU or product..."
+            <div className="flex w-full min-w-0 items-center gap-2 @3xl:w-auto">
+              <Input ref={productSearch} type="search" aria-label="Search products" maxLength={120} value={search} placeholder="Search SKU or product"
                 onChange={event => { setSearch(event.target.value); setOffset(0); }}
-                className={"sm:w-[190px]"} />
+                className="min-w-0 @3xl:w-60" />
               <div role="group" aria-label="Product view" className="flex shrink-0 gap-0.5">
                 {([["table", "List view", List], ["grid", "Grid view", Grid2X2]] as const).map(([value, label, Icon]) =>
                   <button key={value} type="button" aria-label={label} aria-pressed={layout === value} onClick={() => setPreferredLayout(value)}
-                    className={cn("inline-flex size-(--vizora-compact-size) shrink-0 items-center justify-center rounded-control transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)]",
+                    className={cn("inline-flex size-(--vizora-touch-size) shrink-0 items-center justify-center rounded-control transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)]",
                       layout === value ? "bg-[var(--bg-chip)] text-[var(--ink-primary)]" : "text-[var(--ink-secondary)]")}>
                     <Icon size={16} aria-hidden="true" />
                   </button>)}
@@ -555,7 +552,7 @@ export function CatalogueWorkspace({ initialTab, initialUpload = false }: { init
     </Sheet>
     {isOwner && (addingProduct || (editableProduct && activeProduct?.id === editableProduct.id)) && <ProductFormDialog
       key={addingProduct ? "new" : editableProduct?.id} open product={addingProduct ? null : editableProduct ?? null}
-      categories={editData.data?.categories ?? products.data?.categories ?? []}
+      categories={editData.data?.categories ?? products.data?.categories.filter(item => !item.id.startsWith("rail:")) ?? []}
       busy={busy} error={editError} onSubmit={saveInlineProduct}
       onOpenChange={open => {
         if (open) return;
@@ -597,7 +594,7 @@ function DocumentDetails({ job, busy, approveBrowser, retry, openReview, openSou
   const state = status[job.status];
   return <article className={cn(card, "grid gap-3 p-4 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:items-center @2xl:gap-x-5")}>
     <div className="flex min-w-0 items-start gap-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)] text-[var(--ink-secondary)]"><FileText size={18} aria-hidden="true" /></span>
+      <span className="grid size-10 shrink-0 place-items-center rounded-control bg-[var(--bg-avatar)] text-[var(--ink-secondary)]"><FileText size={18} aria-hidden="true" /></span>
       <div className="min-w-0">
         <h3 className="break-words text-caption font-semibold leading-5 text-[var(--ink-primary)]">{jobName(job)}</h3>
         <p className="mt-0.5 break-words text-caption leading-5 text-[var(--ink-muted)]">
@@ -613,7 +610,7 @@ function DocumentDetails({ job, busy, approveBrowser, retry, openReview, openSou
       {!working && !!document.page_count && <button type="button" className={btnChip} onClick={openSource}>Browse source</button>}
       {process.env.NEXT_PUBLIC_CATALOGUE_BROWSER === "1" && job.status === "review_required" && !!job.extraction_report?.ready &&
         <button type="button" className={btnChip} disabled={busy} onClick={approveBrowser}>Approve ready products ({job.extraction_report.ready})</button>}
-      {job.status === "review_required" && <button type="button" className={btnChip} onClick={openReview}>Review products <ArrowRight aria-hidden="true" /></button>}
+      {job.status === "review_required" && <button type="button" className={btnChip} onClick={openReview}>Review products</button>}
       {!working && requestDelete && <button type="button" className={cn(iconBtn, "hover:text-[var(--status-lost-ink)]")} disabled={busy}
         aria-label={`Delete import ${jobName(job)}`} title="Delete import" onClick={(event) => requestDelete(event.currentTarget)}><Trash2 aria-hidden="true" /></button>}
     </div>
@@ -646,7 +643,7 @@ function EmptyProducts({ onAdd }: { onAdd?: React.MouseEventHandler<HTMLButtonEl
     title="No products yet"
     description="Add a product manually or import products from a PDF."
     action={<>
-      {onAdd && <Button variant="warm" size="compact" type="button" onClick={onAdd}><Plus aria-hidden="true" /> Add product</Button>}
+      {onAdd && <Button variant="warm" size="compact" type="button" onClick={onAdd}>Add product</Button>}
       <Button variant="outline" size="compact" asChild><Link href="/catalogue?tab=documents">Import from PDF</Link></Button>
     </>}
   />;
@@ -677,6 +674,7 @@ function ProductResults({ products, layout, activeId, select }: {
                 {product.status === "archived" && <Badge size="compact" className="absolute top-2 left-2">Archived</Badge>}
               </span>
               <span className="grid flex-1 content-start gap-1 p-3 @lg:p-4">
+                {rateSummary(product) && <span className="text-detail font-medium tabular-nums">{rateSummary(product)}</span>}
                 {product.category && <span className="block truncate text-caption text-[var(--ink-muted)]">{product.category}</span>}
                 <span className="line-clamp-2 break-words text-detail font-semibold text-[var(--ink-primary)] group-hover:underline">{product.name}</span>
                 <span className="block truncate text-caption text-[var(--ink-secondary)]">{[product.sku, finish].filter(Boolean).join(" · ")}</span>
@@ -700,7 +698,7 @@ function ProductResults({ products, layout, activeId, select }: {
         const attributes = product.catalogue_attributes;
         const colour = readProductColour(attributes);
         const finish = product.finish_color || colour.name;
-        const price = formatPrice(attributes.price, attributes.currency, attributes.pricingUnit);
+        const price = rateSummary(product) || formatPrice(attributes.price, attributes.currency, attributes.pricingUnit);
         const state = availability[product.status] ?? { label: statusLabel(product.status), className: availability.archived.className };
         return <tr role="row" key={product.id}
           onClick={event => { if (!(event.target as HTMLElement).closest("button,a")) select(product.id); }}
@@ -708,7 +706,7 @@ function ProductResults({ products, layout, activeId, select }: {
             active && "bg-[var(--bg-row-selected)]")}>
           <th role="rowheader" scope="row" className={cn(cell, "font-normal")}>
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="size-[38px] shrink-0 overflow-hidden rounded-lg border border-[var(--border-card)] bg-[var(--bg-avatar)]">
+              <span className="size-[38px] shrink-0 overflow-hidden rounded-control bg-[var(--bg-avatar)]">
                 <ProductImage url={product.assets[0]?.url} />
               </span>
               <div className="min-w-0">
@@ -727,7 +725,7 @@ function ProductResults({ products, layout, activeId, select }: {
               </span>
             : <span className="text-[var(--ink-muted)]">—</span>}</TableCell>
           <TableCell label="Unit price" className={cn(cell, "font-semibold tabular-nums")}>{price || <span className="font-normal text-[var(--ink-muted)]">—</span>}</TableCell>
-          <TableCell label="Availability" className={cell}><Badge size="compact" className={cn("border-transparent", state.className)}>{state.label}</Badge></TableCell>
+          <TableCell label="Availability" className={cell}>{product.status === "active" ? state.label : <Badge size="compact" className={cn("border-transparent", state.className)}>{state.label}</Badge>}</TableCell>
         </tr>;
       })}</tbody>
     </Table>;

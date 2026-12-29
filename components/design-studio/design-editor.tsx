@@ -28,7 +28,7 @@ import {
 const btnAccent = buttonVariants({ variant: "warm", size: "compact" });
 const btnSecondary = buttonVariants({ variant: "outline", size: "compact" });
 const btnChip = buttonVariants({ variant: "chip", size: "chip" });
-const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-(--vizora-radius-chip) border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] disabled:opacity-50";
+const fieldPill = "vizora-control min-h-(--vizora-compact-size) rounded-control border border-[var(--border-input)] bg-[var(--bg-surface)] px-2.5 text-[var(--ink-primary)] outline-none placeholder:text-[var(--ink-muted)] focus:border-[var(--accent-tan)] disabled:opacity-50";
 const sectionLabel = "vizora-section-label";
 const fieldLabel = "text-label font-medium text-[var(--ink-secondary)]";
 

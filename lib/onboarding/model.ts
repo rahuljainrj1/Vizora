@@ -7,6 +7,7 @@ export type Onboarding = {
   status: Exclude<StepState, "skipped">;
   current: SetupStep;
   revision: number;
+  startingSpace?: import("@/lib/kitchen-rendering/space").Space["type"];
   steps: Record<SetupStep, { status: StepState; updatedAt?: string }>;
 };
 
@@ -30,6 +31,7 @@ export function setupTransition(state: Onboarding, step: SetupStep, status: Step
   const current = status === "in_progress" ? step :
     setupSteps.find((key) => steps[key].status === "not_started" || steps[key].status === "in_progress") ?? "finish";
   return {
+    ...state,
     status: step === "finish" ? "completed" : "in_progress",
     current,
     revision: state.revision + 1,

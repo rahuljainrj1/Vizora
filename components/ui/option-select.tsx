@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 type Option = { value: string; label: string };
 
-export function OptionSelect({ label, value, onValueChange, options, className, disabled, placeholder }: {
+export function OptionSelect({ label, value, onValueChange, options, className, disabled, placeholder, wrapLabel = false }: {
   label: string;
   value: string;
   onValueChange: (value: string) => void;
@@ -15,6 +15,7 @@ export function OptionSelect({ label, value, onValueChange, options, className, 
   className?: string;
   disabled?: boolean;
   placeholder?: string;
+  wrapLabel?: boolean;
 }) {
   return (
     <Select.Root disabled={disabled} value={value} onValueChange={onValueChange}>
@@ -22,7 +23,10 @@ export function OptionSelect({ label, value, onValueChange, options, className, 
         aria-label={label}
         className={cn(
           formControlClass,
-          "flex min-h-(--vizora-touch-size) items-center justify-between gap-2 px-3 text-left data-[state=open]:border-hairline-strong [&>span:first-child]:min-w-0 [&>span:first-child]:truncate",
+          "flex min-h-(--vizora-touch-size) items-center justify-between gap-2 px-3 text-left data-[state=open]:border-hairline-strong [&>span:first-child]:min-w-0",
+          wrapLabel
+            ? "gap-1 px-2 py-1 [&>span:first-child]:whitespace-normal [&>span:first-child]:[overflow-wrap:anywhere]"
+            : "[&>span:first-child]:truncate",
           className,
         )}
       >

@@ -13,7 +13,6 @@ import {
   Package,
   Plus,
   Search,
-  Sparkles,
   Star,
   X,
 } from "lucide-react";
@@ -440,7 +439,6 @@ export function ProductDashboard({ initialAdd = false }: { initialAdd?: boolean 
                       disabled={!selectedProduct.images.length}
                       onClick={() => void enrichProduct(selectedProduct)}
                     >
-                      <Sparkles className="size-4" aria-hidden="true" />
                       AI polish
                     </Button>
                   </div>

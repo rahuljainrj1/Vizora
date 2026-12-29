@@ -10,14 +10,14 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "border-accent bg-accent text-accent-foreground shadow-xs hover:border-accent-hover hover:bg-accent-hover",
+          "border-accent bg-accent text-accent-foreground hover:border-accent-hover hover:bg-accent-hover",
         warm:
-          "border-transparent bg-[var(--accent-tan)] text-accent-foreground hover:bg-[var(--accent-tan-hover)]",
+          "border-accent bg-accent text-accent-foreground hover:border-accent-hover hover:bg-accent-hover",
         chip: "border-hairline bg-surface-elevated text-ink hover:border-hairline-strong hover:bg-surface-card",
         ink:
-          "border-[var(--btn-dark)] bg-[var(--btn-dark)] text-on-primary shadow-xs hover:border-[var(--btn-dark-hover)] hover:bg-[var(--btn-dark-hover)]",
+          "border-[var(--btn-dark)] bg-[var(--btn-dark)] text-on-primary hover:border-[var(--btn-dark-hover)] hover:bg-[var(--btn-dark-hover)]",
         outline:
-          "border-hairline bg-surface-soft text-ink shadow-xs hover:border-hairline-strong hover:bg-surface-card",
+          "border-hairline bg-surface-soft text-ink hover:border-hairline-strong hover:bg-surface-card",
         secondary:
           "border-hairline bg-surface-card text-ink hover:border-hairline-strong hover:bg-surface-elevated",
         ghost:
@@ -28,7 +28,7 @@ const buttonVariants = cva(
       },
       size: {
         default: "min-h-(--vizora-touch-size) px-5",
-        compact: "min-h-(--vizora-compact-size) gap-2 rounded-(--vizora-radius-pill) px-3 [&_svg]:size-3.5",
+        compact: "min-h-(--vizora-compact-size) gap-2 px-3 [&_svg]:size-3.5",
         sm: "min-h-(--vizora-touch-size) px-4",
         chip: "min-h-7 touch-layout:min-h-(--vizora-touch-size) gap-2 px-2 [&_svg]:size-3.5",
         icon: "size-(--vizora-touch-size) shrink-0 p-0 [&_svg]:size-4",
@@ -82,10 +82,10 @@ Button.displayName = "Button";
 export function FilterPill({ active, className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { active: boolean }) {
   return <Button
     type="button"
-    variant={active ? "ink" : "outline"}
+    variant={active ? "ink" : "ghost"}
     size="chip"
     aria-pressed={active}
-    className={cn("rounded-(--vizora-radius-chip) shadow-none", className)}
+    className={cn("rounded-control", className)}
     {...props}
   />;
 }

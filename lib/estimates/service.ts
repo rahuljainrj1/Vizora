@@ -1,4 +1,7 @@
+import { measuredLine, planSchema } from "@/lib/railing-plan";
 import "server-only";
+import { isRailingShowroom } from "@/lib/showroom";
+import { productRate, railGroup } from "@/lib/catalogue/railing.mjs";
 
 import { requestedItems } from "@/lib/schemas/session";
 import { z } from "zod";
@@ -9,7 +12,7 @@ import { readProductColour } from "@/lib/product-colour";
 import { readAll } from "@/lib/supabase/read-all";
 import type { Product, ProductImage, ProductOption } from "@/lib/types";
 import {
-  calculateEstimate, needsProductDetails, newEstimateLine, saveSchema,
+  calculateEstimate, needsProductDetails, newEstimateLine, saveSchema, supplierTerms,
   type Estimate, type ProductSnapshot, type Worksheet,
 } from "./calculation";
 
@@ -111,7 +114,11 @@ export async function getEstimateLibrary({ client, vendor }: VendorContext): Pro
     variants.push({ id: option.id, label: option.label, sku: option.sku?.trim() || linked?.sku?.trim() || "", finish: option.finish_color ?? "" });
     optionsByProduct.set(option.product_id, variants);
   }
+  const dedicated = isRailingShowroom(vendor.business_category);
   return products.map((product) => ({
+    rate: productRate(product) ?? undefined,
+    defaultUnit: dedicated && ["Handrails", "Base profiles"].includes(railGroup(product, true) ?? "")
+      ? "Running foot" as const : undefined,
     id: product.id, name: product.name, sku: product.sku?.trim() ?? "", description: product.description ?? "",
     finish: product.finish_color ?? "", material: product.material_type ?? "", colour: readProductColour(product.catalogue_attributes).name, imagePath: imageByProduct.get(product.id), variants: optionsByProduct.get(product.id) ?? [],
   }));
@@ -156,9 +163,21 @@ export async function createEstimate(context: VendorContext, sessionId: string, 
   if (selectedProducts.length > 500) {
     throw new VendorAccessError("These confirmed selections exceed the 500-line worksheet limit.", 422);
   }
+  const plan = planSchema.safeParse(source.session.railing_plan);
   const worksheet: Worksheet = {
     pricing: { currency: "INR", discountType: "percent", discountValue: "0", taxRate: "0", notes: "", assumptions: "" },
-    lines: selectedProducts.map((product) => newEstimateLine(crypto.randomUUID(), product)),
+    lines: selectedProducts.map(product => {
+      const line = newEstimateLine(crypto.randomUUID(), product);
+      if (!plan.success) return line;
+      const part = plan.data.parts.find(p => p.id === product.id);
+      if (!part || part.basis === "Reference only") return line;
+      if (part.variant) {
+        if (!product.variants.some(v => v.id === part.variant))
+          throw new VendorAccessError("A planned finish is unavailable. Review the selection before pricing.", 409);
+        Object.assign(line, {variantId:part.variant}, supplierTerms(product,part.variant,"INR"));
+      }
+      return measuredLine(line,plan.data,part);
+    }),
   };
   const { data, error } = await context.client.from("estimates").upsert({
     vendor_id: context.vendor.id, session_id: source.session.id, revision, worksheet,
