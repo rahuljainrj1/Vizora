@@ -129,15 +129,17 @@ function RenderViewport({ design, reset, workspaceId, poster, capture, warm, wai
       )}
       <div ref={container} className={styles.canvas} />
       {poster&&(!painted||waiting||status==="loading")&&status!=="error"&&status!=="unavailable"&&
-        <div role="status" className="pointer-events-none absolute inset-0 z-10 grid place-items-end bg-black">
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-end justify-items-center bg-black">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={poster} className="absolute inset-0 h-full w-full object-contain" alt="Saved kitchen preview"/>
-          <span className="relative m-3 rounded-control bg-black/75 px-3 py-2 text-white">Loading interactive view…</span>
+          <div className="relative m-3 rounded-control bg-canvas px-4 py-3">
+            <PreviewLoader label={!painted?"Building the 3D view…":waiting?"Loading catalogue finishes…":"Applying finishes…"}/>
+          </div>
         </div>}
-      {!painted && workspaceId==="public-preview" && status!=="error" && status!=="unavailable" &&
+      {!poster && !painted && workspaceId==="public-preview" && status!=="error" && status!=="unavailable" &&
         <PreviewLoader full label="Building the kitchen view…"/>}
-      {(painted||workspaceId!=="public-preview") && (status==="loading"||((waiting||awaitingCatalogue)&&status==="ready")) &&
-        <div className={styles.status}><PreviewLoader label={waiting||awaitingCatalogue?"Getting catalogue finishes…":"Applying finishes…"}/></div>}
+      {!poster && (painted||workspaceId!=="public-preview") && (status==="loading"||((waiting||awaitingCatalogue)&&status==="ready")) &&
+        <div className={workspaceId==="public-preview"?"pointer-events-none absolute bottom-3 left-1/2 w-max max-w-full -translate-x-1/2 rounded-control bg-canvas px-4 py-3":styles.status}><PreviewLoader label={waiting||awaitingCatalogue?"Getting catalogue finishes…":"Applying finishes…"}/></div>}
       {(status === "error" || status === "unavailable" || unavailable.length > 0) && (
         <div className={styles.status} role="alert">
           {status === "unavailable" ? "The 3D preview is unavailable." : `Couldn’t load ${missingFinishes.join(", ")}.`}

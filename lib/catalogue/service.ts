@@ -46,6 +46,15 @@ export async function catalogueProducts({ client, vendor }: Pick<VendorContext,"
   // Fetch only identifiers and classification fields for the group filter.
   // No group classification or pagination pass is needed for a shared kitchen.
   const scoped=filters.productIds && !group ? Promise.resolve(query.order("updated_at",{ascending:false}).order("id").range(0,filters.productIds.length-1)):null;
+  // Shared plans already scope the IDs. Load their media alongside the product query.
+  const loadMedia=(ids:string[])=>Promise.all([
+    client.from("product_images").select("id,product_id,storage_path,asset_type,asset_metadata,is_primary")
+      .eq("vendor_id", vendor.id).in("product_id", ids).order("is_primary", { ascending: false }).order("sort_order"),
+    client.from("product_options").select("id,product_id,label,finish_color,image_id,sku")
+      .eq("vendor_id", vendor.id).in("product_id", ids).order("sort_order"),
+  ]);
+  const earlyMedia=filters.sessionMedia && scoped && filters.productIds?.length
+    ? loadMedia(filters.productIds) : undefined;
   const categories = checked(await categoryRequest) ?? [];
   const byCategory = new Map(categories.map(c => [c.id, c.name]));
   const showGroups = dedicated || !vendor.business_category || vendor.business_category === "Multi-category" || !!group;
@@ -80,12 +89,7 @@ export async function catalogueProducts({ client, vendor }: Pick<VendorContext,"
   const count = matching?.length ?? response.count ?? 0;
   if (!products.length) return { products: [], count, categories: compatibleCategories };
   const ids = products.map(row => row.id);
-  const [assetResult, variantsResult] = await Promise.all([
-    client.from("product_images").select("id,product_id,storage_path,asset_type,asset_metadata,is_primary")
-      .eq("vendor_id", vendor.id).in("product_id", ids).order("is_primary", { ascending: false }).order("sort_order"),
-    client.from("product_options").select("id,product_id,label,finish_color,image_id,sku")
-      .eq("vendor_id", vendor.id).in("product_id", ids).order("sort_order"),
-  ]);
+  const [assetResult, variantsResult] = await (earlyMedia ?? loadMedia(ids));
   // Resolve only in the same tenant and source document, across result pages.
   const focus = filters.productId && !filters.studio ? products[0] : null;
   const related = () => client.from("products").select("id,name,sku")
@@ -96,7 +100,8 @@ export async function catalogueProducts({ client, vendor }: Pick<VendorContext,"
     ? checked(await related().eq("sku",parentSku).limit(2)) : [];
   const spareParts = focus?.source_document_id && focus.sku
     ? checked(await related().eq("catalogue_attributes->>parentSku",focus.sku).order("sku")) : [];
-  const stored = checked(assetResult) ?? [];
+  const included=new Set(ids);
+  const stored = (checked(assetResult) ?? []).filter(a=>included.has(a.product_id));
   // Browser repeats are published atomically as secondary images by the existing RPC.
   const repeats = new Map(stored.filter(a=>a.is_primary && a.asset_metadata?.repeatPath)
     .map(a=>[a.product_id,a.asset_metadata.repeatPath]));
@@ -117,7 +122,7 @@ export async function catalogueProducts({ client, vendor }: Pick<VendorContext,"
     return asset.asset_metadata?.textureStatus === "ready" &&
       (!filters.surface || asset.asset_metadata?.surfaces?.includes(filters.surface));
   });
-  const variants = checked(variantsResult) ?? [];
+  const variants = (checked(variantsResult) ?? []).filter(v=>included.has(v.product_id));
   const media=filters.sessionMedia;
   const paths=assets.filter(a=>!media?.ids.has(a.product_id)).map(a=>a.storage_path);
   const urls = await signStorageObjects(client, "product-images", vendor.id, paths);

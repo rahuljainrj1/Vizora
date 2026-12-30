@@ -1,5 +1,6 @@
 "use client";
 import {useMemo,useEffect,useRef,useState} from "react";
+import {prepareImages} from "@/lib/kitchen-rendering/preview-images";
 import {PreviewLoader} from "./preview-loader";
 import dynamic from "next/dynamic";
 import {cameraPresets,finishFields,finishGroups,layoutLabel,type FinishField,type KitchenDesign} from "../design-studio/designs";
@@ -21,8 +22,13 @@ export function useKitchenAssets(token:string,version?:string,initial?:Promise<A
     if(!version)return;
     const controller=new AbortController();
     const request=initial&&!attempt?initial:apiFetch<Assets>("/api/session/"+encodeURIComponent(token)+"/kitchen",{signal:controller.signal,cache:"no-store"});
-    Promise.resolve(request).catch(()=>null).then(data=>{if(!controller.signal.aborted)setResponse({key,data});});
-    return ()=>controller.abort();
+    // Offer recovery on a stalled stream. Still accept a late response until retry.
+    const timer=setTimeout(()=>setResponse({key,data:null}),8000);
+    Promise.resolve(request).catch(()=>null).then(data=>{
+      clearTimeout(timer);
+      if(!controller.signal.aborted)setResponse({key,data});
+    });
+    return ()=>{clearTimeout(timer);controller.abort();};
   },[token,version,key,initial,attempt]);
   return {assets:response?.key===key?response.data:undefined,retry:()=>retry(n=>n+1)};
 }
@@ -41,11 +47,23 @@ export function KitchenReview({design,index,select,assets,retry,approved,reviewP
   const [mix,setMix]=useState<Partial<Record<FinishField,number>>>({});
   const [message,setMessage]=useState("");
   const [saved,setSaved]=useState("");
+  const [previous,setPrevious]=useState<{version:string;url:string}>();
+  useEffect(()=>{
+    try{
+      const url=sessionStorage.getItem("vizora:kitchen:"+design.version);
+      if(url?.startsWith("data:image/jpeg;base64,"))queueMicrotask(()=>setPrevious({version:design.version,url}));
+    }catch{/* Storage is optional in private browsing. */}
+  },[design.version]);
   const [shots,setShots]=useState<Record<string,string>>({});
   const warm=useMemo(()=>assets?plan.views.slice(0,2).map((view,i)=>{
     const refs=surfaceRefs(plan,i);
     return Object.fromEntries(finishFields.map(k=>[k,refs[k]?assets.maps[i]?.[k]:sample(view,k)]));
   }):undefined,[plan,assets]);
+  useEffect(()=>{
+    for(const asset of Object.values(warm?.[0]??{})){
+      if(asset?.identity.kind==="catalogue")prepareImages(asset);
+    }
+  },[warm]);
   function choose(i:number){setMix({});select(i);setSaved("");}
 
   useEffect(()=>{
@@ -85,7 +103,7 @@ export function KitchenReview({design,index,select,assets,retry,approved,reviewP
     const key=design.version+i+camera;
     const original=!custom||!mixed;
     const shot=original?shots[key]:undefined;
-    const poster=shot??(original&&camera==="main"?plan.posters?.[i]??undefined:undefined);
+    const poster=shot??(original&&camera==="main"?(i===0&&previous?.version===design.version?previous.url:plan.posters?.[i]??undefined):undefined);
     const preferred=notes?.includes("Kitchen "+version+" · Preferred design · "+(custom?summary:title(i)));
     return <div className="grid min-w-0 content-start gap-2">
       <strong>{custom&&mixed?"Your combination":title(i)} · {i===0&&original&&approved?"Approved":preferred?"Preferred · "+(i||!original?"Preview only":"Proposed"):i||!original?"Preview only":layoutLabel(view.layout)}</strong>
@@ -95,12 +113,16 @@ export function KitchenReview({design,index,select,assets,retry,approved,reviewP
           <img alt={title(i)} src={poster} className="h-full w-full object-contain"/>
           <span className="absolute bottom-2 right-2 rounded-control bg-black/75 px-3 py-2 text-white">Explore in 3D</span>
         </button>:<Viewport poster={poster} warm={custom?warm:undefined}
-          capture={original&&!shot&&!missing.length?(url)=>{if(url)setShots(old=>({...old,[key]:url}));}:undefined}
+          capture={original&&!shot&&!missing.length?(url)=>{if(!url)return;
+            setShots(old=>({...old,[key]:url}));
+            if(i===0&&camera==="main"){
+              try{sessionStorage.setItem("vizora:kitchen:"+design.version,url);}catch{/* Keep the in-memory preview. */}
+            }}:undefined}
           workspaceId="public-preview" waiting={!!missing.length&&assets===undefined} reset={0} design={model} overrides={overrides}/>}
-        {custom&&poster&&<div className="absolute inset-0 hidden bg-black peer-[.peer]:block">
+        {custom&&poster&&<div className="absolute inset-0 z-10 hidden bg-black peer-[.peer]:block">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="h-full w-full object-contain" src={poster} alt="Saved kitchen preview"/>
-          <span className="absolute bottom-2 right-2 rounded-control bg-black/75 px-3 py-2 text-white">Loading interactive view…</span>
+          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-control bg-canvas p-3"><PreviewLoader label="Preparing 3D…"/></div>
         </div>}
       </div>
       {!!missing.length&&assets!==undefined&&<p role="status">Texture unavailable for {missing.join(", ")}. Check physical samples before approval.</p>}

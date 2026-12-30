@@ -65,7 +65,7 @@ test("publish kitchen, confirm, approve, reopen and prepare measured estimate",a
           if(body)rows=body;
           return json(rows);
         case "products":return json(products);
-        case "product_images":case "product_options":return json([]);
+        case "categories":case "product_images":case "product_options":return json([]);
         case "session_events":return init.method==="HEAD"?new Response(null):json(events);
         case "get_public_session_state":
           expect(body.p_token).toBe(session.share_token);

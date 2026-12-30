@@ -1,4 +1,4 @@
-import { kitchenAmount, linkedIds } from "../kitchen-plan";
+import { kitchenAmount, linkedIds, type KitchenPlan } from "../kitchen-plan";
 import { snapshotWithPreviews, readKitchen } from "../session/kitchen-snapshot";
 import { approvalAction, designReview, fullyConfirmed, lastApproval } from "@/lib/session/design-approval";
 import { comparisonQuantities, planSchema, restorePlan, storedPart } from "@/lib/railing-plan";
@@ -789,11 +789,13 @@ export async function duplicateCustomerSession({ client, vendor }: VendorContext
 async function getSharedProducts(client: SupabaseAdmin, vendorId: string, productIds: string[], token?: string) {
   if (!productIds.length) return { products: [], categories: [] };
 
-  const [productsResult, imagesResult] = await Promise.all([
+  // Fetch names in parallel for customer links. Only return referenced categories.
+  const [productsResult, imagesResult, names] = await Promise.all([
     client.from("products").select("id,sku,name,category_id,description,material_type,finish_color,tags")
       .eq("vendor_id", vendorId).in("id", productIds),
     client.from("product_images").select("id,product_id,storage_path,alt_text,is_primary")
       .eq("vendor_id", vendorId).in("product_id", productIds).order("sort_order"),
+    token ? client.from("categories").select("id,name").eq("vendor_id",vendorId) : null,
   ]);
   assertNoError(productsResult.error);
   assertNoError(imagesResult.error);
@@ -803,7 +805,9 @@ async function getSharedProducts(client: SupabaseAdmin, vendorId: string, produc
   const [imageUrls, categoriesResult] = await Promise.all([
     token ? new Map<string, string>() : signStorageObjects(client, "product-images", vendorId,
       (imagesResult.data ?? []).map((image) => image.storage_path)),
-    categoryIds.length
+    names?.data && categoryIds.every(id=>names.data.some(c=>c.id===id))
+      ? {data:names.data.filter(c=>categoryIds.includes(c.id)),error:null}
+      : categoryIds.length
       ? client.from("categories").select("id,name").eq("vendor_id", vendorId).in("id", categoryIds)
       : { data: [], error: null },
   ]);
@@ -902,20 +906,23 @@ export async function getPublicSessionSelection(token: string) {
   return { ...publicSelection(session), recommendedProductIds: await recommendations(client, session) };
 }
 
-export async function getCollaborativeSessionBundle(token: string,streamKitchen=false): Promise<CollaborativeSessionBundle | null> {
+export async function getCollaborativeSessionBundle(token: string,streamKitchen=false,onPlan?:(plan:KitchenPlan|undefined)=>void): Promise<CollaborativeSessionBundle | null> {
   const client = getSupabaseAdmin();
   const session = await readPublicSession(client, token);
   if (!session) return null;
   const rows=Promise.resolve(client.from("session_products").select("product_id,sales_note")
     .eq("vendor_id",session.vendor_id).eq("session_id",session.id).like("sales_note","[vizora-%"));
+  const kitchenRead=rows.then(result=>readKitchen(result.data??[]));
+  if(onPlan)void kitchenRead.then(onPlan,()=>onPlan(undefined));
   // Start resolving textures independently of viewer counts and product images.
-  const assets=streamKitchen?rows.then(async result=>{
-    const plan=readKitchen(result.data??[]);
+  const assets=streamKitchen?kitchenRead.then(async plan=>{
     if(!plan)return null;
     const {publicKitchen}=await import("../session/public-kitchen");
     return publicKitchen(token,session,plan);
   }).catch(()=>null):undefined;
-  const [recommendedProductIds, vendor, shared, viewers, measurements, planRows] = await Promise.all([
+  const fetchFinishes=(variants:(string|undefined)[])=>variants.length ? client.from("product_options").select("id,product_id,label,finish_color")
+    .eq("vendor_id", session.vendor_id).in("id", variants.filter((id):id is string=>!!id)) : { data: [] };
+  const [recommendedProductIds, vendor, shared, viewers, measurements, planRows, kitchenFinishes] = await Promise.all([
     recommendations(client, session),
     client.from("vendors").select("business_name,phone").eq("id", session.vendor_id).single(),
     getSharedProducts(client, session.vendor_id, session.productIds, token),
@@ -924,6 +931,7 @@ export async function getCollaborativeSessionBundle(token: string,streamKitchen=
     client.from("sessions").select("railing_plan").eq("vendor_id",session.vendor_id)
       .eq("id",session.id).eq("share_token",token).eq("public_access","published").maybeSingle(),
     rows,
+    kitchenRead.then(async plan=>plan?await fetchFinishes(Object.values(plan.views[0].refs).map(r=>r.variant).filter(Boolean)):null),
   ]);
   assertNoError(vendor.error);
   assertNoError(viewers.error);
@@ -931,10 +939,8 @@ export async function getCollaborativeSessionBundle(token: string,streamKitchen=
   if (!sharedPlan && (!measurements.error || ["42703","PGRST204"].includes(measurements.error.code))) {
     sharedPlan = restorePlan(planRows.data ?? []);
   }
-  const kitchen=readKitchen(planRows.data??[]);
-  const variants = kitchen ? Object.values(kitchen.views[0].refs).map(r=>r.variant).filter(Boolean) : planSchema.safeParse(sharedPlan).data?.parts.map(part => part.variant).filter(Boolean) ?? [];
-  const finishes = variants.length ? await client.from("product_options").select("id,product_id,label,finish_color")
-    .eq("vendor_id", session.vendor_id).in("id", variants) : { data: [] };
+  const kitchen=await kitchenRead;
+  const finishes = kitchenFinishes ?? await fetchFinishes(planSchema.safeParse(sharedPlan).data?.parts.map(part=>part.variant).filter(Boolean) ?? []);
   return {
     kitchenAssets:kitchen?assets:undefined,
     design: designReview(kitchen ?? sharedPlan, shared.products, finishes.data ?? [], session.id),
