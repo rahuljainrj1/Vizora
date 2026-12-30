@@ -5,25 +5,7 @@ export function walkStep(position, yaw, forward, right, room, obstacles = []) {
   const dz = -forward * Math.cos(yaw) - right * Math.sin(yaw);
   const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.08));
   let { x, z } = position;
-  function clear(a, b) {
-    if (
-      obstacles.some(
-        (p) =>
-          Math.abs(a - p.x) < p.width / 2 + 0.16 &&
-          Math.abs(b - p.z) < p.depth / 2 + 0.16,
-      )
-    )
-      return false;
-    if (room) return canStand(room, a, b);
-    return (
-      a > -2.92 &&
-      a < 5.69 &&
-      b > -1.08 &&
-      b < 7.23 &&
-      (Math.abs(b - 4.7) > 0.22 || Math.abs(a) < 0.9) &&
-      (a < -1.15 || a > 1.57 || b < -0.1 || b > 1.98)
-    );
-  }
+  const clear = (a, b) => walkable(a, b, room, obstacles);
   for (let i = 0; i < count; i++) {
     if (clear(x + dx / count, z)) x += dx / count;
     if (clear(x, z + dz / count)) z += dz / count;
@@ -45,7 +27,7 @@ export function walkingCamera(
     last = 0,
     active = false;
   canvas.tabIndex = 0;
-  canvas.setAttribute("aria-label", "Kitchen viewport");
+  canvas.setAttribute("aria-label", `${space?.type ?? "Kitchen"} 3D viewport`);
   function aim() {
     camera.rotation.set(pitch, yaw, 0, "YXZ");
     camera.updateMatrixWorld();
@@ -176,7 +158,7 @@ export function walkingCamera(
 
 export function canStand(room, x, z) {
   return (
-    !outsideCut(room,{x,z,width:.3,depth:.3}) &&
+    !outsideCut(room, { x, z, width: 0.3, depth: 0.3 }) &&
     Math.abs(x) < room.width / 2 - 0.15 &&
     Math.abs(z) < room.depth / 2 - 0.15 &&
     !room.parts.some(
@@ -185,5 +167,25 @@ export function canStand(room, x, z) {
         Math.abs(x - p.x) < p.width / 2 + 0.15 &&
         Math.abs(z - p.z) < p.depth / 2 + 0.15,
     )
+  );
+}
+
+export function walkable(a, b, room, obstacles = []) {
+  if (
+    obstacles.some(
+      (p) =>
+        Math.abs(a - p.x) < p.width / 2 + 0.16 &&
+        Math.abs(b - p.z) < p.depth / 2 + 0.16,
+    )
+  )
+    return false;
+  if (room) return canStand(room, a, b);
+  return (
+    a > -2.92 &&
+    a < 5.69 &&
+    b > -1.08 &&
+    b < 7.23 &&
+    (Math.abs(b - 4.7) > 0.22 || Math.abs(a) < 0.9) &&
+    (a < -1.15 || a > 1.57 || b < -0.1 || b > 1.98)
   );
 }

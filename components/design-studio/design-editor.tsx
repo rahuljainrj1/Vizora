@@ -11,7 +11,7 @@ import { Columns2, RotateCcw } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { saveDesign, useDesigns } from "./design-storage";
+import { saveDesign, saveWorkspaceDesign, useDesigns } from "./design-storage";
 import type { CatalogueReference } from "@/lib/product-assets/materials";
 import { captureSelection } from "./material-snapshots";
 import { CatalogueFinishes } from "./catalogue-finishes";
@@ -37,13 +37,14 @@ const KitchenViewport = dynamic(() => import("./kitchen-viewport"), {
   loading: () => <div className="grid h-full place-items-center bg-[#e3ddd2] text-detail text-[var(--ink-primary)]" role="status">Loading 3D preview…</div>,
 });
 
+const KitchenSession=dynamic(()=>import("../sessions/session-create-workspace").then(m=>m.SessionCreateWorkspace),{ssr:false,loading:()=> <p role="status">Preparing kitchen session…</p>});
 const Presentation = dynamic(() => import("./presentation"), { ssr: false });
 
 export function DesignEditor({ workspaceId, id, present = false }: { workspaceId: string; id: string; present?: boolean }) {
-  const { designs, loading, error } = useDesigns(workspaceId);
+  const { designs, loading, error, workspaceCopy, cloudError } = useDesigns(workspaceId,id);
   const design = designs.find((item) => item.id === id);
 
-  if (!loading && design) return <KitchenEditor present={present} initialDesign={design} workspaceId={workspaceId} />;
+  if (!loading && design) return <KitchenEditor present={present} initialDesign={design} workspaceCopy={workspaceCopy} workspaceId={workspaceId} />;
 
   return (
     <section className="grid min-h-[calc(100dvh-var(--vizora-header-inset))] place-content-center gap-1.5 bg-[var(--bg-page)] p-6 text-center text-[var(--ink-dashboard)]">
@@ -52,14 +53,16 @@ export function DesignEditor({ workspaceId, id, present = false }: { workspaceId
       </h1>
       {!loading && (
         <p className="text-detail text-[var(--ink-secondary)]">
-          {error ? "Browser storage couldn’t be read." : "This design isn’t saved in this browser."}
+          {cloudError?"Workspace sync unavailable. Retry when connected.":error ? "Browser storage couldn’t be read." : "No matching local or workspace design."}
         </p>
       )}
     </section>
   );
 }
 
-function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign: KitchenDesign; workspaceId: string; present: boolean }) {
+function KitchenEditor({ initialDesign, workspaceId, present, workspaceCopy }: { workspaceCopy?:KitchenDesign; initialDesign: KitchenDesign; workspaceId: string; present: boolean }) {
+  const [cloudSaved,setCloudSaved]=useState(false);
+  const [sharing,setSharing]=useState(false);
   const [presenting, setPresenting] = useState(present);
   const [design, setDesign] = useState(initialDesign);
   const [surface, setSurface] = useState<FinishField>("cabinet");
@@ -131,9 +134,10 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
     }
   }
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  const [saving,setSaving]=useState(false);
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (applyingRequest.current || showOriginal) return;
+    if (saving || applyingRequest.current || showOriginal) return;
     if (gallery && design.railProduct && !inventory?.products.some(row=>row.id===design.railProduct?.id && row.sku===design.railProduct?.sku)) {
       setFeedback({message:"Check the linked product before saving. It could not be verified in this workspace.",error:true});
       return;
@@ -144,15 +148,18 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
       return;
     }
 
-    try {
-      saveDesign(workspaceId, result.data);
-      setDesign({ ...result.data, room: design.room });
-      setFeedback({ message: "Saved in this browser.", error: false });
-    } catch {
-      setFeedback({ message: "The design couldn’t be saved. Check that browser storage is available.", error: true });
-    }
+    let local=false;
+    try{saveDesign(workspaceId,result.data);local=true;}catch{/* Workspace save can still succeed. */}
+    if(local&&(workspaceId==="visual-fixture"||gallery)){setFeedback({message:"Saved in this browser.",error:false});return;}
+    setSaving(true);
+    setFeedback({message:"Saving to workspace…",error:false});
+    const saved=await saveWorkspaceDesign(workspaceId,result.data).catch(()=>false);
+    setSaving(false);
+    if(saved)setCloudSaved(true);
+    setFeedback({message:saved?"Saved to workspace.":local?"Saved in this browser. Workspace sync unavailable.":"Save failed. Keep this page open and retry.",error:!saved&&!local});
   }
 
+  if(sharing)return <div className="vizora-page"><button type="button" className={btnSecondary} onClick={()=>setSharing(false)}>Back to kitchen design</button><KitchenSession kitchen={design}/></div>;
   if (presenting) return <Presentation workspaceId={workspaceId} design={design} edit={() => setPresenting(false)} />;
 
   return (
@@ -220,8 +227,16 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
               <button type="button" disabled={applying} onClick={()=>restoreOption(i)}>
                 {!option.railProduct?.photoOnly && <span className={styles.sample} style={{backgroundImage:'url("'+(option.preview || finishGroups.cabinet.finishes[option.cabinet].maps.albedo)+'")'}}/>}
                 <strong>{optionLabel(option)}</strong>
-                <small>{option.railProduct?.photoOnly ? "Supplier image" : [finishGroups.worktop.finishes[option.worktop].label,lightingPresets[option.lighting]].join(" · ")}</small>
+                <small>{option.railProduct?.photoOnly ? "Supplier image" : [option.catalogue?.worktop?.snapshot?.name??finishGroups.worktop.finishes[option.worktop].label,lightingPresets[option.lighting]].join(" · ")}</small>
               </button>
+              {!gallery&&option.layout!=="gallery"&&<Select aria-label={"Copy finish from option "+(i+1)} disabled={applying||showOriginal} className="max-w-32 text-detail" value="" onChange={e=>{
+                const field=e.target.value as typeof finishFields[number];
+                const catalogue={...design.catalogue};
+                const ref=option.catalogue?.[field];
+                if(ref)catalogue[field]=ref;
+                else delete catalogue[field];
+                updateDesign({[field]:option[field],catalogue,preview:undefined});
+              }}><option value="" disabled>Copy finish…</option>{finishFields.map(f=><option key={f} value={f}>{finishGroups[f].label}</option>)}</Select>}
               <button type="button" aria-label={"Remove option "+(i+1)} onClick={()=>updateDesign({options:options.filter((_,j)=>i!==j)})}>×</button>
             </div>)}
             {!options.length && <span>Keep up to four combinations, then save your design.</span>}
@@ -230,7 +245,22 @@ function KitchenEditor({ initialDesign, workspaceId, present }: { initialDesign:
 
         <form id="kitchen-design" onSubmit={save} className={styles.inspector}>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={btnAccent} disabled={applying || showOriginal}>Save design</button>
+            {!cloudSaved&&workspaceCopy&&JSON.stringify(initialDesign)!==JSON.stringify(workspaceCopy)&&<div role="status" className="grid w-full gap-1 text-detail">
+              <p>The workspace has a different copy. Saving replaces that copy.</p>
+              <button type="button" disabled={applying||saving} className={btnSecondary} onClick={()=>{
+                if(!confirm("Load the workspace design and replace your local draft?"))return;
+                setDesign(workspaceCopy);setActiveOption(-1);setComparison(null);setShowOriginal(false);setCloudSaved(true);
+                try{saveDesign(workspaceId,workspaceCopy);}catch{setFeedback({message:"Workspace copy opened. Local storage unavailable.",error:true});}
+              }}>Load workspace copy</button>
+            </div>}
+            {!gallery&&<button id="share-kitchen" type="button" disabled={applying||showOriginal} className={btnAccent} onClick={()=>{
+              const result=designSchema.safeParse(design);
+              if(!result.success){setFeedback({message:result.error.issues[0].message,error:true});return;}
+              try{saveDesign(workspaceId,result.data);}catch{/* The session retains the active draft. */}
+              void saveWorkspaceDesign(workspaceId,result.data).catch(()=>false);
+              setSharing(true);
+            }}>Create session</button>}
+            <button type="submit" className={btnSecondary} disabled={saving || applying || showOriginal}>Save design</button>
             <button type="button" className={btnSecondary} disabled={applying || showOriginal} onClick={() => setPresenting(true)}>Present</button>
           </div>
           <div className="grid gap-1.5">

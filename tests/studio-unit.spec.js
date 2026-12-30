@@ -1,3 +1,7 @@
+import { resolveHandrails } from "../lib/catalogue/approved-railings.mjs";
+import { planTour, poseTour, shotTime } from "../components/design-studio/v2/tour";
+import { walkable } from "../components/design-studio/v2/walk";
+import { createReveal, revealPhase, revealDuration } from "../components/design-studio/v2/reveal";
 import { inspectLayout,alignFloor,edgeConflicts,reviewViews,inspectPixels } from "../components/design-studio/v2/quality";
 import { inspectMeshes,reviewCamera } from "../components/design-studio/v2/scene-review";
 import { startingProject } from "../components/design-studio/v2/starters";
@@ -248,7 +252,6 @@ test("catalogue assemblies and isolated spares preserve supplier identity and se
 });
 
 test("handrail matching uses one published parent from the same document and page", async () => {
-  const {resolveHandrails}=await import("../lib/catalogue/approved-railings.mjs");
   const part={sku:"CHR-3 End Cap",page:14,documentId:"core",supplier:"CORE"};
   const main={...part,sku:"CHR-3 Round"};
   expect(resolveHandrails([part,main])[0].parent).toBe(main.sku);
@@ -1171,4 +1174,130 @@ test("P4 six review cameras and pixel checks distinguish blank, dark and clipped
   expect(inspectPixels(pixels([255,255,255,90]))).toContain("highlights");
   expect(inspectPixels(pixels([2,4,8,110]))).toContain("shadow");
   expect(inspectPixels(pixels([10,80,130,175]))).toBe("");
+});
+
+test("P5 reveal uses the measured room and returns to the live lens without changing any source mesh",()=>{
+  const space=structuredClone(balcony);
+  space.room.left={width:.6,depth:.6};
+  const kitchen=buildPhotoKitchen(space.room,true);
+  const env=buildEnvironment(space,()=>{});
+  const {nodes,picks}=bindSpace(kitchen,space);
+  const rail=nodes.get("railFront");
+  replaceRailing(kitchen.root,space.room,rail,picks,"railFront",[3,1,"#ffffff",0,100,65,30]);
+  const source=rail.meshes[0],mat=source.material,position=rail.group.position.clone();
+  let disposed=false;
+  source.geometry.addEventListener("dispose",()=>disposed=true);
+  const model=createReveal(kitchen.root,env,space.room);
+  try{
+    expect(model.parts.filter(p=>p.phase===0)).toHaveLength(2);
+    const target=new Vector3(0,1.1,0);
+    for(const aspect of [320/800,360/800,480/800,481/800,1024/800,1025/800,1440/960]){
+      const camera=new PerspectiveCamera(52,aspect,.025,70);
+      camera.position.set(0,2.2,4.6);
+      camera.lookAt(target);
+      const railPart=model.parts.find(p=>p.mesh.geometry===source.geometry);
+      expect(model.update(0,camera,target)).toBe(0);
+      expect(railPart.mesh.visible).toBe(false);
+      expect(model.camera.position.y).toBeGreaterThan(2);
+      for(const point of [new Vector3(-2.4,0,-1.1),new Vector3(2.4,0,1.1)]){
+        point.project(model.camera);
+        expect(Math.max(Math.abs(point.x),Math.abs(point.y))).toBeLessThan(1);
+      }
+      model.update(5900,camera,target);
+      expect(railPart.mesh.visible).toBe(true);
+      expect(railPart.mesh.matrix.equals(source.matrixWorld)).toBe(true);
+      expect(model.update(6850,camera,target)).toBeGreaterThan(0);
+      expect(model.update(revealDuration,camera,target)).toBe(1);
+      expect(model.camera.position.distanceTo(camera.position)).toBeLessThan(1e-6);
+      expect(model.camera.quaternion.angleTo(camera.quaternion)).toBeLessThan(1e-6);
+    }
+  }finally{
+    model.dispose();
+    expect(disposed).toBe(false);
+    expect(source.material).toBe(mat);
+    expect(rail.group.position.equals(position)).toBe(true);
+    env.dispose();
+    kitchen.dispose();
+  }
+});
+
+test("P5 timeline builds the kitchen from plan to finishes and can be replayed",()=>{
+  const kitchen=buildKitchen("island",undefined,undefined,true);
+  const env=buildEnvironment(undefined,()=>{});
+  const camera=new PerspectiveCamera(52,1.5,.025,70);
+  camera.position.set(2.8,1.27,4.52);
+  const target=new Vector3(-.33,1.27,-.4);
+  try{
+    for(let i=0;i<2;i++){
+      const model=createReveal(kitchen.root,env);
+      let visible=0;
+      const stages=new Set();
+      for(const time of [0,2000,3100,4530,5850,6800,8400]){
+        stages.add(revealPhase(time));
+        model.update(time,camera,target);
+        const count=model.parts.filter(p=>p.mesh.visible).length;
+        expect(count).toBeGreaterThanOrEqual(visible);
+        visible=count;
+      }
+      expect(stages.size).toBe(7);
+      expect(visible).toBe(model.parts.length);
+      model.dispose();
+    }
+  }finally{env.dispose();kitchen.dispose()}
+});
+
+test("P6 guided apartment crosses the door and cuts around blocked travel",()=>{
+ const env=buildEnvironment(undefined,()=>{});
+ try{
+ const rail={id:"railFront",name:"Railing",node:{meshes:[]},box:new Box3(new Vector3(-3,0,7.35),new Vector3(5,1.1,7.45))};
+ const route=planTour(undefined,env.obstacles,[rail],"floor",false);
+ expect(route.slice(0,3).map(s=>s.label)).toEqual(["Living area","Sliding door","Terrace"]);
+ expect(route[2].cut).toBe(false);
+ expect(route.at(-1).eye.z).toBeGreaterThan(4.95);
+ const blocked=planTour(undefined,[{x:0,z:4.7,width:2,depth:.1,height:.6}],[rail],"floor",false);
+ expect(blocked.find(s=>s.label==="Terrace").cut).toBe(true);
+ }finally{env.dispose()}
+});
+
+test("P6 selected railing close-ups stay inside a stepped balcony across viewport boundaries",()=>{
+ const space=structuredClone(balcony);
+ space.room.left={width:.6,depth:.6};
+ const kitchen=buildPhotoKitchen(space.room,true);
+ const env=buildEnvironment(space,()=>{});
+ try{
+ const {nodes,picks}=bindSpace(kitchen,space);
+ const node=nodes.get("railFront");
+ replaceRailing(kitchen.root,space.room,node,picks,"railFront",[3,1,"#ffffff",0,100,65,30]);
+ kitchen.root.updateMatrixWorld(true);
+ const rail={id:"railFront",name:"Railing",node,box:new Box3().setFromObject(node.group)};
+ const shots=planTour(space.room,env.obstacles,[rail],"railFront",true);
+ expect(shots.map(s=>s.label)).toEqual(["Railing","Glass edge","Mounting detail","Wide view"]);
+ for(const width of [320,480,481,1024,1025,1440]){
+ const camera=new PerspectiveCamera(52,width/800,.025,70);
+ for(let ms=0;ms<shots.length*shotTime;ms+=90){
+ poseTour(camera,shots,ms);
+ if(!walkable(camera.position.x,camera.position.z,space.room,env.obstacles))throw Error("Blocked at "+ms);
+ }
+ for(const [i,s] of shots.entries()){
+ poseTour(camera,shots,(i+.96)*shotTime);
+ expect(s.target.clone().project(camera).length()).toBeLessThan(1);
+ }
+ }
+ }finally{env.dispose();kitchen.dispose()}
+});
+
+import { proposal } from "../components/design-studio/v2/proposal";
+test("P8 proposal escapes labels and keeps supplier references out of both customer links",()=>{
+ const project=initial();
+ project.name="A <script>alert(1)</script>";
+ project.supplier={[products[0].id]:{label:"Oak & ash",reference:"private-id"}};
+ const html=proposal(project,reviewViews.map(view=>({view,src:"data:image/jpeg;base64,AA",warning:""})),"before",true,"https://example.org");
+ expect(html).not.toContain("<script>");
+ expect(html).not.toContain("private-id");
+ expect(html).toContain("Oak &amp; ash");
+ expect(html.match(/<figure>/g)).toHaveLength(7);
+ expect(html).toContain("?tour=guided#");
+ const links=[...html.matchAll(/href="([^"]+)"/g)];
+ expect(links).toHaveLength(2);
+ for(const [,href] of links)expect(decode(decodeURIComponent(new URL(href).hash.slice(1))).items).toEqual(project.items);
 });

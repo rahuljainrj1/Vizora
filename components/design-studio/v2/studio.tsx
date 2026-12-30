@@ -1,17 +1,18 @@
 "use client";
 import { lightOptions } from "./light-presets";
-import { runFor } from "../../../lib/kitchen-rendering/footprint";
+import { orderedRailEdges, runFor } from "../../../lib/kitchen-rendering/footprint";
 import { assembly } from "./assembly";
 import dynamic from "next/dynamic";
-import { blankPlan, blankRun, type Plan } from "@/lib/railing-plan";
+import { roomRailStyle, blankPlan, blankRun, type Plan } from "@/lib/railing-plan";
 const RailWorkspace = dynamic(() => import("@/components/sessions/session-create-workspace").then(m=>m.SessionCreateWorkspace));
 import { startingProject } from "./starters";
 import type { Space } from "@/lib/kitchen-rendering/space";
 import { SupplierPicker, surfaceFor, useSupplierMaps } from "./supplier";
 import { furnishings, selectedFurnishings } from "./furnishings";
 import { estimate } from "./ideas";
-import { DesignReview } from "./design-review";
-import { Planner } from "./planner";
+import { RevealControls } from "./reveal-controls";
+const DesignReview = dynamic(() => import("./design-review").then(m => m.DesignReview));
+const Planner = dynamic(() => import("./planner").then(m => m.Planner));
 import { PhotoGenie } from "./photo";
 import { OptionSelect } from "@/components/ui/option-select";
 import Link from "next/link";
@@ -75,6 +76,9 @@ function RailPreview({ profile }: { profile: number }) {
   );
 }
 
+// Start fetching the renderer while React hydrates the shell.
+const loadScene = () => import("./scene");
+if (typeof window !== "undefined") void loadScene().catch(() => {});
 const views = ["Overview", "Focus", "Eye level", "Plan", "Walk"];
 const options = (labels: string[]) =>
   labels.map((label, i) => ({ label, value: String(i) }));
@@ -95,6 +99,11 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
   const [panel, setPanel] = useState<
     "item" | "estimate" | "view" | "space" | "design" | "review" | null
   >(null);
+  useEffect(() => {
+    const previous = document.title;
+    document.title = (project.space?.type ?? "Kitchen") + " · Design Studio 2.0 · Vizora";
+    return () => { document.title = previous; };
+  }, [project.space?.type]);
   const products = catalog(project.space);
   const baseline = useMemo(
     () => (project.space ? fromSpace(project.space) : initial()),
@@ -115,9 +124,13 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
     message("");
     setFallback("");
   }
+  const [revealing,setRevealing]=useState<boolean | "guided" | "showcase">(false);
   const [references,setReferences]=useState<File[]>([]);
   function apply(next: Project,sources?:File[]) {
-    if(sources)setReferences(sources);
+    if(sources){
+      setReferences(sources);
+      setRevealing(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
     if (panel === "design") {
       commit(next);
       return;
@@ -159,6 +172,12 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
   const supplierMaps = useSupplierMaps(project, workspace === "guest", message);
   const [fallback, setFallback] = useState("");
   const [loading, setLoading] = useState(true);
+  function replay(kind:true|"guided"|"showcase"=true){
+    if(!scene.current || loading)return;
+    setPanel(null);
+    store.setState({mode:"Overview",parallel:false,stage:original?"designed":stage});
+    setRevealing(kind);
+  }
   const reviewButton=<button className={styles.row} disabled={loading} onClick={()=>toggle("review")}>
     <Scan/> Design review <ChevronRight/>
   </button>;
@@ -169,6 +188,8 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
         ? decodeURIComponent(location.hash.slice(1))
         : localStorage.getItem(key);
       if (raw) store.setState({ project: decode(raw), index: 0 });
+      if(location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        queueMicrotask(()=>setRevealing(new URLSearchParams(location.search).get("tour")==="guided"?"guided":true));
     } catch {
       queueMicrotask(() =>
         message("Could not open this design. Showing the starting space."),
@@ -178,9 +199,11 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
   useEffect(() => {
     let ended = false;
     if (store.getState().project.space !== project.space) return;
-    import("./scene")
+    performance.mark("studio:mount");
+    loadScene()
       .then(({ mount }) => {
         if (ended || !host.current) return;
+        performance.mark("studio:module-ready");
         scene.current = mount(
           host.current,
           (index: number) => {
@@ -215,6 +238,7 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
       .catch((error) => {
         if (!ended) {
           console.error(error);
+          setRevealing(false);
           message("3D unavailable. Check WebGL and reload.");
           setLoading(false);
         }
@@ -279,6 +303,43 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
     } catch {
       message("Browser storage unavailable. Share a link to keep this design.");
     }
+  }
+  const [exporting,setExporting]=useState(false);
+  async function downloadDesign(blender:boolean){
+    const player=scene.current;
+    if(!player||exporting)return;
+    setExporting(true);
+    try{
+      let blob:Blob;
+      if(blender){
+        const data=await player.blenderJob();
+        if(!(data instanceof ArrayBuffer))throw Error();
+        blob=new Blob([data],{type:"model/gltf-binary"});
+      }else{
+        const {proposal,reference}=await import("./proposal");
+        const images:import("./quality").ReviewImage[]=[];
+        const signal=new AbortController().signal;
+        await player.review(signal,(image:import("./quality").ReviewImage)=>images.push(image));
+        const photo=references[0];
+        let before="";
+        if(photo)before=await reference(photo);
+        else{
+          try{
+            player.update(baseline.items,index,light,undefined,"original");
+            await player.review(signal,(image:import("./quality").ReviewImage)=>{if(!before)before=image.src});
+          }finally{
+            if(player===scene.current)player.update(project.items,index,light,supplierMaps,stage);
+          }
+        }
+        blob=new Blob([proposal(project,images,before,!!photo,location.origin)],{type:"text/html;charset=utf-8"});
+      }
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);
+      a.download=blender?"design.glb":"Vizora-proposal.html";
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    }catch(error){console.error(error);message("Export failed. Wait for the design to load and retry.")}
+    finally{setExporting(false)}
   }
   async function share() {
     const url =
@@ -363,18 +424,41 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
   const space = project.space;
   const outdoor = space?.type === "Balcony" || space?.type === "Terrace";
   const [draftGeometry,setDraftGeometry]=useState("");
+  const [draftRevision,setDraftRevision]=useState(0);
+  function railGeometry(items:Choice[]) {
+    return JSON.stringify([space?.type,space?.edges.map(edge=>[edge,runFor(space.room,edge).length]),items.slice(0,space?.edges.length ?? 0).map(c=>c.slice(4))]);
+  }
   function openRail() {
-    const geometry=JSON.stringify([space?.type,space?.edges.map(edge=>[edge,runFor(space.room,edge).length])]);
+    const geometry=railGeometry(project.items);
     if (railDraft && geometry!==draftGeometry && !confirm("The space has changed. Replace your current railing draft with the new measurements?")) return;
     if (!railDraft || geometry!==draftGeometry) {
       setDraftGeometry(geometry);
+      setDraftRevision(value=>value+1);
       const draft = blankPlan();
       if (space && outdoor) {
         draft.location = space.type === "Terrace" ? "Terrace" : "Balcony";
-        if (space.edges.length) draft.runs = space.edges.map((edge,i)=>({
-          ...blankRun(i+1), label:edge,
-          length:String(+runFor(space.room,edge).length.toFixed(4)),
-        }));
+        if (space.edges.length) draft.runs = orderedRailEdges(space.room,space.edges)
+          .map((run,i)=>({...blankRun(i+1),...run}));
+      }
+      if (outdoor && space?.edges.length && project.items.length >= space.edges.length) {
+        const rails = project.items.slice(0,space.edges.length);
+        const first = rails[0];
+        if (rails.every(r=>r[4]===first[4])) draft.heightMm=String(1000+first[4]);
+        if (rails.every(r=>r[6]===first[6])) draft.frameMm=String(15+first[6]);
+        if (rails.every(r=>r[5]===first[5])) draft.transparency=String(first[5]);
+        draft.bayMm="1100";
+        draft.glassMm="14";
+        if (rails.every(r=>r[0]===first[0])) draft.system = first[0]===4 ? "Glass with base profile" :
+          first[0]===3 ? "Glass with posts" : first[0]===1 ? "Metal bars" : "Custom";
+        else draft.system = "Custom";
+        if (rails.every(r=>r[3]===first[3])) draft.mount=first[3]===1 ? "Face mount" : "Top mount";
+        const edges = new Set<string>(space.edges);
+        if (!space.room.left && !space.room.right) {
+          const corners = ["Left","Right"].filter(e=>edges.has(e)).length *
+            ["Front","Back"].filter(e=>edges.has(e)).length;
+          draft.corners = String(corners);
+          draft.ends = String(2*(edges.size-corners));
+        }
       }
       setRailDraft(draft);
     }
@@ -384,13 +468,30 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
   return (
     <>
       {workspace !== "guest" && railDraft && <div hidden={!railOpen} className="fixed inset-0 z-[var(--vizora-layer-overlay)] overflow-auto bg-surface-soft text-ink" onKeyDown={e=>e.stopPropagation()}>
-        <RailWorkspace key={draftGeometry} studioPlan={railDraft} exitStudioPlan={()=>setRailOpen(false)} />
+        <RailWorkspace key={draftRevision} studioPlan={railDraft} previewRoom={outdoor && space?.edges.length ? plan=>{
+          const spec = roomRailStyle(plan,railDraft);
+          if (!spec) return;
+          const items = project.items.map((choice,i):Choice=>{
+            if (!products[i].id.startsWith("rail")) return choice;
+            const next:Choice = [...choice];
+            next[0] = spec.style;
+            next[3] = spec.mount ?? choice[3];
+            if (plan.heightMm) next[4]=+plan.heightMm-1000;
+            if (plan.frameMm) next[6]=+plan.frameMm-15;
+            if (plan.transparency) next[5]=+plan.transparency;
+            return next;
+          });
+          setDraftGeometry(railGeometry(items));
+          commit({...project,items});
+          setRailOpen(false);
+          message("System preview · Room finish and illustrative hardware");
+        } : undefined} exitStudioPlan={()=>setRailOpen(false)} />
       </div>}
     <div inert={railOpen} style={railOpen ? {visibility:"hidden"} : undefined}
       ref={root}
       className={styles.room}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && !e.defaultPrevented) {
+        if (!revealing && e.key === "Escape" && !e.defaultPrevented) {
           if (presenting) presentation(false);
           else setPanel(null);
         }
@@ -398,7 +499,9 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
     >
       <div ref={host} className={styles.canvas} aria-label="3D space" />
       {loading && <div className={styles.loading}>Preparing space…</div>}
-      {presenting ? (
+      {revealing ? (loading ? null :
+        <RevealControls scene={scene} tour={typeof revealing==="string"?revealing:""} source={revealing===true?references[0]:undefined} onDone={()=>setRevealing(false)}/>
+      ) : presenting ? (
         <nav className={styles.presentation} aria-label="Architectural render">
           <button onClick={() => presentation(false)}>
             <X /> Design
@@ -417,6 +520,9 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
             }
           >
             <Scan /> <span>Angle</span>
+          </button>
+          <button aria-label="Replay reveal" title="Replay reveal" onClick={()=>replay()}>
+            <RotateCcw/><span>Replay</span>
           </button>
           <OptionSelect
             label="Presentation lighting"
@@ -774,6 +880,18 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
                 </>
               ) : panel === "view" ? (
                 <>
+                  <button className={styles.row} disabled={loading} onClick={()=>replay()}>
+                    <RotateCcw/> Replay reveal <ChevronRight/>
+                  </button>
+                  <button className={styles.row} disabled={loading} onClick={()=>camera("Walk")}>
+                    <Footprints/> Explore <ChevronRight/>
+                  </button>
+                  <button className={styles.row} disabled={loading} onClick={()=>replay("guided")}>
+                    <Aperture/> Guided tour <ChevronRight/>
+                  </button>
+                  <button className={styles.row} disabled={loading} onClick={()=>replay("showcase")}>
+                    <Box/> Product showcase <ChevronRight/>
+                  </button>
                   {reviewButton}
                   <div className="grid gap-1">
                     Camera
@@ -841,6 +959,14 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
                     />
                   </label>
                   <strong className="text-h4">{money(total)}</strong>
+                  <button className={styles.row} disabled={loading||exporting||original} onClick={()=>downloadDesign(false)}>
+                    <Images/> {exporting?"Preparing export…":"Download customer package"} <ChevronRight/>
+                  </button>
+                  <p>Printable HTML with {references[0]?"your uploaded reference":"a baseline comparison"}, views, estimate and tour link.</p>
+                  <button className={styles.row} disabled={loading||exporting||original} onClick={()=>downloadDesign(true)}>
+                    <Box/> Export Blender job <ChevronRight/>
+                  </button>
+                  <p>Includes scene textures and the guided camera path.</p>
                   {reviewButton}
                   {project.budget && (
                     <p>
@@ -973,7 +1099,7 @@ export function Studio({ workspace = "guest", startingSpace }: { workspace?: str
                 <div>
                   {["Walk", "Dining", "Terrace"].map((place) => (
                     <button key={place} onClick={() => camera(place)}>
-                      {place === "Walk" ? "Kitchen" : place}
+                      {place === "Walk" ? (space?.type ?? "Kitchen") : place}
                     </button>
                   ))}
                 </div>

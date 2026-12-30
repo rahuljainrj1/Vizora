@@ -1,4 +1,6 @@
-import { measuredLine, planSchema } from "@/lib/railing-plan";
+import { readKitchen } from "../session/kitchen-snapshot";
+import { kitchenAmount } from "../kitchen-plan";
+import { plannedProducts, measuredLine, planSchema } from "@/lib/railing-plan";
 import "server-only";
 import { isRailingShowroom } from "@/lib/showroom";
 import { productRate, railGroup } from "@/lib/catalogue/railing.mjs";
@@ -163,11 +165,29 @@ export async function createEstimate(context: VendorContext, sessionId: string, 
   if (selectedProducts.length > 500) {
     throw new VendorAccessError("These confirmed selections exceed the 500-line worksheet limit.", 422);
   }
+  const kitchen=readKitchen(source.membership);
   const plan = planSchema.safeParse(source.session.railing_plan);
+  if (plan.success) {
+    const chargeable = plannedProducts(selectedProducts, plan.data);
+    if (chargeable.length !== selectedProducts.length && requestId)
+      throw new VendorAccessError("This request includes a reference-only item. Review quantities with the customer before pricing.", 409);
+    selectedProducts = chargeable;
+  }
   const worksheet: Worksheet = {
     pricing: { currency: "INR", discountType: "percent", discountValue: "0", taxRate: "0", notes: "", assumptions: "" },
     lines: selectedProducts.map(product => {
       const line = newEstimateLine(crypto.randomUUID(), product);
+      const measured=kitchen?.parts.find(p=>p.id===product.id);
+      if(measured&&kitchen){
+        const variant=Object.values(kitchen.views[0].refs).find(r=>r.id===product.id&&r.variant)?.variant;
+        if(variant){
+          if(!product.variants.some(v=>v.id===variant))throw new VendorAccessError("Review the selected kitchen finish.",409);
+          Object.assign(line,{variantId:variant},supplierTerms(product,variant,"INR"));
+        }
+        return {...line,quantity:kitchenAmount(measured),unit:measured.unit,
+          unitPrice:line.unit===measured.unit?line.unitPrice:"",
+          notes:measured.role+(measured.waste?" · "+measured.waste+"% waste":"")+(measured.depth?" · "+measured.quantity+" × "+measured.depth:"")};
+      }
       if (!plan.success) return line;
       const part = plan.data.parts.find(p => p.id === product.id);
       if (!part || part.basis === "Reference only") return line;
@@ -179,6 +199,8 @@ export async function createEstimate(context: VendorContext, sessionId: string, 
       return measuredLine(line,plan.data,part);
     }),
   };
+  if(kitchen?.installation&&worksheet.lines.length&&worksheet.lines.length<500)
+    worksheet.lines.push(newEstimateLine(crypto.randomUUID(),null,"Kitchen installation"));
   const { data, error } = await context.client.from("estimates").upsert({
     vendor_id: context.vendor.id, session_id: source.session.id, revision, worksheet,
     ...(requestId ? { request_event_id: requestId } : {}),

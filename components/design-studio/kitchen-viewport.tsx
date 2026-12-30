@@ -1,7 +1,8 @@
 "use client";
 
+import { PreviewLoader } from "../session/preview-loader";
 import { ProductPhoto } from "./rail-picker";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   backsplashFinishes, cabinetFinishes, floorFinishes, wallFinish, worktopFinishes, type MaterialAsset,
 } from "@/lib/product-assets/materials";
@@ -27,7 +28,7 @@ export function useCatalogueFinish(workspaceId: string, field: FinishField, refe
   return result?.retry === retry || result?.material ? result?.material : undefined;
 }
 
-export default function KitchenViewport(props: { design: KitchenDesign; reset: number; workspaceId: string; preview?: (url:string|null)=>void }) {
+export default function KitchenViewport(props: { design: KitchenDesign; reset: number; workspaceId: string; waiting?:boolean; overrides?:Partial<Record<FinishField,MaterialAsset|null>>; preview?: (url:string|null)=>void }) {
   const { design,workspaceId } = props;
   if (design.layout==="gallery" && design.railProduct?.photoOnly) {
     return <ProductPhoto key={design.railProduct.id} design={design} scope={workspaceId}/>;
@@ -35,9 +36,12 @@ export default function KitchenViewport(props: { design: KitchenDesign; reset: n
   return <RenderViewport {...props}/>;
 }
 
-function RenderViewport({ design, reset, workspaceId, preview }: { design: KitchenDesign; reset: number; workspaceId: string; preview?: (url:string|null)=>void }) {
+function RenderViewport({ design, reset, workspaceId, waiting, overrides, preview }: { design: KitchenDesign; reset: number; workspaceId: string; waiting?:boolean; overrides?:Partial<Record<FinishField,MaterialAsset|null>>; preview?: (url:string|null)=>void }) {
+  const {cabinet:co,worktop:wo,backsplash:bo,floor:fo,wall:wa}=overrides??{};
+  const publicMaps=useMemo(()=>Object.fromEntries(Object.entries({cabinet:co,worktop:wo,backsplash:bo,floor:fo,wall:wa}).filter(([,asset])=>asset!==undefined)),[co,wo,bo,fo,wa]);
   const container = useRef<HTMLDivElement>(null);
   const renderer = useRef<ReturnType<typeof mountKitchen> | null>(null);
+  const [painted,setPainted]=useState(false);
   const [status, setStatus] = useState<Status>("loading");
   const [failed, setFailed] = useState<string[]>([]);
   const [samples, setSamples] = useState<number | null>(null);
@@ -52,39 +56,49 @@ function RenderViewport({ design, reset, workspaceId, preview }: { design: Kitch
   const lookup = [
     ["cabinet", cabinetAsset], ["worktop", worktopAsset], ["backsplash", backsplashAsset], ["floor", floorAsset], ["wall", wallAsset],
   ] as const;
+  const latest=useRef<{maps:Partial<Record<FinishField,MaterialAsset|null>>;lighting:KitchenDesign["lighting"];camera:KitchenDesign["camera"]}>({maps:{},lighting,camera});
   const awaitingCatalogue = lookup.some(([field, asset]) => catalogue?.[field] && asset === undefined);
   const unavailable = lookup.filter(([field, asset]) => catalogue?.[field] && asset === null);
 
   useEffect(() => {
-    try {
-      preview?.(null);
-      const current = mountKitchen(container.current!, layout, (state: Status, labels: string[]) => {
-        setStatus(state);
-        setFailed(labels);
-      }, room, railing, spare, preview);
-      renderer.current = current;
-      return () => {
-        renderer.current = null;
-        current.dispose();
-      };
-    } catch {
-      container.current?.replaceChildren();
-      // WebGL can be unavailable or disabled on an otherwise supported browser.
-      queueMicrotask(() => setStatus("unavailable"));
-    }
-  }, [layout, railing, spare, room, reload, preview]);
+    // Avoid building a disposable WebGL scene during Strict Mode's probe mount.
+    const start=requestAnimationFrame(()=>{
+      try {
+        setPainted(false);
+        setStatus("loading");
+        preview?.(null);
+        const current = mountKitchen(container.current!, layout, (state: Status, labels: string[]) => {
+          setStatus(state);
+          setFailed(labels);
+        }, room, railing, spare, preview, workspaceId==="public-preview",()=>setPainted(true));
+        renderer.current = current;
+
+      } catch {
+        container.current?.replaceChildren();
+        // WebGL can be unavailable or disabled on an otherwise supported browser.
+        queueMicrotask(() => setStatus("unavailable"));
+      }
+      renderer.current?.assign(latest.current.maps);
+      renderer.current?.setLighting(latest.current.lighting);
+      renderer.current?.setView(latest.current.camera);
+    });
+    return ()=>{cancelAnimationFrame(start);renderer.current?.dispose();renderer.current=null;};
+  }, [layout, railing, spare, room, reload, preview, workspaceId]);
 
   useEffect(() => {
-    renderer.current?.assign({
+    const maps={
       cabinet: catalogue?.cabinet ? cabinetAsset ?? null : cabinetFinishes[cabinet],
       worktop: catalogue?.worktop ? worktopAsset ?? null : worktopFinishes[worktop],
       backsplash: catalogue?.backsplash ? backsplashAsset ?? null : backsplashFinishes[backsplash],
       floor: catalogue?.floor ? floorAsset ?? null : floorFinishes[floor],
       wall: catalogue?.wall ? wallAsset ?? null : wallFinish,
-    });
-  }, [layout, railing, spare, room, reload, textureRetry, cabinet, worktop, backsplash, floor, catalogue, cabinetAsset, worktopAsset, backsplashAsset, floorAsset, wallAsset]);
-  useEffect(() => { renderer.current?.setLighting(lighting); }, [layout, railing, spare, room, reload, lighting]);
-  useEffect(() => { renderer.current?.setView(camera); }, [layout, railing, spare, room, reload, camera, reset]);
+      ...publicMaps,
+    };
+    latest.current.maps=maps;
+    renderer.current?.assign(maps);
+  }, [layout, railing, spare, room, reload, textureRetry, cabinet, worktop, backsplash, floor, catalogue, cabinetAsset, worktopAsset, backsplashAsset, floorAsset, wallAsset, publicMaps]);
+  useEffect(() => { latest.current.lighting=lighting;renderer.current?.setLighting(lighting); }, [layout, railing, spare, room, reload, lighting]);
+  useEffect(() => { latest.current.camera=camera;renderer.current?.setView(camera); }, [layout, railing, spare, room, reload, camera, reset]);
 
   const missingFinishes = [
     ...failed,
@@ -93,7 +107,7 @@ function RenderViewport({ design, reset, workspaceId, preview }: { design: Kitch
 
   return (
     <div className={styles.viewport}>
-      {status === "ready" && !awaitingCatalogue && !unavailable.length && (
+      {painted && status === "ready" && !waiting && !awaitingCatalogue && !unavailable.length && (
         <div className={styles.photo}>
           {samples === -1 && <span role="alert">Photo mode unavailable on this device</span>}
           {samples !== null && samples >= 0 && <span>{samples === 0 ? "Preparing…" : samples === 128 ? "Photo ready" : samples + " / 128 samples"}</span>}
@@ -104,8 +118,10 @@ function RenderViewport({ design, reset, workspaceId, preview }: { design: Kitch
         </div>
       )}
       <div ref={container} className={styles.canvas} />
-      {(status === "loading" || (awaitingCatalogue && status === "ready")) &&
-        <span className={styles.status} role="status">Loading finishes…</span>}
+      {!painted && workspaceId==="public-preview" && status!=="error" && status!=="unavailable" &&
+        <PreviewLoader full label="Building the kitchen view…"/>}
+      {(painted||workspaceId!=="public-preview") && (status==="loading"||((waiting||awaitingCatalogue)&&status==="ready")) &&
+        <div className={styles.status}><PreviewLoader label={waiting||awaitingCatalogue?"Getting catalogue finishes…":"Applying finishes…"}/></div>}
       {(status === "error" || status === "unavailable" || unavailable.length > 0) && (
         <div className={styles.status} role="alert">
           {status === "unavailable" ? "The 3D preview is unavailable." : `Couldn’t load ${missingFinishes.join(", ")}.`}

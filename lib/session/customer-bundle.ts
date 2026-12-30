@@ -4,7 +4,7 @@ import { VendorAccessError } from "@/lib/supabase/auth";
 import { getCollaborativeSessionBundle, getSessionBundle } from "@/lib/supabase/data";
 
 export const getCustomerSessionBundle = cache(async (id: string) => {
-  const collaborative = await getCollaborativeSessionBundle(id);
+  const collaborative = await getCollaborativeSessionBundle(id,true);
   if (collaborative) return { kind: "collaborative" as const, bundle: collaborative };
 
   try {

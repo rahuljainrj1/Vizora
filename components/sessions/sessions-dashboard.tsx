@@ -535,8 +535,19 @@ function SessionDetail({
 
         <TabsContent value="overview" className={panel}>
           <div className="grid gap-4">
+            {session.kitchenReview && <section className={cn(card,"grid gap-3 p-4 text-detail")}>
+              <h3 className={sectionLabel}>Kitchen design</h3>
+              <p>{session.designApproval?"Design approved":"Awaiting complete design approval"} · {session.kitchenReview.version.slice(0,8).toUpperCase()}</p>
+              <p className="whitespace-pre-wrap break-words">{session.kitchenReview.measurements}</p>
+              {!!session.kitchenFeedback?.length&&<div className="grid gap-2"><strong>Customer design feedback</strong>
+                {session.kitchenFeedback.map((note,i)=><p className="whitespace-pre-wrap break-words" key={i}>{note}</p>)}
+                <p>Keep the previous proposal as an option in the editor, then share the revision for fresh approval.</p></div>}
+            </section>}
             {session.railing_plan && <section className={cn(card, "grid gap-3 p-4 text-detail")}>
               <h3 className={sectionLabel}>Railing plan</h3>
+              <p className="rounded-control bg-surface-soft p-3 font-medium">{session.designApproval
+                ? "Design approved · " + session.designApproval.version.slice(0,8).toUpperCase() + " · " + new Date(session.designApproval.at).toLocaleString("en-IN")
+                : "Awaiting complete design approval"}</p>
               <p className="whitespace-pre-wrap break-words">{planNote(session.railing_plan)}</p>
               {session.railing_plan.parts.map(part=>{
                 const item = session.products.find(p => p.id === part.id);

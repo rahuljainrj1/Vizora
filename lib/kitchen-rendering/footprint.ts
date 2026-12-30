@@ -79,3 +79,27 @@ export function outsideCut(room: Slab, p: Cut & { x: number; z: number }) {
       p.z + p.depth / 2 > room.depth / 2 - cut.depth + 1e-6,
   );
 }
+
+// Traverse exposed edges with the slab on the left. Only join endpoints
+// that coincide, including the two extra turns around a recessed corner.
+export function orderedRailEdges(room: Slab, edges: readonly string[]) {
+  const remaining = edges.map(label=>{
+    const {x,z,length,horizontal,sign}=runFor(room,label);
+    const dx=horizontal ? sign : 0, dz=horizontal ? 0 : -sign;
+    return {label,length,dx,dz,ax:x-dx*length/2,az:z-dz*length/2,bx:x+dx*length/2,bz:z+dz*length/2};
+  });
+  type Segment = typeof remaining[number];
+  const touches=(a:Segment,b:Segment)=>Math.hypot(a.bx-b.ax,a.bz-b.az)<1e-6;
+  const ordered: {label:string;length:string;turn?:string}[]=[];
+  let previous:Segment|undefined;
+  while(remaining.length){
+    const last=previous;
+    const next=last ? remaining.findIndex(candidate=>touches(last,candidate)) : -1;
+    const start=next>=0 ? next : remaining.findIndex(b=>!remaining.some(a=>touches(a,b)));
+    const [item]=remaining.splice(Math.max(0,start),1);
+    const turn=last && next>=0 ? String(90*(last.dz*item.dx-last.dx*item.dz)) : undefined;
+    ordered.push({label:item.label,length:String(+item.length.toFixed(4)),turn});
+    previous=item;
+  }
+  return ordered;
+}

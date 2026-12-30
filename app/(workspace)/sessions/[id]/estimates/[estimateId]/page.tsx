@@ -9,14 +9,13 @@ export default async function EstimatePage({ params }: { params: Promise<{ id: s
   const { id, estimateId } = await params;
   if (!idSchema.safeParse(id).success || !idSchema.safeParse(estimateId).success) notFound();
   const context = await requireWorkspaceMemberPage();
-  const estimate = await getEstimate(context, id, estimateId);
-  if (!estimate) notFound();
-
-  const [source, library, documents, previous] = await Promise.all([
-    getSelectionSource(context, id), getEstimateLibrary(context), listEstimateDocuments(context, estimate.id),
-    estimate.revised_from ? getEstimate(context, id, estimate.revised_from) : null,
+  const pending = getEstimate(context, id, estimateId);
+  const [estimate, source, library, documents, previous] = await Promise.all([
+    pending, getSelectionSource(context,id), getEstimateLibrary(context),
+    pending.then(row=>row?listEstimateDocuments(context,row.id):[]),
+    pending.then(row=>row?.revised_from?getEstimate(context,id,row.revised_from):null),
   ]);
-  if (!source) notFound();
+  if (!estimate || !source) notFound();
   const { session } = source;
   const names = new Map(library.map(({ id, name }) => [id, name]));
   const notes = source.notes.flatMap(({ id, metadata, product_id }) => {

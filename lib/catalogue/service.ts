@@ -12,9 +12,9 @@ export function checked<T>({ data, error }: { data: T; error: { message: string 
 
 const productFields = "id,source_document_id,name,sku,brand,manufacturer,collection,description,material_type,finish_color,status,updated_at,category_id,catalogue_attributes";
 export const pageSize = 24;
-export async function catalogueProducts({ client, vendor }: VendorContext, filters: {
+export async function catalogueProducts({ client, vendor }: Pick<VendorContext,"client"> & {vendor:Pick<VendorContext["vendor"],"id"|"business_category">}, filters: {
   offset?: number; status?: "active" | "archived"; category?: string; brand?: string;
-  material?: string; search?: string; surface?: string; studio?: boolean; productId?: string;
+  material?: string; search?: string; surface?: string; studio?: boolean; productIds?: string[]; sessionMedia?: {token:string;ids:Set<string>}; productId?: string;
 }): Promise<ProductPage> {
   const categoryRequest = Promise.resolve(client.from("categories").select("id,name")
     .eq("vendor_id", vendor.id).is("parent_id", null).order("name"));
@@ -23,6 +23,7 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
   let query = client.from("products")
     .select(productFields, { count: "exact" })
     .eq("vendor_id", vendor.id);
+  if(filters.productIds) query=query.in("id",filters.productIds);
   if (filters.productId) query = query.eq("id", filters.productId);
   if (filters.status) query = query.eq("status", filters.status);
   const group = filters.category?.startsWith("rail:") ? filters.category.slice(5) : null;
@@ -43,6 +44,8 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
   }
   // Classify before pagination so matching items on later pages remain discoverable.
   // Fetch only identifiers and classification fields for the group filter.
+  // No group classification or pagination pass is needed for a shared kitchen.
+  const scoped=filters.productIds && !group ? Promise.resolve(query.order("updated_at",{ascending:false}).order("id").range(0,filters.productIds.length-1)):null;
   const categories = checked(await categoryRequest) ?? [];
   const byCategory = new Map(categories.map(c => [c.id, c.name]));
   const showGroups = dedicated || !vendor.business_category || vendor.business_category === "Multi-category" || !!group;
@@ -72,7 +75,7 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
       .eq("vendor_id", vendor.id).in("id", page);
   }
   const start = matching ? 0 : offset;
-  const response = await query.order("updated_at", { ascending: false }).order("id").range(start, start + pageSize - 1);
+  const response = scoped ? await scoped : await query.order("updated_at", { ascending: false }).order("id").range(start, start + (filters.productIds?.length ?? pageSize) - 1);
   const products = checked(response) ?? [];
   const count = matching?.length ?? response.count ?? 0;
   if (!products.length) return { products: [], count, categories: compatibleCategories };
@@ -98,6 +101,11 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
   const repeats = new Map(stored.filter(a=>a.is_primary && a.asset_metadata?.repeatPath)
     .map(a=>[a.product_id,a.asset_metadata.repeatPath]));
   const assets = stored.map(asset=>{
+    // Reviewed stone-only region of the legacy Calacatta Rose room photograph.
+    // Scope to the immutable image, never to a product name or another supplier.
+    if(asset.id==="138024e5-b565-4f19-b677-e35a7d8a1f1d"&&!asset.asset_metadata?.sampleCrop){
+      return {...asset,asset_metadata:{...asset.asset_metadata,sampleCrop:[.16,.135,.318,.106]}};
+    }
     if(asset.is_primary || !asset.storage_path || repeats.get(asset.product_id)!==asset.storage_path)return asset;
     const product=products.find(p=>p.id===asset.product_id);
     const surfaces=categorySurfaces(categories.find(c=>c.id===product?.category_id)?.name??"");
@@ -110,7 +118,9 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
       (!filters.surface || asset.asset_metadata?.surfaces?.includes(filters.surface));
   });
   const variants = checked(variantsResult) ?? [];
-  const urls = await signStorageObjects(client, "product-images", vendor.id, assets.map(asset => asset.storage_path));
+  const media=filters.sessionMedia;
+  const paths=assets.filter(a=>!media?.ids.has(a.product_id)).map(a=>a.storage_path);
+  const urls = await signStorageObjects(client, "product-images", vendor.id, paths);
   return {
     count,
     categories: compatibleCategories,
@@ -127,7 +137,9 @@ export async function catalogueProducts({ client, vendor }: VendorContext, filte
         assets: assets.filter(asset => asset.product_id === product.id).map(asset => ({
           id: asset.id, asset_type: asset.asset_type as CatalogueProduct["assets"][number]["asset_type"],
           asset_metadata: asset.asset_metadata, is_primary: asset.is_primary,
-          url: urls.get(asset.storage_path) ?? null,
+          url: media?.ids.has(product.id)
+            ? "/api/session/"+encodeURIComponent(media.token)+"/media/"+asset.id
+            : urls.get(asset.storage_path) ?? null,
         })),
       };
     }),

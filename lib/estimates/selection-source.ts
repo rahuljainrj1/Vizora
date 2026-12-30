@@ -1,4 +1,5 @@
 import "server-only";
+import { amendedNote, restorePlan, splitPlanNote } from "@/lib/railing-plan";
 
 import { selectionEventTypes } from "@/lib/schemas/session";
 import { createHash } from "node:crypto";
@@ -38,7 +39,7 @@ function replay(events: SessionEvent[], membership: Membership[]) {
       const note = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata.note : null;
       return typeof note === "string" ? [note] : [];
     });
-    return { id, selected, status, fingerprint, notes, salesNote: sales_note, question: unresolved_question, noteVersion: sales_note_version, included: false };
+    return { id, selected, status, fingerprint, notes, salesNote: splitPlanNote(sales_note).text, question: unresolved_question, noteVersion: sales_note_version, included: false };
   });
   return { rows, baseline };
 }
@@ -66,7 +67,7 @@ export async function getSelectionSource({ client, vendor }: VendorContext, sess
     if (!last.data) return null;
     if (first.data.selection_version !== last.data.selection_version) continue;
     const { id, title, customer_name, status, selection_version, railing_plan } = last.data;
-    const session = { id, title, customer_name, status, selection_version, railing_plan } as
+    const session = { id, title, customer_name, status, selection_version, railing_plan: railing_plan ?? restorePlan(membership) } as
       Pick<CustomerSession, "railing_plan" | "id" | "title" | "customer_name" | "status"> & { selection_version: number };
     return {
       session, membership, ...replay(events, membership),
@@ -84,8 +85,16 @@ export async function getSelectionSource({ client, vendor }: VendorContext, sess
 
 export async function saveSalesNote({ client, vendor }: VendorContext, sessionId: string, productId: string,
   salesNote: string, question: string, noteVersion: number) {
+  const previous = await client.from("session_products").select("sales_note")
+    .eq("vendor_id",vendor.id).eq("session_id",sessionId).eq("product_id",productId)
+    .eq("sales_note_version",noteVersion).maybeSingle();
+  if (previous.error) throw new Error(previous.error.message);
+  if (!previous.data) throw new VendorAccessError("Selection or notes changed. Reload the summary and try again.",409);
+  let next:string;
+  try { next = amendedNote(previous.data.sales_note,salesNote); }
+  catch (error) { throw new VendorAccessError(error instanceof Error ? error.message : "Check the note.",422); }
   const { data, error } = await client.from("session_products")
-    .update({ sales_note: salesNote, unresolved_question: question, sales_note_version: noteVersion + 1 })
+    .update({ sales_note: next, unresolved_question: question, sales_note_version: noteVersion + 1 })
     .eq("vendor_id", vendor.id).eq("session_id", sessionId).eq("product_id", productId)
     .eq("sales_note_version", noteVersion).select("product_id").maybeSingle();
   if (error) throw new Error(error.message);

@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import {
-  catalogueOptions,
+  studioOptions,
   loadCataloguePage,
   loadCatalogueOption,
 } from "@/lib/product-assets/catalogue-materials";
@@ -81,7 +81,7 @@ export function SupplierPicker({
           setData({
             count: page.products.length,
             options: page.products.flatMap((p) =>
-              catalogueOptions(p, surface).map((o) => ({
+              studioOptions(p, surface).map((o) => ({
                 reference: o.reference,
                 label: [o.material.label, p.brand, p.sku]
                   .filter(Boolean)

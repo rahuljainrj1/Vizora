@@ -10,7 +10,7 @@ export function savedComparison(
     if (event.event_type !== "comparison_changed" && event.event_type !== "compare_opened") continue;
     const meta = event.metadata;
     if (!meta || typeof meta !== "object" || !("compareIds" in meta) || !Array.isArray(meta.compareIds)) continue;
-    if (event.event_type === "comparison_changed") current = meta.compareIds;
+    if (event.event_type === "comparison_changed" || ("comparisonEdit" in meta && meta.comparisonEdit === true)) current = meta.compareIds;
     else legacy = meta.compareIds;
   }
   const selected = current ?? legacy;

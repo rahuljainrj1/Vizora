@@ -2,6 +2,9 @@
 
 /* eslint-disable @next/next/no-img-element */
 
+import { KitchenPlanner } from "./kitchen-planner";
+import { kitchenViews, kitchenQuantities, kitchenRole, linkedIds, type KitchenPart } from "@/lib/kitchen-plan";
+import { layoutLabel, type KitchenDesign } from "../design-studio/designs";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -39,8 +42,10 @@ import { useWorkspaceRole } from "@/components/app/workspace-role-context";
 import { apiFetch } from "@/lib/client-api";
 import { useBootstrapQuery, useInvalidateWorkspaceQueries } from "@/lib/queries";
 import { sessionCreateSchema } from "@/lib/schemas/session";
+import { finishSwatch } from "@/lib/rail-appearance";
+import { RailPreview } from "./rail-preview";
 import { RailingPlanner, withParts } from "./railing-planner";
-import { quantity, planSchema, totals, type Plan } from "@/lib/railing-plan";
+import { roomRailStyle, quantity, planSchema, totals, type Plan } from "@/lib/railing-plan";
 import { railingPrice, railGroup, rateSummary } from "@/lib/catalogue/railing.mjs";
 import type { BootstrapData, Catalog, CustomerSession, ProductWithImages } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -80,14 +85,14 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-type StudioProps = {studioPlan?: Plan; exitStudioPlan?: ()=>void};
-export function SessionCreateWorkspace({ initialCatalogId, studioPlan, exitStudioPlan }: StudioProps & { initialCatalogId?: string } = {}) {
+type StudioProps = { kitchen?:KitchenDesign;previewRoom?: (plan:Plan)=>void; studioPlan?: Plan; exitStudioPlan?: ()=>void};
+export function SessionCreateWorkspace({ initialCatalogId, kitchen, studioPlan, exitStudioPlan, previewRoom }: StudioProps & { initialCatalogId?: string } = {}) {
   const { data = null, error: loadError, isLoading, refetch } = useBootstrapQuery();
   const error =
     loadError instanceof Error ? loadError.message : loadError ? "Load failed" : null;
 
   if (!initialCatalogId) {
-    return <SessionCreateForm studioPlan={studioPlan} exitStudioPlan={exitStudioPlan} data={data ?? { products: [], catalogs: [] }} loading={!data}
+    return <SessionCreateForm kitchen={kitchen} studioPlan={studioPlan} previewRoom={previewRoom} exitStudioPlan={exitStudioPlan} data={data ?? { products: [], catalogs: [] }} loading={!data}
       loadError={error} retry={() => void refetch()} />;
   }
   if (isLoading) return <WorkspaceLoading />;
@@ -114,7 +119,7 @@ export function SessionCreateWorkspace({ initialCatalogId, studioPlan, exitStudi
   return <SessionCreateForm data={data} initialCatalog={initialCatalog} />;
 }
 
-function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, studioPlan, exitStudioPlan }: StudioProps & {
+function SessionCreateForm({ data, kitchen, initialCatalog, loading, loadError, retry, studioPlan, exitStudioPlan, previewRoom }: StudioProps & {
   data: Pick<BootstrapData, "products" | "catalogs">;
   initialCatalog?: Catalog;
   loading?: boolean;
@@ -127,7 +132,11 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
   const { copy, copiedKey } = useCopyToClipboard();
   const [actionError, setActionError] = useState<string | null>(null);
   const [errors, setErrors] = useState<FormErrors>({});
-  const [title, setTitle] = useState(initialCatalog?.cover_title || initialCatalog?.title || "Showroom follow-up");
+  const views=useMemo(()=>kitchen?kitchenViews(kitchen):[],[kitchen]);
+  const [previousView,setPreviousView]=useState(0);
+  const [details,setDetails]=useState<Record<string,KitchenPart>>({});
+  const [installation,setInstallation]=useState(false);
+  const [title, setTitle] = useState(kitchen?.name || initialCatalog?.cover_title || initialCatalog?.title || "Showroom follow-up");
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -137,10 +146,11 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
   const [picking, setPicking] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const [selection, setSelectedIds] = useState<string[] | null>(() => {
+    if (kitchen) return linkedIds([views[0]]);
     if (studioPlan) return [];
     if (initialCatalog) {
       const availableIds = new Set(data.products.map(product => product.id));
-      return catalogProductIds(initialCatalog).filter(id => availableIds.has(id));
+      return catalogProductIds(initialCatalog).filter(id => availableIds.has(id)&&(!/kitchen/i.test(initialCatalog.title+" "+initialCatalog.cover_title)||!railGroup(data.products.find(p=>p.id===id)!)));
     }
     return null;
   });
@@ -160,29 +170,38 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
         .filter((product): product is ProductWithImages => Boolean(product)),
     [productById, selectedIds],
   );
+  const quantities=kitchenQuantities(kitchen?.layout??"straight",kitchen?.room);
+  const parts:KitchenPart[]=kitchen?selectedProducts.map(product=>{
+    const role=kitchenRole(views[0],product.id);
+    const inferred=role!=="Other"?role:/worktop|countertop/i.test(product.category?.name??"")?"Worktop":/cabinet/i.test(product.category?.name??"")?"Cabinet":/hardware|hinge|handle/i.test(product.category?.name??"")?"Hardware":/backsplash/i.test(product.category?.name??"")?"Backsplash":"Other";
+    return details[product.id]??{id:product.id,role:inferred,quantity:quantities[inferred]?String(quantities[inferred]):"",unit:inferred==="Hardware"?"Set":inferred==="Cabinet"||inferred==="Other"?"Each":"Square metre"};
+  }):[];
   const [measurements, setMeasurements] = useState<Plan | null>(studioPlan ?? null);
   const [preview,setPreview] = useState(!!studioPlan);
   const plan = measurements ? withParts(measurements, selectedProducts) : null;
   const visibleProducts = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    return data.products.filter((product) =>
+    return data.products.filter((product) => (!kitchen || !railGroup(product)) &&
       [product.sku, product.name, railGroup(product), product.category?.name, product.tags.join(" "), ...product.options.map(o => o.label)]
         .join(" ")
         .toLowerCase()
         .includes(normalized),
     );
-  }, [data.products, query]);
+  }, [data.products, query,kitchen]);
 
   function applyCatalog(nextCatalogId: string) {
     setCatalogId(nextCatalogId);
     const catalog = data.catalogs.find((item) => item.id === nextCatalogId);
     if (!catalog) return;
-    setSelectedIds(catalogProductIds(catalog).filter(id => productById.has(id)));
-    setTitle(catalog.cover_title || catalog.title || title);
+    const kitchens=kitchen||/kitchen/i.test(catalog.title+" "+catalog.cover_title);
+    const ids=catalogProductIds(catalog).filter(id => productById.has(id)&&(!kitchens||!railGroup(productById.get(id)!)));
+    setSelectedIds(kitchen?[...new Set([...selectedIds,...ids])]:ids);
+    if(!title.trim()||title==="Showroom follow-up")setTitle(catalog.cover_title || catalog.title || title);
     setErrors((current) => ({ ...current, title: undefined, productIds: undefined }));
   }
 
   function toggleProduct(productId: string) {
+    if(kitchen&&linkedIds([views[0]]).includes(productId))return;
     setSelectedIds(
       selectedIds.includes(productId)
         ? selectedIds.filter((id) => id !== productId)
@@ -199,7 +218,7 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
   }
 
   function clearSelection() {
-    setSelectedIds([]);
+    setSelectedIds(kitchen?linkedIds([views[0]]):[]);
     setErrors((current) => ({ ...current, productIds: undefined }));
   }
 
@@ -215,7 +234,12 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
       setActionError("Check the railing plan. Enter positive lengths, openings smaller than each run and whole component counts. Limit the plan to 100 products.");
       return;
     }
+    if(kitchen&&!new FormData(event.currentTarget).has("verifiedKitchen")){setActionError("Check the kitchen quantities and confirm the units before sharing.");return;}
+    if(kitchen&&linkedIds([views[0]]).some(id=>!selectedProducts.some(p=>p.id===id))){
+      setActionError("Restore the linked kitchen products or change the design before sharing.");return;
+    }
     const parsed = sessionCreateSchema.safeParse({
+      kitchenPlan:kitchen?{room:kitchen.room,views,parts,installation,previousView:previousView||undefined}:undefined,
       railingPlan: plan ?? undefined,
       title,
       publish: (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "publish",
@@ -227,6 +251,7 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
       productIds: selectedIds,
     });
     if (!parsed.success) {
+      if(parsed.error.issues.some(issue=>issue.path[0]==="kitchenPlan"))setActionError("Check kitchen quantities. Use whole numbers for items and sets, and up to three decimal places for measurements. Use one finish per SKU.");
       if (parsed.error.issues.some(issue => issue.path[0] === "railingPlan")) {
         setActionError("Check the selected products and finishes before saving this plan.");
       }
@@ -267,7 +292,8 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
     setErrors({});
     setMeasurements(studioPlan ?? null);
     setPreview(!!studioPlan);
-    setTitle("Showroom follow-up");
+    setTitle(kitchen?.name??"Showroom follow-up");
+    setDetails({});setInstallation(false);
     setCustomerName("");
     setCustomerEmail("");
     setCustomerPhone("");
@@ -276,7 +302,7 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
     setQuery("");
     setPicking(false);
     setSelectedIds(
-      studioPlan ? [] : data.products.filter((product) => product.featured).map((product) => product.id),
+      kitchen ? linkedIds([views[0]]) : studioPlan ? [] : data.products.filter((product) => product.featured).map((product) => product.id),
     );
     setCreated(null);
   }
@@ -286,7 +312,7 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
     : "";
 
   const fallbackNotice = created && plan && !created.session.railing_plan
-    ? <p role="status" className="text-detail">Measurements saved as internal sales notes. Enter quantities manually in estimates until the railing plan migration is applied.</p>
+    ? <p role="status" className="text-detail">Measurements saved with the session products. Check site dimensions before quoting.</p>
     : null;
   if (created && !created.url) {
     return (
@@ -344,6 +370,11 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
             {studioPlan && <p className="text-detail text-body">Check starting dimensions on site. This draft stays separate from later room edits.</p>}
             <button type="button" className={btnSecondary} onClick={()=>setPreview(false)}>Continue to session</button>
             {loadError ? <button onClick={retry}>Inventory unavailable. Retry</button> : loading ? "Loading inventory…" : null}
+            {previewRoom && studioPlan && (roomRailStyle(plan,studioPlan) ?
+              <div className="grid gap-1">
+                <button type="button" className={btnSecondary} onClick={()=>previewRoom(plan)}>Preview system in 3D</button>
+                <p className="text-caption">Shows the system on all railing edges using the room finish. Supplier hardware may differ. Undecided mounts keep the existing setting.</p>
+              </div> : <p className="text-caption">The room layout differs from this plan. Review the measured runs in 3D below.</p>)}
             <RailReview plan={plan} products={selectedProducts}/>
           </div>
           <RailingPlanner plan={plan} change={value=>{setMeasurements(value); if(!value)setPreview(false)}} products={data.products}
@@ -407,7 +438,7 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
                     onChange={event => setAssignedSalesperson(event.target.value)} placeholder="Staff member" />
                 </FormField>
                 <FormField id="session-catalog" label="Start from catalog"
-                  hint="Choosing a catalog replaces the current title and product selection.">
+                  hint={kitchen?"Add compatible products to the current design.":"Choosing a catalog replaces the product selection."}>
                   <Select disabled={loading} id="session-catalog" value={catalogId}
                     onChange={(event) => applyCatalog(event.target.value)} aria-describedby="session-catalog-hint">
                     <option value="">No catalog selected</option>
@@ -422,8 +453,18 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
             </section>
 
             {plan && <button type="button" className={btnSecondary} onClick={()=>setPreview(true)}>Review railing in Design Studio 2.0</button>}
-            <RailingPlanner plan={plan} change={setMeasurements} products={data.products}
-              selected={selectedProducts} add={toggleProduct} openPicker={openPicker} />
+            {kitchen&&<section className="vizora-panel grid gap-2 p-4"><h3 className={sectionLabel}>Proposed kitchen</h3>
+              <p>{layoutLabel(kitchen.layout)} · {views.length} design {views.length===1?"view":"views"}</p>
+              <p className="text-detail">The active design is proposed for approval. Other views are for comparison. Add products below for illustration-only finishes. Change linked products in the editor.</p>
+              {views.length>1&&<label className="text-detail">Previous proposal for revision comparison
+                <Select value={previousView} onChange={e=>setPreviousView(Number(e.target.value))}>
+                  <option value={0}>First proposal</option>
+                  {views.slice(1).map((v,i)=><option key={i} value={i+1}>Alternative {i+1} · {layoutLabel(v.layout)} · {v.cabinet} / {v.worktop}</option>)}
+                </Select></label>}
+            </section>}
+            {!kitchen&&<RailingPlanner plan={plan} change={setMeasurements} products={data.products}
+              selected={selectedProducts} add={toggleProduct} openPicker={openPicker} />}
+            {kitchen&&<KitchenPlanner quantities={quantities} parts={parts} products={selectedProducts} change={p=>setDetails({...details,[p.id]:p})} installation={installation} setInstallation={setInstallation}/> }
 
             <section aria-labelledby="session-product-heading" className={cn(card, "overflow-hidden")}>
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-rule)] px-4 py-2.5">
@@ -458,7 +499,7 @@ function SessionCreateForm({ data, initialCatalog, loading, loadError, retry, st
                         <p className="truncate text-caption font-semibold text-[var(--ink-primary)]">{product.name}</p>
                         <p className="break-words text-caption text-[var(--ink-secondary)]">{[railGroup(product) || product.finish_color || product.category?.name, rateSummary(product)].filter(Boolean).join(" · ") || "On request"}</p>
                       </div>
-                      <button type="button" aria-label={`Remove ${product.name}`} onClick={() => toggleProduct(product.id)}
+                      <button type="button" disabled={!!kitchen&&linkedIds([views[0]]).includes(product.id)} aria-label={`Remove ${product.name}`} onClick={() => toggleProduct(product.id)}
                         className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-chip)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-focus-ring">
                         <X className="size-4" aria-hidden="true" />
                       </button>
@@ -694,13 +735,20 @@ function RailReview({plan, products}: {plan:Plan; products:ProductWithImages[]})
   }
   return <section className="vizora-panel grid min-w-0 gap-3 p-4 text-detail" aria-label="Measured railing review">
     <h3 className="font-semibold">{plan.location} · {plan.system} · {plan.mount}</h3>
-    <p className="text-caption">Developed lengths including rise. Shaded ends show deductions only. Opening positions and hardware are unspecified.</p>
+    <RailPreview plan={plan} lines={products.map((product,i)=>{
+      const part=plan.parts[i];
+      const option=product.options.find(o=>o.id===part.variant);
+      return {name:product.name,sku:product.sku,basis:part.basis,
+        finish:option?.label ?? product.finish_color ?? "",swatch:finishSwatch(option?.finish_color ?? product.finish_color)};
+    })}/>
+    <p className="text-caption">Lengths include rise. Gaps show the deducted openings.</p>
     {plan.runs.map((run,i)=>{
       const length = Math.hypot(+run.length,+run.rise);
       return <div key={i} className="break-words">
         {run.label} · {+(length- +run.opening).toFixed(4)} {plan.unit} net
         <div className="my-1 h-3 rounded-sm bg-[var(--bg-avatar)]" style={{width:length/span*100+"%"}}>
-          <div className="h-full rounded-sm bg-current" style={{width:(1- +run.opening/length)*100+"%"}}/>
+          <div className="h-full rounded-sm bg-current" style={{width:(run.offset ? +run.offset : (length- +run.opening)/2)/length*100+"%",float:"left"}}/>
+          <div className="h-full rounded-sm bg-current" style={{width:Math.max(0,length- +run.opening-(run.offset ? +run.offset : (length- +run.opening)/2))/length*100+"%",float:"right"}}/>
         </div>
       </div>;
     })}

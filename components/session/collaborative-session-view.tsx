@@ -2,6 +2,8 @@
 
 /* eslint-disable @next/next/no-img-element */
 
+import { useMemo } from "react";
+import { KitchenReview, useKitchenAssets } from "./kitchen-review";
 import Link from "next/link";
 import studio from "./customer/studio.module.css";
 import { choiceGroups, comparisonSummary } from "@/lib/customer-choices";
@@ -27,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { RailPreview } from "@/components/sessions/rail-preview";
 import { EstimateRequestButton } from "./estimate-request";
 import { ShareSelectionButton } from "@/components/session/share-selection-button";
 import { Textarea } from "@/components/ui/textarea";
@@ -117,7 +120,22 @@ export function CollaborativeSessionView({
   setupDemo?: boolean;
   onShortlistChange?: (ids: string[]) => void;
 }) {
-  const { session, vendor, categories, products } = bundle;
+  const { session, vendor } = bundle;
+  const {categories,products}=useMemo(()=>{
+    const plan=bundle.design?.kitchen;
+    if(!plan)return bundle;
+    const roles=new Map(plan.parts.filter(p=>p.role!=="Other").map(p=>[p.id,p.role]));
+    return {
+      categories:[...bundle.categories,...Array.from(new Set(roles.values()),role=>({id:"kitchen-"+role,name:role}))],
+      products:bundle.products.map(p=>roles.has(p.id)?{...p,category_id:"kitchen-"+roles.get(p.id)}:p)
+    };
+  },[bundle]);
+  const kitchenAssets=useKitchenAssets(bundle.session.share_token,!demoPath&&!embedded&&bundle.design?.kitchen?bundle.design.version:undefined,bundle.kitchenAssets);
+  const [kitchenIndex,setKitchenIndex]=useState(0);
+  const [approval, setApproval] = useState(bundle.designApproval);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [approvalError, setApprovalError] = useState("");
   const [favoriteIds, setFavoriteIds] = useState(
     () => new Set(bundle.shortlistedProductIds),
   );
@@ -157,7 +175,7 @@ export function CollaborativeSessionView({
   const shortlistedProducts = products.filter((product) => favoriteIds.has(product.id));
   const choices = choiceGroups(shortlistedProducts, decisions);
   const showPending = pendingOnly && choices.pending.length > 0;
-  const eligibleProducts = shortlistedProducts.filter(p => decisions[p.id] !== "excluded" && decisions[p.id] !== "alternative");
+  const eligibleProducts = shortlistedProducts.filter(p => bundle.measuredQuantities?.[p.id] !== "Reference only" && decisions[p.id] !== "excluded" && decisions[p.id] !== "alternative");
   const sampleSharePath = setupDemo && demoPath
     ? `${demoPath.split("?")[0]}?${new URLSearchParams({
       finishes: products.map(product => product.id).join(","),
@@ -201,6 +219,7 @@ export function CollaborativeSessionView({
         onShortlistChange?.([...favorites]);
         setDiscussedIds(new Set(state.discussedProductIds));
         setDecisions(state.decisionsByProduct);
+        setApproval(state.designApproval);
         if (state.recommendedProductIds) setRecommended(state.recommendedProductIds);
         setRequested(state.requestedProductIds ?? []);
         setNotesByProduct(state.notesByProduct);
@@ -358,6 +377,7 @@ export function CollaborativeSessionView({
       const direct = ["comparison_changed", "product_shortlisted", "product_decision"].includes(action.input.eventType);
       if (receipt >= version.current) {
         if (direct) version.current = receipt;
+        if (direct && action.input.eventType !== "comparison_changed") setApproval(undefined);
         action.onConfirmed();
       }
       if (!demoPath && (!direct || retried || receipt < version.current)) await refreshSelection();
@@ -486,7 +506,7 @@ export function CollaborativeSessionView({
 
   function chooseProduct(product: SharedProduct) {
     const stage = productList.current?.querySelector("[data-preview]");
-    if (stage && stage.getBoundingClientRect().bottom < 190) {
+    if (stage && (stage.getBoundingClientRect().bottom < 190 || stage.getBoundingClientRect().top>window.innerHeight)) {
       stage.scrollIntoView({ block: "center" });
     }
     setActiveCategory(categoryName(categories, product));
@@ -762,6 +782,7 @@ export function CollaborativeSessionView({
                     <p className="mt-1 text-xs text-[var(--cs-body)]">{favoriteIds.has(product.id) ? customerLabels[decisions[product.id] ?? "selected"] : "Under review"}</p>
                     {product.sku && <p className="mt-1 text-xs text-[var(--cs-muted)]">SKU: {product.sku}</p>}
                     <div className="mt-4 divide-y divide-[var(--cs-row)] border-t border-[var(--cs-row)]">
+                      {bundle.measuredQuantities?.[product.id] && <ComparisonLine label="Planned quantity" value={bundle.measuredQuantities[product.id]} />}
                       <ComparisonLine label="Material" value={product.material_type} />
                       <ComparisonLine label="Finish" value={product.finish_color} />
                       {product.category_id && <ComparisonLine label="Category" value={categoryName(categories, product)} />}
@@ -838,6 +859,41 @@ export function CollaborativeSessionView({
 
 
   const base = `/session/${session.share_token}`;
+  const design = !demoPath && !embedded ? bundle.design : undefined;
+  const remaining = design?.lines.filter(line => !choices.confirmed.includes(line.id)).length ?? 0;
+  const approved = design && approval?.version === design.version && !remaining;
+  const blocked = offline || checking || needsRefresh || queuedIds.length > 0 || Object.keys(pending).length > 0;
+  async function approveDesign() {
+    if (!design || approved || remaining || blocked || writing.current || !bundle.canRequestEstimate) return;
+    writing.current = true;
+    setApproving(true);
+    setApprovalError("");
+    try {
+      const receipt = await sendEvent({ requestId: crypto.randomUUID(), eventType: "design_approved",
+        expectedVersion: version.current, metadata: { version: design.version } });
+      version.current = Math.max(version.current, receipt);
+      if (await refreshSelection()) setReviewOpen(false);
+      else setApprovalError("Refresh the page to verify approval.");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) setUnavailable(true);
+      else setApprovalError(error instanceof ApiError && error.status === 409
+        ? "The design or selections changed. Reload the page to review the latest version."
+        : "Approval couldn’t be verified. Reload the page before trying again.");
+    } finally {
+      writing.current = false;
+      setApproving(false);
+    }
+  }
+  const reviewControl = design && <div className="grid min-w-0 gap-2 text-detail">
+    <p role="status" className="font-medium">{approved ? design.kitchen?"Proposal approved":"Design approved" : design.kitchen?"Kitchen design":"Railing design"} · {design.version.slice(0,8).toUpperCase()}</p>
+    {approved ? <p>Changing a component decision will require fresh approval.</p>
+      : remaining > 0 && <p>Confirm {remaining} more {remaining === 1 ? "component" : "components"} to approve the complete design.</p>}
+    <Button variant={approved || remaining ? "outline" : "ink"} onClick={() => {
+      setKitchenIndex(0);
+      setReviewOpen(true);
+      setApprovalError("");
+    }}>{approved ? "View approved design" : design.kitchen?"Review proposed kitchen":"Review complete design"}</Button>
+  </div>;
   const requestControl = !demoPath && bundle.canRequestEstimate && (eligibleProducts.length > 0 || requested.length > 0) ? (
     <EstimateRequestButton products={eligibleProducts} confirmed={choices.confirmed} previous={requested} showroom={vendor.business_name}
       disabled={offline || checking || needsRefresh || queuedIds.length > 0 || Object.keys(pending).length > 0}
@@ -851,8 +907,44 @@ export function CollaborativeSessionView({
   return (
     <main style={studioTokens} className="customer-selection min-h-svh bg-[var(--cs-page)] pb-10 text-[14px] leading-normal text-[var(--cs-ink)]">
       {syncStatus}
+      {design && <Dialog open={reviewOpen} onOpenChange={open => { if (!approving) setReviewOpen(open); }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto p-(--vizora-dialog-padding) [overflow-wrap:anywhere]">
+          <DialogHeader className="p-0 pe-8">
+            <DialogTitle>{approved ? design.kitchen?"Approved kitchen design":"Approved railing design" : "Review complete design"}</DialogTitle>
+            <DialogDescription>{session.title} · Version {design.version.slice(0,8).toUpperCase()}</DialogDescription>
+          </DialogHeader>
+          {design.geometry?<RailPreview plan={design.geometry} lines={design.lines}/>:<KitchenReview {...kitchenAssets} design={design} index={kitchenIndex} select={setKitchenIndex}/>}
+          {design.kitchen&&<strong>Proposed kitchen measurements and products</strong>}
+          <p className="whitespace-pre-line text-detail">{design.measurements}</p>
+          <ul className="divide-y divide-hairline text-detail">
+            {design.lines.map(line => <li key={line.id} className="grid gap-1 py-3">
+              <strong>{line.name}{line.sku && line.sku !== line.name ? " · " + line.sku : ""}</strong>
+              <span>{[line.finish || "Finish unspecified", line.quantity, line.basis].filter(Boolean).join(" · ")}</span>
+              <span>{choices.confirmed.includes(line.id) ? "Confirmed" : "Needs confirmation"}</span>
+            </li>)}
+          </ul>
+          {approved ? <p role="status">Approved on {new Date(approval.at).toLocaleString("en-IN")}</p>
+            : !bundle.canRequestEstimate ? <p>This session is closed for approval.</p>
+            : design.kitchen&&kitchenIndex!==0?<Button variant="outline" onClick={()=>setKitchenIndex(0)}>Return to proposed kitchen</Button>
+            : remaining ? <Link className={btnOutline} href={base} onClick={e=>{setReviewOpen(false);if(design.kitchen&&customerTab==="products"){e.preventDefault();const next=products.find(p=>!choices.confirmed.includes(p.id));if(next)chooseProduct(next);}}}>Review components</Link>
+            : <>
+              <p className="text-detail">{vendor.business_name} will see your approval of these measurements and components. Prices and orders are separate. Verify dimensions on site before installation.</p>
+              {approvalError ? <><p role="alert" className="text-danger">{approvalError}</p>
+                <Button onClick={()=>window.location.reload()}>Reload design</Button></>
+                : <Button variant="ink" disabled={blocked || approving} onClick={approveDesign}>{approving ? "Saving approval…" : "Approve complete design"}</Button>}
+            </>}
+        </DialogContent>
+      </Dialog>}
 
       <section ref={productList} aria-label="Product selection workspace" className={cn(page,"py-5 desktop:py-7")}>
+        {customerTab==="products"&&design?.kitchen&&!reviewOpen&&!shortlistOnly&&<section className={cn(panel,"mb-6 grid min-w-0 gap-4 p-3 min-[481px]:p-5")}>
+          <h1 className="text-2xl font-medium">Your kitchen</h1>
+          <KitchenReview {...kitchenAssets} design={design} index={kitchenIndex} select={setKitchenIndex} blocked={blocked}
+            save={(id,note,done)=>saveSelection(id,"note_added",{note},()=>{},done)}
+            notes={Object.values(notesByProduct).flat().filter(n=>n.startsWith("Kitchen "))}
+            error={Object.values(eventError).find(Boolean)}/>
+          {reviewControl}
+        </section>}
         {customerTab === "estimates" ? (
           <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-8 rounded-[16px] bg-[#211322] p-5 text-white [overflow-wrap:anywhere] min-[481px]:p-8 desktop:grid-cols-[1fr_1.25fr] desktop:p-12">
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] justify-items-start gap-4">
@@ -883,6 +975,7 @@ export function CollaborativeSessionView({
               <div className="flex flex-wrap gap-2">{compareSaved}{requestControl}
                 {demoPath ? browse : <Link className={btnOutline} href={base}>All products ({products.length})</Link>}</div>
             </header>
+            {reviewControl && <section className={cn(panel,"p-4")}>{reviewControl}</section>}
             {shortlistedProducts.length > 0 && <div className={cn(panel,"flex flex-wrap items-center justify-between gap-3 p-4")}>
               <p role="status" className="text-detail">{[
                 choices.confirmed.length + " confirmed", choices.pending.length + " still deciding",
@@ -909,6 +1002,8 @@ export function CollaborativeSessionView({
                     {image ? <img className="size-full object-cover" src={image.public_url} alt={image.alt_text || product.name} loading="lazy" /> : <ImageIcon className="mx-auto" />}
                   </button>
                   <div><h2 className="font-medium">{product.name}</h2><p className="text-xs text-[var(--cs-body)]">{[categoryName(categories,product),product.material_type,product.finish_color].filter(Boolean).join(" · ")}</p></div>
+                  {design?.lines.find(line=>line.id===product.id)?.finish && <p className="text-detail">Finish · {design.lines.find(line=>line.id===product.id)?.finish}</p>}
+                  {bundle.measuredQuantities?.[product.id] && <p className="text-xs text-[var(--cs-body)]">{bundle.measuredQuantities[product.id]==="Reference only" ? "Reference only · Excluded from pricing" : "Planned quantity · "+bundle.measuredQuantities[product.id]}</p>}
                   {recommendation(product)}
                   {confirmation(product)}
                   {decision(product)}
@@ -931,7 +1026,7 @@ export function CollaborativeSessionView({
                 <div className="flex min-w-0 gap-2 overflow-x-auto py-1" role="group" aria-label="Product options">
                   {activeGroup.products.map((product,index) => <button key={product.id} className={cn(pill,product.id === focusProduct.id ? pillOn : pillOff)}
                     aria-pressed={product.id === focusProduct.id} onClick={() => chooseProduct(product)}>
-                    Option {index < 26 ? String.fromCharCode(65+index) : index+1} · <span className="max-w-36 truncate">{product.finish_color || product.name}</span>
+                    Option {index < 26 ? String.fromCharCode(65+index) : index+1} · <span className="max-w-36 truncate">{product.name || product.finish_color}</span>
                       {recommendation(product)}
                   </button>)}
                 </div>
@@ -981,7 +1076,7 @@ export function CollaborativeSessionView({
                     const image = getProductImage(product);
                     return <button className="min-w-0" key={product.id} aria-label={`Preview ${product.name}${recommended.includes(product.id) ? ", showroom pick" : ""}`} aria-pressed={product.id === focusProduct.id} onClick={() => chooseProduct(product)}>
                       <span className={studio.swatch}>{image ? <img src={image.public_url} alt="" loading="lazy" /> : <ImageIcon size={18}/>}</span>
-                      <span className="mt-1.5 block truncate text-xs" title={product.name}>{product.finish_color || product.name}</span>
+                      <span className="mt-1.5 block truncate text-xs" title={product.name}>{product.name || product.finish_color}</span>
                     </button>;
                   })}
                 </div>
@@ -1008,6 +1103,7 @@ export function CollaborativeSessionView({
                     <span className="shrink-0 text-xs">{customerLabels[decisions[product.id] ?? "selected"]}</span>
                   </button>)}
                 </div>
+                {reviewControl && <div className="mb-3">{reviewControl}</div>}
                 <div className="flex flex-wrap items-center gap-2">{compareSaved}{requestControl}</div>
                 {phoneDigits && <a className="mt-2 inline-flex min-h-11 items-center gap-2 text-[13px] text-[var(--cs-accent)]" href={`https://wa.me/${phoneDigits}`}><MessageCircle size={16}/>Ask the showroom</a>}
               </section>

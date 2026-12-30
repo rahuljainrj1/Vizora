@@ -1,7 +1,7 @@
 import { fixtureLevel, lightingPresets } from "./light-presets";
 import * as T from "three";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
-import { createPostprocessing } from "@/lib/kitchen-rendering/postprocessing";
+
 
 // Each source has a physical opening or fixture. Keep the high cost passes
 // out of the frame loop during a walk, camera move or material drag.
@@ -191,12 +191,28 @@ export function createInteriorPass(
     failed = false;
   const supported = renderer.extensions.has("EXT_color_buffer_float");
   let enabled = supported;
+  let size, requested = false, disposed = false;
+  function enhance() {
+    if (!enabled || requested || disposed) return;
+    requested = true;
+    import("@/lib/kitchen-rendering/postprocessing").then(({createPostprocessing}) => {
+      if (disposed || !size) return;
+      effects = createPostprocessing(renderer, scene, camera, draw);
+      effects?.resize(...size);
+      draw();
+    }).catch(() => {
+      enabled = false;
+      effects?.dispose();
+      effects = null;
+    });
+  }
   function refresh() {
+    dirty = false;
     clearTimeout(timer);
     timer = setTimeout(() => {
       dirty = true;
       draw();
-    }, 180);
+    }, 650);
   }
   function capture() {
     dirty = false;
@@ -236,7 +252,7 @@ export function createInteriorPass(
     resize(w, h, ratio) {
       if (!enabled) return;
       try {
-        effects ??= createPostprocessing(renderer, scene, camera, draw);
+        size = [w,h,ratio];
         effects?.resize(w, h, ratio);
       } catch {
         enabled = false;
@@ -246,6 +262,7 @@ export function createInteriorPass(
       }
     },
     render(current, moving) {
+      if (!moving && current === camera) enhance();
       if (moving) {
         clearTimeout(settle);
         settle = setTimeout(draw, 135);
@@ -263,6 +280,7 @@ export function createInteriorPass(
       renderer.render(scene, current);
     },
     dispose() {
+      disposed = true;
       clearTimeout(timer);
       clearTimeout(settle);
       effects?.dispose();

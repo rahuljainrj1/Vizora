@@ -4,12 +4,18 @@ export const surfaceSchema = z.enum(["cabinet", "worktop", "backsplash", "floor"
 export type Surface = z.infer<typeof surfaceSchema>;
 
 const textureUrl = z.union([
+  z.string().regex(/^\/api\/session\/(?:[a-f0-9]{20}|[a-f0-9]{32})\/media\/[a-f0-9-]{36}$/i),
   z.string().regex(/^\/materials\/[\w/-]+\.\w+$/),
   z.url({ protocol: /^https?$/ }),
 ]);
 const scale = z.number().finite().positive();
+// Normalized image coordinates, measured from the top-left of the source.
+export const sampleCropSchema=z.tuple([z.number().min(0),z.number().min(0),z.number().min(.04),z.number().min(.04)])
+  .refine(([x,y,w,h])=>x+w<=1&&y+h<=1);
+export type SampleCrop=z.infer<typeof sampleCropSchema>;
 export const catalogueReferenceSchema = z.object({
   materialId: z.uuid(),
+  crop: sampleCropSchema.optional(),
   productId: z.uuid(),
   variantId: z.uuid().optional(),
 });
@@ -29,6 +35,7 @@ export const materialAssetSchema = texturePropertiesSchema.extend({
   finish: z.string().min(1),
   surfaces: z.array(surfaceSchema).min(1),
   source: z.string().min(1),
+  crop: sampleCropSchema.optional(),
   maps: z.object({
     albedo: textureUrl,
     normal: textureUrl.optional(),
@@ -103,6 +110,22 @@ export const backsplashFinishes = {
 };
 
 export const wallFinish = demo("plaster", "Warm plaster", "Plaster", "Matte", ["wall"], "Plaster001", [1.2, 1.2], 1, 0.25);
+
+const previews=new WeakMap<MaterialAsset,MaterialAsset>();
+export function previewMaterial(asset:MaterialAsset){
+  if(asset.identity.kind!=="demo")return asset;
+  let preview=previews.get(asset);
+  if(!preview){
+    const maps={...asset.maps};
+    for(const key of Object.keys(maps) as (keyof typeof maps)[]){
+      const url=maps[key];
+      if(url)maps[key]=url.replace("/materials/","/materials/preview/").replace(/\.jpg$/,".webp");
+    }
+    preview={...asset,maps};
+    previews.set(asset,preview);
+  }
+  return preview;
+}
 
 export function supportsSurface(asset: MaterialAsset, surface: Surface) {
   return asset.surfaces.includes(surface);

@@ -1,4 +1,7 @@
-import { planNote } from "@/lib/railing-plan";
+import { kitchenAmount, linkedIds } from "../kitchen-plan";
+import { kitchenNotes, readKitchen } from "../session/kitchen-snapshot";
+import { approvalAction, designReview, fullyConfirmed, lastApproval } from "@/lib/session/design-approval";
+import { comparisonQuantities, planSchema, restorePlan, storedPart } from "@/lib/railing-plan";
 import { sessionActivity, type InsightEvent } from "@/lib/showroom-insights";
 import { salesAction, currentQuotes, type ActionQuote } from "@/lib/sales-action";
 import { savedComparison } from "@/lib/session/comparison";
@@ -554,6 +557,10 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
       // Replay oldest first so the latest customer choice wins.
       const state = getSessionInteractionState(sessionEvents.slice().reverse());
 
+      const plan = session.railing_plan ?? restorePlan(sessionItems);
+      const approval = lastApproval(sessionEvents.slice().reverse());
+      const kitchen = readKitchen(sessionItems);
+      const review = (approval || kitchen) && designReview(kitchen ?? plan, products, products.flatMap(p => p.options), session.id);
       const history: InsightEvent[] = [];
       let viewed = false;
       for (const event of sessionEvents) {
@@ -572,6 +579,14 @@ export async function getCustomerSessionSummaries({ client, vendor }: VendorCont
       const action = salesAction(session, signal, latest.get(session.id));
       return {
         ...session,
+        railing_plan: plan,
+        kitchenFeedback:kitchen?sessionEvents.flatMap(e=>{
+          const note=getRecordMetadata(e.metadata).note;
+          return e.event_type==="note_added"&&typeof note==="string"&&note.startsWith("Kitchen ")?[note]:[];
+        }):undefined,
+        kitchenReview: kitchen ? review : undefined,
+        designApproval: review && approval?.version === review.version &&
+          fullyConfirmed(review, state.decisionsByProduct, state.shortlistedProductIds) ? approval : undefined,
         products,
         recommendedProductIds: sessionItems[0]?.recommended === undefined ? undefined :
           sessionItems.filter(item => item.recommended).map(item => item.product_id),
@@ -612,16 +627,31 @@ async function createVendorSession(client: SupabaseAdmin, vendorId: string, inpu
     assertVendorRows(client, vendorId, "catalogs", input.catalogId ? [input.catalogId] : []),
   ]);
   const plan = input.railingPlan;
-  const finishes = plan?.parts.filter(p => p.variant) ?? [];
-  const labels = new Map<string,string>();
+  const kitchen=input.kitchenPlan;
+  if(kitchen){
+    const ids=linkedIds(kitchen.views);
+    if(ids.length){
+      const rows=await client.from("products").select("id,name").eq("vendor_id",vendorId).in("id",ids);
+      assertNoError(rows.error);
+      const names=new Map<string,string>(rows.data?.map(p=>[p.id,p.name]));
+      for(const view of kitchen.views)for(const ref of Object.values(view.refs)){
+        const name=names.get(ref.id);
+        if(!name)throw new VendorAccessError("Review missing kitchen products.",422);
+        ref.name=name.slice(0,180);
+      }
+    }
+  }
+  const kitchenRows=kitchen && kitchenNotes(kitchen,productIds);
+  const finishes = plan?.parts.filter(p => p.variant) ?? kitchen?.views.flatMap(view=>Object.values(view.refs).filter(r=>r.variant)) ?? [];
+
   if (finishes.length) {
     const result = await client.from("product_options").select("id,product_id,label")
       .eq("vendor_id",vendorId).in("id",finishes.map(p=>p.variant));
     assertNoError(result.error);
     for (const part of finishes) {
       const option = result.data?.find(o => o.product_id === part.id && o.id === part.variant);
-      if (!option) throw new Error("A selected finish is unavailable. Review the railing plan.");
-      labels.set(part.id,option.label);
+      if (!option) throw new Error("A selected finish is unavailable. Review the selected products.");
+
     }
   }
   const shareToken = crypto.randomUUID().replace(/-/g, "");
@@ -647,13 +677,14 @@ async function createVendorSession(client: SupabaseAdmin, vendorId: string, inpu
   assertNoError(result.error);
   const session = result.data as CustomerSession;
   const notes = new Map(plan?.parts.map(part => [
-    part.id, [planNote(plan,part), labels.get(part.id)].filter(Boolean).join("\n"),
+    part.id, storedPart(plan,part),
   ]));
   const productRows = productIds.map((productId, index) => ({
     session_id: session.id,
     vendor_id: vendorId,
     product_id: productId,
-    ...(plan && !session.railing_plan ? { sales_note: notes.get(productId)?.slice(0,4000) } : {}),
+    ...(plan && !session.railing_plan ? { sales_note: notes.get(productId) } : {}),
+    ...(kitchenRows ? {sales_note:kitchenRows.get(productId)} : {}),
     sort_order: index,
   }));
 
@@ -825,7 +856,7 @@ function isCustomerToken(token: string) {
   return /^(?:[\da-f]{20}|[\da-f]{32})$/i.test(token);
 }
 
-async function readPublicSession(client: SupabaseAdmin, token: string) {
+export async function readPublicSession(client: SupabaseAdmin, token: string) {
   if (!isCustomerToken(token)) return null;
   const { data, error } = await client.rpc("get_public_session_state", { p_token: token });
   assertNoError(error);
@@ -843,6 +874,7 @@ function publicSelection(session: PublicSessionState) {
     ]),
   );
   return {
+    designApproval: lastApproval(session.events),
     canRequestEstimate: session.canRequestEstimate,
     requestedProductIds: session.requestedProductIds,
     selectionVersion: session.selectionVersion,
@@ -870,46 +902,126 @@ export async function getPublicSessionSelection(token: string) {
   return { ...publicSelection(session), recommendedProductIds: await recommendations(client, session) };
 }
 
-export async function getCollaborativeSessionBundle(token: string): Promise<CollaborativeSessionBundle | null> {
+export async function getCollaborativeSessionBundle(token: string,streamKitchen=false): Promise<CollaborativeSessionBundle | null> {
   const client = getSupabaseAdmin();
   const session = await readPublicSession(client, token);
   if (!session) return null;
-  const [recommendedProductIds, vendor, shared, viewers] = await Promise.all([
+  const rows=Promise.resolve(client.from("session_products").select("product_id,sales_note")
+    .eq("vendor_id",session.vendor_id).eq("session_id",session.id).like("sales_note","[vizora-%"));
+  // Start resolving textures independently of viewer counts and product images.
+  const assets=streamKitchen?rows.then(async result=>{
+    const plan=readKitchen(result.data??[]);
+    if(!plan)return null;
+    const {publicKitchen}=await import("../session/public-kitchen");
+    return publicKitchen(token,session,plan);
+  }).catch(()=>null):undefined;
+  const [recommendedProductIds, vendor, shared, viewers, measurements, planRows] = await Promise.all([
     recommendations(client, session),
     client.from("vendors").select("business_name,phone").eq("id", session.vendor_id).single(),
     getSharedProducts(client, session.vendor_id, session.productIds, token),
     client.from("session_events").select("id", { count: "exact", head: true })
       .eq("vendor_id", session.vendor_id).eq("session_id", session.id).eq("event_type", "session_opened"),
+    client.from("sessions").select("railing_plan").eq("vendor_id",session.vendor_id)
+      .eq("id",session.id).eq("share_token",token).eq("public_access","published").maybeSingle(),
+    rows,
   ]);
   assertNoError(vendor.error);
   assertNoError(viewers.error);
+  let sharedPlan = measurements.data?.railing_plan;
+  if (!sharedPlan && (!measurements.error || ["42703","PGRST204"].includes(measurements.error.code))) {
+    sharedPlan = restorePlan(planRows.data ?? []);
+  }
+  const kitchen=readKitchen(planRows.data??[]);
+  const variants = kitchen ? Object.values(kitchen.views[0].refs).map(r=>r.variant).filter(Boolean) : planSchema.safeParse(sharedPlan).data?.parts.map(part => part.variant).filter(Boolean) ?? [];
+  const finishes = variants.length ? await client.from("product_options").select("id,product_id,label,finish_color")
+    .eq("vendor_id", session.vendor_id).in("id", variants) : { data: [] };
   return {
+    kitchenAssets:kitchen?assets:undefined,
+    design: designReview(kitchen ?? sharedPlan, shared.products, finishes.data ?? [], session.id),
     session: { title: session.title, customer_name: session.customer_name, share_token: token },
     vendor: vendor.data!,
     recommendedProductIds,
+    measuredQuantities: kitchen ? Object.fromEntries(kitchen.parts.map(p=>[p.id,kitchenAmount(p)+" "+p.unit])) : comparisonQuantities(sharedPlan,shared.products.map(p=>p.id)),
     viewerCount: viewers.count ?? 0,
     ...shared,
     ...publicSelection(session),
   };
 }
 
+// Share overlapping reads only after every request has passed the public access check.
+const pendingImages=new Map<string,Promise<Blob|null>>();
+const recentImages=new Map<string,{image:Blob;expires:number}>();
+
+async function alternativePath(client:SupabaseAdmin,token:string,imageId:string){
+  const session=await readPublicSession(client,token);
+  if(!session)return null;
+  const rows=await client.from("session_products").select("product_id,sales_note")
+    .eq("vendor_id",session.vendor_id).eq("session_id",session.id);
+  const plan=readKitchen(rows.data??[]);
+  if(!plan||plan.views.length<2)return null;
+  const {publicKitchenMaps}=await import("../session/public-kitchen");
+  const views=await publicKitchenMaps(token,session,plan);
+  const target="/api/session/"+token+"/media/"+imageId;
+  const allowed=views.slice(1).some(view=>Object.values(view).some(asset=>asset&&Object.values(asset.maps).includes(target)));
+  if(!allowed)return null;
+  const row=await client.from("product_images").select("storage_path").eq("vendor_id",session.vendor_id).eq("id",imageId).maybeSingle();
+  const path=row.data?.storage_path;
+  return path?.startsWith(session.vendor_id+"/")?path:null;
+}
 export async function getPublicSessionImage(token: string, imageId: string) {
   if (!isCustomerToken(token) || !isUuid(imageId)) return null;
   const client = getSupabaseAdmin();
-  const { data: path, error: pathError } = await client.rpc("get_public_session_image_path", {
+  const { data: directPath, error: pathError } = await client.rpc("get_public_session_image_path", {
     p_token: token, p_image: imageId,
   });
   assertNoError(pathError);
+  const path=directPath??await alternativePath(client,token,imageId);
   if (typeof path !== "string" || path.split("/").some((part) => !part || part === "." || part === "..")) return null;
-  const { data, error } = await client.storage.from("product-images").download(path);
-  if (error) throw error;
-  return data;
+  // Cache private bytes by immutable storage path only after fresh authorization.
+  const cached=recentImages.get(path);
+  if(cached&&cached.expires>Date.now())return cached.image;
+  const pending=pendingImages.get(path);
+  if(pending)return pending;
+  const download=client.storage.from("product-images").download(path).then(({data,error})=>{
+    if(error)throw error;
+    return data;
+  });
+  pendingImages.set(path,download);
+  try{
+    const image=await download;
+    if(image&&image.size<=2_000_000){
+      for(const [key,value] of recentImages)if(value.expires<=Date.now())recentImages.delete(key);
+      if(recentImages.size>=12)recentImages.delete(recentImages.keys().next().value!);
+      recentImages.set(path,{image,expires:Date.now()+30000});
+    }
+    return image;
+  }finally{pendingImages.delete(path);}
 }
 
 export async function recordCustomerSessionEvent(token: string, input: SessionEventInput) {
   if (!isCustomerToken(token)) throw new VendorAccessError("This customer link is unavailable.", 404);
   const client = getSupabaseAdmin();
   const { eventType, productId, visitorKey } = input;
+  if (eventType === "design_approved") {
+    const bundle = await getCollaborativeSessionBundle(token);
+    if (!bundle) throw new VendorAccessError("This customer link is unavailable.", 404);
+    const design = bundle.design;
+    const action = approvalAction(bundle, input.metadata.version, input.expectedVersion);
+    if (!design || action === "stale") throw new VendorAccessError("Review the current design before approving.", 409);
+    if (action === "saved") return { requestId: input.requestId, selectionVersion: bundle.selectionVersion };
+    // Reaffirm an already confirmed component using the version-locked decision
+    // RPC. The complete server-built snapshot and the decision commit together.
+    const { data, error } = await client.rpc("record_public_session_event", {
+      p_token: token, p_request_id: input.requestId, p_type: "product_decision",
+      p_product: design.lines[0].id, p_expected_version: bundle.selectionVersion,
+      p_metadata: { decision: "confirmed", designApproval: { ...design, at: new Date().toISOString() } },
+    });
+    if (error?.code === "PT404") throw new VendorAccessError("This customer link is unavailable.", 404);
+    if (error?.code === "PT409" || error?.code === "PT422") throw new VendorAccessError("Selections changed.", 409);
+    assertNoError(error);
+    if (!Number.isInteger(data)) throw new Error("Invalid design approval receipt");
+    return { requestId: input.requestId, selectionVersion: data as number };
+  }
   if (eventType === "estimate_requested") {
     const ids = requestedIds.safeParse(input.metadata.productIds);
     if (!ids.success || input.expectedVersion === undefined || productId != null) {
@@ -962,6 +1074,20 @@ export async function recordCustomerSessionEvent(token: string, input: SessionEv
   });
   if (error?.code === "PT404") throw new VendorAccessError("This customer link is unavailable.", 404);
   if (error?.code === "PT409") throw new VendorAccessError("Selections changed. Review the latest choices and try again.", 409);
+  // Older workspaces only accept compare_opened. Validate membership and
+  // version before using their comparison event, including an empty selection.
+  if (eventType==="comparison_changed" && error?.code==="PT422" && Array.isArray(compareIds)) {
+    const current=await readPublicSession(client,token);
+    if(!current)throw new VendorAccessError("Session unavailable.",404);
+    if(current.selectionVersion!==input.expectedVersion)throw new VendorAccessError("Refresh the selection.",409);
+    if(compareIds.every(id=>current.productIds.includes(id))){
+      const legacy=await client.rpc("record_public_session_event",{
+        p_token:token,p_request_id:input.requestId,p_type:"compare_opened",p_product:null,
+        p_metadata:{...metadata,comparisonEdit:true},p_expected_version:input.expectedVersion,
+      });
+      if(!legacy.error&&Number.isInteger(legacy.data))return {requestId:input.requestId,selectionVersion:legacy.data as number};
+    }
+  }
   if (error?.code === "PT422") throw new VendorAccessError("This product is no longer in the session.", 422);
   assertNoError(error);
   if (!Number.isInteger(data)) throw new Error("Invalid session mutation receipt");

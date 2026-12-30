@@ -114,6 +114,8 @@ export type CatalogSession = {
 };
 
 export type CustomerSession = {
+  kitchenFeedback?: string[];
+  kitchenReview?: import("./session/design-approval").DesignReview;
   railing_plan?: import("./railing-plan").Plan | null;
   follow_up_handled_through?: string | null;
   sale?: import("./sale").Sale | null;
@@ -136,6 +138,7 @@ export type CustomerSession = {
 };
 
 export type SessionProduct = {
+  sales_note?:string|null;
   recommended?: boolean;
   vendor_id: string;
   session_id: string;
@@ -178,6 +181,7 @@ export type EstimateRequest = {
 };
 
 export type CustomerSessionSummary = CustomerSession & {
+  designApproval?: { version: string; at: string };
   recommendedProductIds?: string[];
   nextAction?: import("./sales-action").SalesAction | null;
   estimateRequest?: EstimateRequest;
@@ -212,6 +216,10 @@ export type SessionBundle = SharedCatalogProducts & {
 };
 
 export type CollaborativeSessionBundle = SharedCatalogProducts & {
+  kitchenAssets?:Promise<Awaited<ReturnType<typeof import("./session/public-kitchen").publicKitchen>>|null>;
+  design?: import("./session/design-approval").DesignReview;
+  designApproval?: { version: string; at: string };
+  measuredQuantities?: Record<string,string>;
   recommendedProductIds?: string[];
   session: Pick<CustomerSession, "title" | "customer_name" | "share_token">;
   vendor: Pick<Vendor, "business_name" | "phone">;

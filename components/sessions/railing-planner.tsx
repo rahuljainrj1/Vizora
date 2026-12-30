@@ -68,9 +68,25 @@ export function RailingPlanner({plan, change, products, selected, add, openPicke
         disabled={plan.runs.some(r=>!!r.length || +r.rise>0 || +r.opening>0)}
         onValueChange={v=>update({unit:v as Plan["unit"]})}/></label>
     </div>
+    <div className="vizora-form-grid">
+      {([
+        ["heightMm","Rail height (mm)","1000",200,5000],
+        ["frameMm","Frame thickness (mm)","45",5,250],
+        ["bayMm","Maximum bay (mm)","1100",100,5000],
+        ["glassMm","Glass thickness (mm)","14",1,100],
+        ["transparency","Glass transparency (%)","52",0,100],
+      ] as const).map(([field,label,hint,min,max])=>{
+        if (!plan.system.startsWith("Glass") && (field==="glassMm" || field==="transparency")) return null;
+        const value=plan[field];
+        const invalid=value!==undefined && (!/^\d+$/.test(value) || +value<min || +value>max);
+        return <label key={field}>{label}<Input inputMode="numeric" aria-label={label} aria-invalid={invalid}
+          value={value ?? ""} placeholder={"Preview "+hint} maxLength={4} onChange={e=>update({[field]:e.target.value || undefined})}/>
+          {invalid && <span className="text-caption text-danger">Enter a whole number from {min} to {max}.</span>}</label>;
+      })}
+    </div>
     <p className="text-caption text-body">Enter each straight run separately. For stairs enter horizontal distance and vertical rise. Deduct openings measured along the rail. Use zero for no rise or opening.</p>
     {plan.runs.map((run,i)=>{
-      const edit = (key:keyof typeof run,value:string) => update({runs:plan.runs.map((r,j)=>j===i?{...r,[key]:value}:r)});
+      const edit = (key:keyof typeof run,value:string) => update({runs:plan.runs.map((r,j)=>j===i?{...r,[key]:value,...(key==="opening" && !+value ? {offset:undefined} : {})}:r)});
       return <fieldset key={i} className="grid min-w-0 grid-cols-2 gap-2 border-t border-hairline pt-3 sm:grid-cols-4">
         <label>Run name<Input aria-label={`Run ${i+1} name`} value={run.label} maxLength={40} onChange={e=>edit("label",e.target.value)}/></label>
         {(["length","rise","opening"] as const).map(k=>{
@@ -78,7 +94,18 @@ export function RailingPlanner({plan, change, products, selected, add, openPicke
           return <label key={k}>{label} ({plan.unit})<Input aria-label={`Run ${i+1} ${label}`} inputMode="decimal"
             value={run[k]} maxLength={11} onChange={e=>edit(k,e.target.value)}/></label>;
         })}
-        {plan.runs.length>1 && <Button type="button" variant="ghost" size="chip" onClick={()=>update({runs:plan.runs.filter((_,j)=>i!==j)})}>Remove run {i+1}</Button>}
+        {i>0 && <label className="col-span-2">Turn from previous run (°)
+          <Input aria-label={`Run ${i+1} turn`} placeholder="Leave blank for a separate run" value={run.turn ?? ""}
+            maxLength={4} onChange={e=>update({runs:plan.runs.map((r,j)=>j===i?{...r,turn:e.target.value || undefined}:r)})}/>
+          <span className="text-caption text-body">Use 90 for left, −90 for right or 0 for straight.</span>
+          {run.turn && (!/^-?\d+$/.test(run.turn) || Math.abs(+run.turn)>=180) && <span className="block text-caption text-danger">Enter whole degrees from −179 to 179.</span>}
+        </label>}
+        {+run.opening > 0 && <label className="col-span-2">Opening start along rail ({plan.unit})
+          <Input aria-label={`Run ${i+1} opening start`} inputMode="decimal" placeholder="Centered in preview"
+            maxLength={11} value={run.offset ?? ""} onChange={e=>edit("offset",e.target.value)}/>
+          <span className="text-caption text-body">Measure from the start of the run. Leave blank if unknown.</span>
+        </label>}
+        {plan.runs.length>1 && <Button type="button" variant="ghost" size="chip" onClick={()=>update({runs:plan.runs.filter((_,j)=>i!==j).map((r,j)=>j===i?{...r,turn:undefined}:r)})}>Remove run {i+1}</Button>}
       </fieldset>;
     })}
     <div className="flex flex-wrap items-center justify-between gap-2">

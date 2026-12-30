@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { useDesigns, saveDesign } from "./design-storage";
+import { useDesigns, saveDesign, saveWorkspaceDesign } from "./design-storage";
 import { cabinetFinishes } from "@/lib/product-assets/materials";
 import { defaultFinishes, designSchema, designSetupSchema, editorHref, layoutLabel, layouts } from "./designs";
 import { apiFetch } from "@/lib/client-api";
@@ -86,7 +86,9 @@ export function CreateDesign({ workspaceId }: { workspaceId: string }) {
 
     try {
       const id = crypto.randomUUID();
-      saveDesign(workspaceId, designSchema.parse({ ...setup.data, ...defaultFinishes, ...(setup.data.layout === "gallery" ? { backsplash: "masonry" } : {}), ...photoLayout?.finishes, id, room: photoLayout?.room }));
+      const draft=designSchema.parse({ ...setup.data, ...defaultFinishes, ...(setup.data.layout === "gallery" ? { backsplash: "masonry" } : {}), ...photoLayout?.finishes, id, room: photoLayout?.room });
+      saveDesign(workspaceId,draft);
+      if(draft.layout!=="gallery")void saveWorkspaceDesign(workspaceId,draft).catch(()=>false);
       router.push(editorHref(id) + "?edit=1");
       setOpen(false);
     } catch {
@@ -158,7 +160,7 @@ type Design = ReturnType<typeof useDesigns>["designs"][number];
 const cabinetryLabel = (design: Design) => design.catalogue?.cabinet ? "Catalogue cabinetry" : cabinetFinishes[design.cabinet].label;
 
 export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspaceId: string; heading?: string }) {
-  const { designs, error } = useDesigns(workspaceId);
+  const { designs, error, cloudError } = useDesigns(workspaceId);
   const [query, setQuery] = useState("");
   const [layout, setLayout] = useState<"table" | "grid">("table");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -188,6 +190,7 @@ export function DesignLibrary({ workspaceId, heading = "Projects" }: { workspace
         </div>
       </header>
 
+      {cloudError&&<p role="status" className="vizora-page-gutter text-detail">Workspace sync unavailable. Showing local designs and samples.</p>}
       {error ? <p role="alert" className="mx-(--vizora-page-gutter) mb-3 rounded-control border border-danger/25 bg-danger-soft px-3 py-2 text-caption text-danger">
         Browser storage couldn’t be read. Sample designs are still available.
       </p> : null}

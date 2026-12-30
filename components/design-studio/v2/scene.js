@@ -1,3 +1,5 @@
+import {planTour,poseTour,shotTime} from "./tour";
+import { createReveal, revealDuration, revealPhase } from "./reveal";
 import { applyDaylight, lightGlazing } from "./daylight";
 import { fixtureLevel, lightingPresets } from "./light-presets";
 import { metalFinish } from "./materials";
@@ -83,8 +85,9 @@ export function bindProducts(kitchen) {
 
 export function mount(host, select, report, space) {
   const products = catalog(space);
+  const compact = matchMedia("(width < 1025px)").matches || navigator.hardwareConcurrency <= 4;
   const renderer = new T.WebGLRenderer({
-    antialias: true,
+    antialias: !compact,
     powerPreference: "high-performance",
   });
   const canvas = renderer.domElement;
@@ -111,7 +114,8 @@ export function mount(host, select, report, space) {
     far: 17,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(2048, 2048);
+  const shadowSize = compact ? 1024 : 2048;
+  sun.shadow.mapSize.set(shadowSize,shadowSize);
   sun.shadow.normalBias = 0.004;
   const ambient = new T.HemisphereLight(0xfffaf2, 0xe7c9aa, 1);
   scene.add(sun, ambient);
@@ -367,6 +371,94 @@ export function mount(host, select, report, space) {
           report("Could not load " + asset.label);
       });
   }
+  // Give the browser a paint before the PBR shader variants and texture
+  // uploads. Batch material arrivals, but do not gate editing on the network.
+  let preview = true, previewTimer, firstDetailed = true;
+  const clay = new T.MeshMatcapMaterial({color:0xeae4db,side:T.DoubleSide});
+  function finishPreview(){
+    if(!preview || disposed)return;
+    preview=false;
+    clearTimeout(previewTimer);
+    clay.dispose();
+    renderer.shadowMap.needsUpdate=true;
+    draw();
+  }
+  let reveal = null;
+  function finishReveal(notify=true) {
+    const current=reveal;
+    if (!current) return;
+    reveal=null;
+    current.model?.dispose();
+    controls.enabled = mode !== "Walk";
+    renderer.shadowMap.needsUpdate=true;
+    interior.refresh();
+    draw();
+    if(notify)current.done();
+  }
+  function playReveal(progress,done,reduced,tour="") {
+    if(disposed || trace || reveal) return false;
+    finishPreview();
+    view("Overview",false,true);
+    controls.update();
+    outline.visible=false;
+    if(tour){
+      kitchen.root.updateMatrixWorld(true);
+      const items=products.map(({id,name})=>({id,name,node:nodes.get(id),box:bounds(id)})).filter(item=>!item.box.isEmpty());
+      const shots=planTour(space?.room,environment.decor.visible?environment.obstacles:[],items,selected,tour==="showcase");
+      if(!shots.length){
+        report("No clear camera position for this product.");
+        return false;
+      }
+      controls.enabled=false;
+      reveal={shots,camera:perspective.clone(),progress,done,reduced,step:0,start:null};
+      draw();
+      return true;
+    }
+    const model=createReveal(kitchen.root,environment,space?.room);
+    controls.enabled=false;
+    reveal={model,progress,done,reduced,step:0,start:null};
+    draw();
+    return true;
+  }
+  function drawReveal(time) {
+    const current = reveal;
+    const {model,reduced,step}=current;
+    current.start ??= time;
+    if(current.shots){
+      const {shots,camera}=current;
+      const ms=reduced?(step+.96)*shotTime:time-current.start;
+      const duration=shots.length*shotTime;
+      if(ms>=duration){finishReveal();return}
+      camera.aspect=perspective.aspect;
+      current.progress(ms/duration,poseTour(camera,shots,ms));
+      applyCutaway(camera,true);
+      renderer.render(scene,camera);
+      if(!reduced)draw();
+      return;
+    }
+    const ms=reduced?[0,2550,3450,5150,6150,7850,9000][step]:time-current.start;
+    if(ms>=revealDuration) {finishReveal();return}
+    const sweep=model.update(ms,perspective,controls.target);
+    current.progress(ms/revealDuration,revealPhase(ms));
+    if(sweep>0) {
+      if(!current.lit)renderer.shadowMap.needsUpdate=true;
+      current.lit=true;
+      applyCutaway(model.camera,false);
+      renderer.render(scene,model.camera);
+    }
+    if(sweep<1) {
+      const clear=renderer.autoClear;
+      try {
+        if(sweep>0){
+          renderer.autoClear=false;
+          renderer.clearDepth();
+        }
+        if(ms>=1150 && ms<6250)renderer.shadowMap.needsUpdate=true;
+        renderer.render(model.scene,model.camera);
+      }finally{renderer.autoClear=clear}
+    }
+    if(!reduced)draw();
+  }
   function draw() {
     if (!disposed && !frame && !trace) frame = requestAnimationFrame(render);
   }
@@ -383,6 +475,15 @@ export function mount(host, select, report, space) {
   function render(time) {
     frame = 0;
     if (trace) return;
+    if(reveal){
+      try {drawReveal(time)}
+      catch(error){
+        console.error(error);
+        finishReveal();
+        report("Reveal unavailable. The design is still editable.");
+      }
+      return;
+    }
     const camera = controls.object;
     if (transition) {
       camera.position.lerp(transition.eye, 0.14);
@@ -398,6 +499,22 @@ export function mount(host, select, report, space) {
     if (mode === "Walk") walk.tick(time);
     else controls.update();
     applyCutaway(camera, mode === "Walk");
+    if(preview){
+      const shadows = renderer.shadowMap.enabled;
+      scene.overrideMaterial = clay;
+      renderer.shadowMap.enabled = false;
+      try { renderer.render(scene,camera); }
+      finally { scene.overrideMaterial=null; renderer.shadowMap.enabled=shadows; }
+      if(!previewTimer){
+        performance.mark("studio:preview");
+        previewTimer=setTimeout(finishPreview,900);
+        const surfaces=[...nodes.values()].map(n=>n.pending?.ready);
+        Promise.allSettled(surfaces).then(()=>{
+          if(preview && !disposed)requestAnimationFrame(finishPreview);
+        });
+      }
+      return;
+    }
     interior.render(
       camera,
       dragging ||
@@ -405,6 +522,10 @@ export function mount(host, select, report, space) {
         time - lastCameraChange < 110 ||
         Boolean(frame),
     );
+    if(firstDetailed){
+      firstDetailed=false;
+      performance.mark("studio:interactive-render");
+    }
   }
   function view(next, parallel, snap = false) {
     perspective.fov =
@@ -509,7 +630,7 @@ export function mount(host, select, report, space) {
     renderer.setPixelRatio(
       presenting
         ? Math.min(2, Math.sqrt(4200000 / (w * h)))
-        : Math.min(devicePixelRatio, 1.6, Math.sqrt(2100000 / (w * h))),
+        : Math.min(devicePixelRatio, 1.6, Math.sqrt((compact ? 950000 : 2100000) / (w * h))),
     );
     renderer.transmissionResolutionScale = presenting ? 1 : Math.min(1, 1 / renderer.getPixelRatio());
     renderer.setSize(w, h);
@@ -576,6 +697,11 @@ export function mount(host, select, report, space) {
     draw();
   };
   return {
+    playReveal,
+    skipReveal:()=>finishReveal(),
+    advanceReveal(){
+      if(reveal?.reduced){reveal.step++;draw()}
+    },
     present(value) {
       presenting = value;
       canvas.title = "";
@@ -629,6 +755,38 @@ export function mount(host, select, report, space) {
     },
     view,
     move: walk.move,
+    async blenderJob(){
+      const {GLTFExporter}=await import("three/addons/exporters/GLTFExporter.js");
+      await Promise.allSettled([...staging,...[...nodes.values()].map(n=>n.pending?.ready)]);
+      if(disposed||trace||reveal)throw Error("Scene busy");
+      scene.updateMatrixWorld(true);
+      const items=products.map(({id,name})=>({id,name,node:nodes.get(id),box:bounds(id)})).filter(i=>!i.box.isEmpty());
+      const shots=planTour(space?.room,environment.decor.visible?environment.obstacles:[],items,selected,false);
+      if(!shots.length)throw Error("No route");
+      const camera=perspective.clone(),frames=[];
+      camera.aspect=16/9;
+      for(let i=0;i<shots.length*shotTime*.024;i++){
+        poseTour(camera,shots,i*1000/24);
+        frames.push([camera.matrixWorld.toArray(),camera.fov]);
+      }
+      const exportScene=new T.Scene(),group=new T.Group();
+      group.userData.vizoraFrames=JSON.stringify(frames);
+      exportScene.add(group);
+      try{
+        applyCutaway(camera,true);
+        for(const root of [kitchen.root,environment.root,sun]){
+          root.traverseVisible(obj=>{
+            if(!obj.isMesh&&!obj.isLight)return;
+            const copy=obj.clone(false);
+            copy.userData={};
+            copy.matrixAutoUpdate=false;
+            copy.matrix.copy(obj.matrixWorld);
+            group.add(copy);
+          });
+        }
+      }finally{applyCutaway(controls.object,mode==="Walk");draw()}
+      return new GLTFExporter().parseAsync(exportScene,{binary:true,maxTextureSize:2048});
+    },
     async review(signal, onImage) {
       const { inspectMeshes, reviewScene } = await import("./scene-review");
       signal.throwIfAborted();
@@ -780,6 +938,9 @@ export function mount(host, select, report, space) {
     },
     dispose() {
       disposed = true;
+      clearTimeout(previewTimer);
+      if(preview)clay.dispose();
+      finishReveal(false);
       trace?.();
       clearTimeout(outlineTimer);
       interior.dispose();

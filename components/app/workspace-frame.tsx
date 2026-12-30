@@ -232,7 +232,7 @@ function WorkspaceTopbarActions() {
   const pathname = usePathname();
   return <div className={styles.topbarActions}>
     <ReminderBell className={cn(styles.headerAction, styles.headerIcon)} />
-    {pathname !== "/sessions" && pathname !== "/sessions/create" && <Button asChild variant="outline" className={styles.headerAction}>
+    {!pathname?.startsWith("/design-studio/editor/") && pathname !== "/sessions" && pathname !== "/sessions/create" && <Button asChild variant="outline" className={styles.headerAction}>
       <Link href="/sessions?create=1"><Plus size={14} aria-hidden="true" /><span className="vizora-compact-action-label">Create session</span></Link>
     </Button>}
   </div>;

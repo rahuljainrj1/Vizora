@@ -1,0 +1,36 @@
+.loader {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  color: var(--ink);
+  font-size: var(--vizora-text-detail);
+  text-align: center;
+}
+.full {
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  background: var(--accent-soft);
+  pointer-events: none;
+  z-index: 1;
+}
+.track {
+  width: min(180px, 56vw);
+  height: 3px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--accent-border);
+}
+.track::before {
+  display: block;
+  content: "";
+  width: 44%;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  animation: travel 1.25s ease-in-out infinite alternate;
+}
+@keyframes travel { to { transform: translateX(128%); } }
+@media (prefers-reduced-motion: reduce) {
+  .track::before { animation: none; width: 100%; }
+}

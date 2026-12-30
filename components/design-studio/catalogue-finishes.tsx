@@ -5,9 +5,40 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { CatalogueProduct, ProductPage } from "@/lib/catalogue/types";
-import { catalogueOptions, loadCataloguePage, type CatalogueFilters } from "@/lib/product-assets/catalogue-materials";
+import { studioOptions, loadCataloguePage, type CatalogueFilters } from "@/lib/product-assets/catalogue-materials";
 import type { CatalogueReference } from "@/lib/product-assets/materials";
 import type { FinishField } from "./designs";
+
+function SamplePicker({product,pending,onSelect}:{product:CatalogueProduct;pending:boolean;onSelect:(ref:CatalogueReference)=>void}){
+  const photos=product.assets.filter(a=>a.asset_type==="photograph"&&a.url);
+  const [image,setImage]=useState(0);
+  const [box,setBox]=useState([30,30,35,25]);
+  const photo=photos[image]??photos[0];
+  if(!photo)return null;
+  const [x,y,w,h]=box;
+  const variants=product.variants.filter(v=>v.image_id===photo.id);
+  return <details className="min-w-0 text-caption">
+    <summary className="cursor-pointer font-medium">Create sample from photo</summary>
+    <div className="mt-2 grid min-w-0 gap-2">
+      <p>Frame only the material. Avoid fittings, text and shadows. The repeat and scale are approximate.</p>
+      {photos.length>1&&<Select aria-label="Source photo" value={image} onChange={e=>setImage(Number(e.target.value))}>
+        {photos.map((a,i)=><option key={a.id} value={i}>Photo {i+1}</option>)}
+      </Select>}
+      <div className="relative overflow-hidden rounded-control">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={photo.url!} loading="lazy" className="block w-full" alt={product.name+" sample source"}/>
+        <span className="absolute border-2 border-white shadow-[0_0_0_999px_#0007]" style={{left:x+"%",top:y+"%",width:w+"%",height:h+"%"}}/>
+      </div>
+      {["Left","Top","Width","Height"].map((name,i)=><label key={name} className="grid grid-cols-[4rem_minmax(0,1fr)] items-center">{name}
+        <input type="range" min={i<2?0:5} max={100-box[(i+2)%4]} value={box[i]} onChange={e=>setBox(box.map((v,j)=>i===j?Number(e.target.value):v))}/>
+      </label>)}
+      {(variants.length?variants:[undefined]).map(v=><Button key={v?.id??"base"} type="button" disabled={pending} variant="outline"
+        onClick={()=>onSelect({productId:product.id,variantId:v?.id,materialId:photo.id,crop:[x/100,y/100,w/100,h/100]})}>
+        {v?"Apply sample · "+v.label:"Apply sample"}
+      </Button>)}
+    </div>
+  </details>;
+}
 
 function ProductDetails({ product }: { product: CatalogueProduct }) {
   const rows = [
@@ -83,7 +114,7 @@ export function CatalogueFinishes({ surface, selected, pending, onSelect }: {
       </div>}
       {page && !page.products.length && <p className="text-caption text-muted">No matching catalogue products for this surface.</p>}
       {page?.products.map((product) => {
-        const options = catalogueOptions(product, surface);
+        const options = studioOptions(product, surface);
         const image = product.assets.find(({ asset_type, url }) =>
           url && (asset_type === "photograph" || asset_type === "material_sample"))?.url ?? options[0]?.material.maps.albedo;
         return (
@@ -99,7 +130,8 @@ export function CatalogueFinishes({ surface, selected, pending, onSelect }: {
               </div>
             </div>
             <ProductDetails product={product} />
-            {!options.length && <p className="text-caption text-muted">Unavailable in 3D. Requires texture preparation.</p>}
+            <SamplePicker product={product} pending={pending} onSelect={onSelect}/>
+            {!options.length && <p className="text-caption text-muted">No prepared texture available.</p>}
             {options.map(({ reference, material, variant, asset }) => {
               const applied = selected?.materialId === material.id && selected.productId === product.id && selected.variantId === reference.variantId;
               return (
@@ -109,7 +141,7 @@ export function CatalogueFinishes({ surface, selected, pending, onSelect }: {
                     {image !== material.maps.albedo && <img src={material.maps.albedo} alt="" loading="lazy"
                       className="size-9 shrink-0 rounded border border-hairline object-cover" />}
                     <details className="min-w-0 text-caption">
-                      <summary className="cursor-pointer">{variant?.label ?? "Material asset"}</summary>
+                      <summary className="cursor-pointer">{material.source.startsWith("sample:")?"Sample preview · approximate scale":variant?.label ?? "Material asset"}</summary>
                       <p className="break-all">Asset {asset.id}</p>
                       {asset.asset_metadata.sourceDocumentId && <p className="break-all">Source document {asset.asset_metadata.sourceDocumentId}</p>}
                       {asset.asset_metadata.sourcePage && <p>Source page {asset.asset_metadata.sourcePage}</p>}
