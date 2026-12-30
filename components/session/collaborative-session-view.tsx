@@ -504,9 +504,9 @@ export function CollaborativeSessionView({
     }
   }
 
-  function chooseProduct(product: SharedProduct) {
+  function chooseProduct(product: SharedProduct,force=false) {
     const stage = productList.current?.querySelector("[data-preview]");
-    if (stage && (stage.getBoundingClientRect().bottom < 190 || stage.getBoundingClientRect().top>window.innerHeight)) {
+    if (stage && (force || stage.getBoundingClientRect().bottom < 190 || stage.getBoundingClientRect().top>window.innerHeight)) {
       stage.scrollIntoView({ block: "center" });
     }
     setActiveCategory(categoryName(categories, product));
@@ -568,7 +568,7 @@ export function CollaborativeSessionView({
                       )}
                       <span className="mt-2 block break-words">{product.name}</span>
                       {recommendation(product)}
-                      {product.sku && <span className="mt-1 block break-all text-caption font-normal text-body">{product.sku}</span>}
+                      {customerSku(product.sku) && <span className="mt-1 block break-all text-caption font-normal text-body">{customerSku(product.sku)}</span>}
                     </th>
                   );
                 })}
@@ -730,7 +730,7 @@ export function CollaborativeSessionView({
 
   function confirmation(product: SharedProduct) {
     const confirmed = decisions[product.id] === "confirmed";
-    const details = [product.name, product.finish_color, product.sku].filter(Boolean).join(" · ");
+    const details = [product.name, product.finish_color, customerSku(product.sku)].filter(Boolean).join(" · ");
     return <div className="mt-3 grid min-w-0 gap-2">
       {confirmed && <p role="status" className="text-sm [overflow-wrap:anywhere]">
         <strong>Confirmed · {details}</strong><br />
@@ -780,7 +780,7 @@ export function CollaborativeSessionView({
                     <h2 className="font-medium [overflow-wrap:anywhere]">{product.name}</h2>
                     {recommendation(product)}
                     <p className="mt-1 text-xs text-[var(--cs-body)]">{favoriteIds.has(product.id) ? customerLabels[decisions[product.id] ?? "selected"] : "Under review"}</p>
-                    {product.sku && <p className="mt-1 text-xs text-[var(--cs-muted)]">SKU: {product.sku}</p>}
+                    {customerSku(product.sku) && <p className="mt-1 text-xs text-[var(--cs-muted)]">SKU: {customerSku(product.sku)}</p>}
                     <div className="mt-4 divide-y divide-[var(--cs-row)] border-t border-[var(--cs-row)]">
                       {bundle.measuredQuantities?.[product.id] && <ComparisonLine label="Planned quantity" value={bundle.measuredQuantities[product.id]} />}
                       <ComparisonLine label="Material" value={product.material_type} />
@@ -845,7 +845,7 @@ export function CollaborativeSessionView({
                   <div className="min-w-0"><h2 className="break-words font-semibold">{product.name}</h2><p className="mt-1 text-xs text-[var(--cs-body)]">{[product.material_type, product.finish_color].filter(Boolean).join(" · ") || categoryName(categories, product)}</p><button type="button" aria-pressed={discussed} disabled={pendingProduct} onClick={() => toggleDiscussed(product.id)} className={cn(pill, "mt-3", discussed ? pillOn : pillOff)}><CheckCircle2 />{discussed ? "Discussed" : "Mark discussed"}</button></div>
                 </div>
                 <div className="grid content-start gap-3">
-                  {notes.length ? <div className="grid gap-2">{notes.map((note, index) => <p key={`${product.id}-${index}`} className="whitespace-pre-wrap break-words rounded-lg border border-[var(--cs-rule)] bg-[var(--cs-chip)] p-3 text-[13px] leading-6 text-[var(--cs-body)]">{note}</p>)}</div> : <p className="text-xs text-[var(--cs-muted)]">No notes for this product yet.</p>}
+                  {notes.length ? <div className="grid gap-2">{notes.map((note, index) => <p key={`${product.id}-${index}`} className="whitespace-pre-wrap break-words rounded-lg border border-[var(--cs-rule)] bg-[var(--cs-chip)] p-3 text-[13px] leading-6 text-[var(--cs-body)]">{note.replace(/^Kitchen [a-f0-9]{8} · /i,"")}</p>)}</div> : <p className="text-xs text-[var(--cs-muted)]">No notes for this product yet.</p>}
                   <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"><Textarea value={draft} maxLength={10000} onChange={(event) => setNoteDrafts((current) => ({ ...current, [product.id]: event.target.value }))} aria-label={`Note for ${product.name}`} placeholder="Write a question or note for the showroom…" className="min-h-20 resize-y" /><button type="button" className={cn(btnDark, "self-end")} disabled={pendingProduct || !draft.trim()} onClick={() => addNote(product.id)}><Send />Add note</button></div>
                   {eventError[product.id] && <p role="alert" className="text-xs text-[var(--destructive,#b04a4a)]">{eventError[product.id]}</p>}
                 </div>
@@ -885,7 +885,7 @@ export function CollaborativeSessionView({
     }
   }
   const reviewControl = design && <div className="grid min-w-0 gap-2 text-detail">
-    <p role="status" className="font-medium">{approved ? design.kitchen?"Proposal approved":"Design approved" : design.kitchen?"Kitchen design":"Railing design"} · {design.version.slice(0,8).toUpperCase()}</p>
+    <p role="status" className="font-medium">{approved ? design.kitchen?"Proposal approved":"Design approved" : design.kitchen?"Kitchen design":"Railing design"}</p>
     {approved ? <p>Changing a component decision will require fresh approval.</p>
       : remaining > 0 && <p>Confirm {remaining} more {remaining === 1 ? "component" : "components"} to approve the complete design.</p>}
     <Button variant={approved || remaining ? "outline" : "ink"} onClick={() => {
@@ -911,14 +911,14 @@ export function CollaborativeSessionView({
         <DialogContent className="max-h-[90dvh] overflow-y-auto p-(--vizora-dialog-padding) [overflow-wrap:anywhere]">
           <DialogHeader className="p-0 pe-8">
             <DialogTitle>{approved ? design.kitchen?"Approved kitchen design":"Approved railing design" : "Review complete design"}</DialogTitle>
-            <DialogDescription>{session.title} · Version {design.version.slice(0,8).toUpperCase()}</DialogDescription>
+            <DialogDescription>{session.title}</DialogDescription>
           </DialogHeader>
-          {design.geometry?<RailPreview plan={design.geometry} lines={design.lines}/>:<KitchenReview {...kitchenAssets} design={design} index={kitchenIndex} select={setKitchenIndex}/>}
+          {design.geometry?<RailPreview plan={design.geometry} lines={design.lines}/>:<KitchenReview approved={!!approved} {...kitchenAssets} design={design} index={kitchenIndex} select={setKitchenIndex}/>}
           {design.kitchen&&<strong>Proposed kitchen measurements and products</strong>}
           <p className="whitespace-pre-line text-detail">{design.measurements}</p>
           <ul className="divide-y divide-hairline text-detail">
             {design.lines.map(line => <li key={line.id} className="grid gap-1 py-3">
-              <strong>{line.name}{line.sku && line.sku !== line.name ? " · " + line.sku : ""}</strong>
+              <strong>{line.name}{customerSku(line.sku) && line.sku !== line.name ? " · " + line.sku : ""}</strong>
               <span>{[line.finish || "Finish unspecified", line.quantity, line.basis].filter(Boolean).join(" · ")}</span>
               <span>{choices.confirmed.includes(line.id) ? "Confirmed" : "Needs confirmation"}</span>
             </li>)}
@@ -938,8 +938,9 @@ export function CollaborativeSessionView({
 
       <section ref={productList} aria-label="Product selection workspace" className={cn(page,"py-5 desktop:py-7")}>
         {customerTab==="products"&&design?.kitchen&&!reviewOpen&&!shortlistOnly&&<section className={cn(panel,"mb-6 grid min-w-0 gap-4 p-3 min-[481px]:p-5")}>
-          <h1 className="text-2xl font-medium">Your kitchen</h1>
-          <KitchenReview {...kitchenAssets} design={design} index={kitchenIndex} select={setKitchenIndex} blocked={blocked}
+          <h1 id="kitchen-review" className="scroll-mt-24 text-lg font-medium min-[481px]:text-2xl">Your kitchen</h1>
+          <KitchenReview approved={!!approved} {...kitchenAssets} design={design} index={kitchenIndex} select={setKitchenIndex} blocked={blocked}
+            reviewProduct={id=>{const p=products.find(item=>item.id===id);if(p)chooseProduct(p,true);}}
             save={(id,note,done)=>saveSelection(id,"note_added",{note},()=>{},done)}
             notes={Object.values(notesByProduct).flat().filter(n=>n.startsWith("Kitchen "))}
             error={Object.values(eventError).find(Boolean)}/>
@@ -1022,6 +1023,7 @@ export function CollaborativeSessionView({
           <div className={studio.workspace}>
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
               <h1 className="sr-only">Design Studio</h1>
+              {design?.kitchen&&!shortlistOnly&&<a className="inline-flex py-2 text-detail underline" href="#kitchen-review">Back to kitchen</a>}
               <div className="flex min-w-0 items-center justify-between gap-3">
                 <div className="flex min-w-0 gap-2 overflow-x-auto py-1" role="group" aria-label="Product options">
                   {activeGroup.products.map((product,index) => <button key={product.id} className={cn(pill,product.id === focusProduct.id ? pillOn : pillOff)}
@@ -1082,7 +1084,7 @@ export function CollaborativeSessionView({
                 </div>
                 <details className="mt-4 border-t border-[var(--cs-row)] pt-3 text-xs text-[var(--cs-body)]">
                   <summary className="cursor-pointer">{activeGroup.products.length} options · Product details</summary>
-                  <p className="mt-2">{[focusProduct.sku,focusProduct.material_type,focusProduct.finish_color].filter(Boolean).join(" · ")}</p>
+                  <p className="mt-2">{[customerSku(focusProduct.sku),focusProduct.material_type,focusProduct.finish_color].filter(Boolean).join(" · ")}</p>
                   <p>{focusProduct.description}</p><p>{focusProduct.tags.join(" · ")}</p>
                 </details>
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -1145,7 +1147,7 @@ export function CollaborativeSessionView({
                       {focusNotes.map((note, index) => (
                         <div key={`${note}-${index}`} className="rounded-lg border border-[var(--cs-rule)] bg-[var(--cs-chip)] p-3">
                           <p className="whitespace-pre-wrap break-words text-[13px] leading-6 text-[var(--cs-body)]">
-                            {note}
+                            {note.replace(/^Kitchen [a-f0-9]{8} · /i,"")}
                           </p>
                         </div>
                       ))}
@@ -1276,7 +1278,7 @@ function SessionProductCard({
         <div className={cn("grid gap-3", compact ? "grid-rows-[1fr_auto] p-3" : "grid-rows-[1fr_auto_auto] p-(--vizora-card-padding)")}>
           <div>
             <div className="flex items-center justify-between gap-3">
-              <p className="uppercase-label text-body">{product.sku}</p>
+              <p className="uppercase-label text-body">{customerSku(product.sku)}</p>
               {discussed && !compact ? (
                 <Badge variant="accent" className="rounded-full px-[9px] py-0.5 text-caption leading-4">
                   <CheckCircle2 className="mr-1 h-3 w-3" />
@@ -1353,7 +1355,7 @@ function SessionProductCard({
                   Discussed
                 </Button>
                 {notes.slice(-2).map((note, index) => (
-                  <p key={`${note}-${index}`} className="text-detail leading-6 break-words text-body">{note}</p>
+                  <p key={`${note}-${index}`} className="text-detail leading-6 break-words text-body">{note.replace(/^Kitchen [a-f0-9]{8} · /i,"")}</p>
                 ))}
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                   <Textarea
@@ -1425,3 +1427,5 @@ function groupProducts(categories: Pick<Category, "id" | "name">[], products: Sh
 
   return Array.from(groups.values());
 }
+
+function customerSku(value?:string|null){return value&& !/^VIZ-[a-f0-9-]{8,}$/i.test(value)?value:null;}

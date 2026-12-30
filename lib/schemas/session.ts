@@ -5,6 +5,7 @@ import { customerDecisionSchema } from "@/lib/estimates/selection";
 
 export const sessionCreateSchema = z.object({
   kitchenPlan:kitchenPlanSchema.optional(),
+  kitchenPreviews:z.array(z.string().max(50000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/).nullable()).max(5).optional(),
   railingPlan: planSchema.optional(),
   publish: z.boolean().optional(),
   title: z.string().trim().min(2, "Session title is required"),

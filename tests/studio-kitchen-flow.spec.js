@@ -1,7 +1,7 @@
 import {expect,test} from "@playwright/test";
 import {sampleDesigns} from "../components/design-studio/designs";
 import {kitchenViews, kitchenAmount,linkedIds} from "../lib/kitchen-plan";
-import {kitchenNotes,readKitchen} from "../lib/session/kitchen-snapshot";
+import {snapshotWithPreviews,kitchenNotes,readKitchen} from "../lib/session/kitchen-snapshot";
 import {designReview,fullyConfirmed} from "../lib/session/design-approval";
 import {sessionCreateSchema} from "../lib/schemas/session";
 import {amendedNote,splitPlanNote} from "../lib/railing-plan";
@@ -170,4 +170,16 @@ test("room photos need a deliberate crop and preserve image and variant identity
   expect(studioOptions(product,"cabinet")).toHaveLength(1);
   image.asset_type="technical";
   expect(studioOptions(product,"cabinet")).toHaveLength(0);
+});
+
+test("shared previews skip remapped finishes and preserve approval identity",async()=>{
+  const sharp=(await import("sharp")).default;
+  const jpeg=await sharp({create:{width:240,height:128,channels:3,background:"tan"}}).jpeg().toBuffer();
+  const image="data:image/jpeg;base64,"+jpeg.toString("base64");
+  const rows=await snapshotWithPreviews(plan,ids,[image,image]);
+  const restored=readKitchen(ids.map(id=>({product_id:id,sales_note:rows.get(id)})));
+  expect(restored.posters[0]).toBeNull();
+  expect(restored.posters[1]).toMatch(/^data:image\/webp/);
+  expect(designReview(restored,products,[],"session").version).toBe(designReview(plan,products,[],"session").version);
+  expect(await snapshotWithPreviews(plan,ids,[null,"invalid"])).toEqual(kitchenNotes(plan,ids));
 });

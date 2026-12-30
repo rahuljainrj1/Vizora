@@ -35,7 +35,7 @@ export function designReview(raw: unknown, products: Item[], finishes: Finish[],
       const finish=(option?.label??product.finish_color??"").split(/\b(?:INR|USD|EUR|GBP|Rs\.?)\s*\d|[₹$€£]/i)[0].trim();
       lines.push({id:part.id,name:product.name,sku:product.sku,finish,basis:part.unit,quantity:kitchenAmount(part)});
     }
-    const version=createHash("sha256").update(JSON.stringify({sessionId,kitchen,lines})).digest("hex");
+    const version=createHash("sha256").update(JSON.stringify({sessionId,kitchen:{...kitchen,posters:undefined},lines})).digest("hex");
     return {version,kitchen,lines,measurements:kitchen.parts.map((p,i)=>p.role+" · "+lines[i].name+" · "+p.quantity+(p.depth?" × "+p.depth:"")+" "+p.unit+(p.waste?" + "+p.waste+"% waste = "+kitchenAmount(p)+" "+p.unit:"")).join("\n")+(kitchen.installation?"\nInstallation included":"")};
   }
   const plan = planSchema.safeParse(raw).data;

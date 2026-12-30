@@ -14,6 +14,7 @@ const amount = z.string().regex(/^\d{1,4}(\.\d{1,3})?$/).refine(v=>+v>0);
 export const kitchenPlanSchema = z.object({
   room:photoRoomSchema.optional(),
   previousView:z.number().int().min(1).max(4).optional(),
+  posters:z.array(z.string().max(16000).regex(/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/).nullable()).max(5).optional(),
   views:z.array(viewSchema).min(1).max(5),
   parts:z.array(z.object({id:z.uuid(),role:z.enum(["Cabinet","Worktop","Backsplash","Floor","Wall","Hardware","Other"]),
     quantity:amount,unit:z.enum(["Each","Set","Running metre","Square metre","Square foot","Running foot"]),

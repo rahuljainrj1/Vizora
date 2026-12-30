@@ -5,7 +5,7 @@ import styles from "./studio.module.css";
 import { systems, partLabels } from "@/lib/kitchen-rendering/railings";
 import { Radio } from "@/components/ui/radio";
 import { buttonVariants, FilterPill } from "@/components/ui/button";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import { Columns2, RotateCcw } from "lucide-react";
 import { Label } from "@/components/ui/label";
@@ -86,6 +86,7 @@ function KitchenEditor({ initialDesign, workspaceId, present, workspaceCopy }: {
     return {...item,railProduct:linkedRail(matches[0]).railProduct};
   }
   function restoreOption(index:number){
+    preview.current=null;
     setDesign({...options[index],options,preview:undefined,name:design.name,id:design.id});
     setActiveOption(index);
     setComparison(null);
@@ -95,6 +96,8 @@ function KitchenEditor({ initialDesign, workspaceId, present, workspaceCopy }: {
   const [reset, setReset] = useState(0);
   const [comparison, setComparison] = useState<KitchenDesign | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
+  useLayoutEffect(()=>{preview.current=null;},[design.layout,design.room,design.camera,design.lighting,
+    design.cabinet,design.worktop,design.floor,design.wall,design.backsplash,design.catalogue,showOriginal]);
   const displayed = showOriginal && comparison ? comparison : design;
   const [applying, setApplying] = useState(false);
   const applyingRequest = useRef<AbortController | null>(null);
@@ -107,6 +110,7 @@ function KitchenEditor({ initialDesign, workspaceId, present, workspaceCopy }: {
       setShowOriginal(false);
       setComparison(null);
     }
+    preview.current=null;
     setDesign((current) => ({ ...current, ...values }));
     setFeedback(null);
   }
@@ -258,6 +262,7 @@ function KitchenEditor({ initialDesign, workspaceId, present, workspaceCopy }: {
               if(!result.success){setFeedback({message:result.error.issues[0].message,error:true});return;}
               try{saveDesign(workspaceId,result.data);}catch{/* The session retains the active draft. */}
               void saveWorkspaceDesign(workspaceId,result.data).catch(()=>false);
+              setDesign({...result.data,preview:preview.current??undefined});
               setSharing(true);
             }}>Create session</button>}
             <button type="submit" className={btnSecondary} disabled={saving || applying || showOriginal}>Save design</button>

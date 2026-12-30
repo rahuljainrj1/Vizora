@@ -1,5 +1,5 @@
 import { kitchenAmount, linkedIds } from "../kitchen-plan";
-import { kitchenNotes, readKitchen } from "../session/kitchen-snapshot";
+import { snapshotWithPreviews, readKitchen } from "../session/kitchen-snapshot";
 import { approvalAction, designReview, fullyConfirmed, lastApproval } from "@/lib/session/design-approval";
 import { comparisonQuantities, planSchema, restorePlan, storedPart } from "@/lib/railing-plan";
 import { sessionActivity, type InsightEvent } from "@/lib/showroom-insights";
@@ -641,7 +641,7 @@ async function createVendorSession(client: SupabaseAdmin, vendorId: string, inpu
       }
     }
   }
-  const kitchenRows=kitchen && kitchenNotes(kitchen,productIds);
+  const kitchenRows=kitchen && await snapshotWithPreviews(kitchen,productIds,input.kitchenPreviews);
   const finishes = plan?.parts.filter(p => p.variant) ?? kitchen?.views.flatMap(view=>Object.values(view.refs).filter(r=>r.variant)) ?? [];
 
   if (finishes.length) {

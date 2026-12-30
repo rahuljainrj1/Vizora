@@ -28,7 +28,7 @@ export function useCatalogueFinish(workspaceId: string, field: FinishField, refe
   return result?.retry === retry || result?.material ? result?.material : undefined;
 }
 
-export default function KitchenViewport(props: { design: KitchenDesign; reset: number; workspaceId: string; waiting?:boolean; overrides?:Partial<Record<FinishField,MaterialAsset|null>>; preview?: (url:string|null)=>void }) {
+export default function KitchenViewport(props: { design: KitchenDesign; reset: number; workspaceId: string; poster?:string; capture?:(url:string|null)=>void; warm?:Partial<Record<FinishField,MaterialAsset|null>>[]; waiting?:boolean; overrides?:Partial<Record<FinishField,MaterialAsset|null>>; preview?: (url:string|null)=>void }) {
   const { design,workspaceId } = props;
   if (design.layout==="gallery" && design.railProduct?.photoOnly) {
     return <ProductPhoto key={design.railProduct.id} design={design} scope={workspaceId}/>;
@@ -36,7 +36,7 @@ export default function KitchenViewport(props: { design: KitchenDesign; reset: n
   return <RenderViewport {...props}/>;
 }
 
-function RenderViewport({ design, reset, workspaceId, waiting, overrides, preview }: { design: KitchenDesign; reset: number; workspaceId: string; waiting?:boolean; overrides?:Partial<Record<FinishField,MaterialAsset|null>>; preview?: (url:string|null)=>void }) {
+function RenderViewport({ design, reset, workspaceId, poster, capture, warm, waiting, overrides, preview }: { design: KitchenDesign; reset: number; workspaceId: string; poster?:string; capture?:(url:string|null)=>void; warm?:Partial<Record<FinishField,MaterialAsset|null>>[]; waiting?:boolean; overrides?:Partial<Record<FinishField,MaterialAsset|null>>; preview?: (url:string|null)=>void }) {
   const {cabinet:co,worktop:wo,backsplash:bo,floor:fo,wall:wa}=overrides??{};
   const publicMaps=useMemo(()=>Object.fromEntries(Object.entries({cabinet:co,worktop:wo,backsplash:bo,floor:fo,wall:wa}).filter(([,asset])=>asset!==undefined)),[co,wo,bo,fo,wa]);
   const container = useRef<HTMLDivElement>(null);
@@ -100,6 +100,16 @@ function RenderViewport({ design, reset, workspaceId, waiting, overrides, previe
   useEffect(() => { latest.current.lighting=lighting;renderer.current?.setLighting(lighting); }, [layout, railing, spare, room, reload, lighting]);
   useEffect(() => { latest.current.camera=camera;renderer.current?.setView(camera); }, [layout, railing, spare, room, reload, camera, reset]);
 
+  useEffect(()=>{
+    if(!painted||!warm||waiting)return;
+    let release:(()=>void)|undefined;
+    const timer=setTimeout(()=>{release=renderer.current?.warm(warm);},350);
+    return ()=>{clearTimeout(timer);release?.();};
+  },[warm,painted,waiting,layout,room,reload]);
+  useEffect(()=>{
+    if(capture&&painted&&!waiting&&status==="ready")return renderer.current?.capture(capture);
+  },[capture,painted,status,waiting,layout,room,reload]);
+
   const missingFinishes = [
     ...failed,
     ...unavailable.map(([field]) => `saved catalogue finish for ${surfaceLabel(layout, field).toLowerCase()}`),
@@ -118,6 +128,12 @@ function RenderViewport({ design, reset, workspaceId, waiting, overrides, previe
         </div>
       )}
       <div ref={container} className={styles.canvas} />
+      {poster&&(!painted||waiting||status==="loading")&&status!=="error"&&status!=="unavailable"&&
+        <div role="status" className="pointer-events-none absolute inset-0 z-10 grid place-items-end bg-black">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={poster} className="absolute inset-0 h-full w-full object-contain" alt="Saved kitchen preview"/>
+          <span className="relative m-3 rounded-control bg-black/75 px-3 py-2 text-white">Loading interactive view…</span>
+        </div>}
       {!painted && workspaceId==="public-preview" && status!=="error" && status!=="unavailable" &&
         <PreviewLoader full label="Building the kitchen view…"/>}
       {(painted||workspaceId!=="public-preview") && (status==="loading"||((waiting||awaitingCatalogue)&&status==="ready")) &&

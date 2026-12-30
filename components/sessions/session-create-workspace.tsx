@@ -239,6 +239,9 @@ function SessionCreateForm({ data, kitchen, initialCatalog, loading, loadError, 
       setActionError("Restore the linked kitchen products or change the design before sharing.");return;
     }
     const parsed = sessionCreateSchema.safeParse({
+      kitchenPreviews:kitchen?views.map(view=>[kitchen,...kitchen.options??[]].find(d=>
+        d.preview&&d.layout!=="gallery"&&JSON.stringify(kitchenViews({...d,options:undefined})[0])===JSON.stringify(view)
+      )?.preview??null):undefined,
       kitchenPlan:kitchen?{room:kitchen.room,views,parts,installation,previousView:previousView||undefined}:undefined,
       railingPlan: plan ?? undefined,
       title,
