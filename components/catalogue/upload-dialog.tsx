@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { prepareUpload } from "@/lib/catalogue/client/prepare-upload";
 import { pdfError } from "@/lib/catalogue/model.mjs";
 
 type Entry = { id: string; file: File; progress: number; state: "ready" | "sending" | "queued" | "failed"; label?: string; error?: string };
@@ -66,6 +67,8 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
       body.set("file", entry.file);
       try {
         controller.current = new AbortController();
+        const payload = local ? body : await prepareUpload(body, controller.current.signal);
+        controller.current.signal.throwIfAborted();
         const jobId = local ? await (await import("@/lib/catalogue/client/engine")).importCatalogue(
           body, controller.current.signal, (progress, label) => patch(entry.id, { progress, label })
         ) : await new Promise<string>((resolve, reject) => {
@@ -77,15 +80,19 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
             if (event.lengthComputable) patch(entry.id, { progress: Math.floor(event.loaded / event.total * 100) });
           };
           xhr.onload = () => xhr.status === 201 && typeof xhr.response?.data?.jobId === "string"
-            ? resolve(xhr.response.data.jobId) : reject(new Error(xhr.response?.error || "Upload failed. Check the file and try again."));
+            ? resolve(xhr.response.data.jobId) : reject(new Error(xhr.response?.error || (xhr.status === 413 ? "The server rejected the file size. Try compressing or splitting the PDF." : "Could not queue the PDF (HTTP " + xhr.status + "). Check Uploaded documents before retrying.")));
           xhr.onerror = () => reject(new Error("Connection lost during upload."));
           xhr.onabort = () => reject(new Error("Upload cancelled. Check the document list if the file had already been sent."));
-          xhr.send(body);
+          xhr.send(payload);
         });
         patch(entry.id, { state: "queued", progress: 100 });
         onQueued(jobId, entry.file.name);
       } catch (error) {
-        patch(entry.id, { state: "failed", error: (error as Error).message });
+        const message = (error as Error).message;
+        patch(entry.id, {
+          state: "failed",
+          error: message.includes("20 MB") || cancelled.current ? message : message + " Maximum 20 MB per PDF.",
+        });
       } finally {
         upload.current = null;
         controller.current = null;
@@ -100,7 +107,7 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
         <DialogHeader className="shrink-0 bg-surface-soft py-4 sm:py-5">
           <DialogTitle>Upload Catalogue</DialogTitle>
           <DialogDescription className="mt-1">{allQueued && local ? "Open Uploaded documents to check results and approve ready products." : allQueued ? "Track product extraction in Uploaded documents." :
-            step === 1 ? "Import one or more searchable or scanned PDFs." : "Review your files and add optional catalogue details."}</DialogDescription>
+            step === 1 ? "Import one or more searchable or scanned PDFs." : "Review your files and add optional catalogue details. Maximum 20 MB per PDF."}</DialogDescription>
         </DialogHeader>
         <form className="flex min-h-0 flex-1 flex-col"
           onSubmit={event => {
@@ -139,7 +146,7 @@ export function UploadDialog({ onClose, onQueued }: { onClose: () => void; onQue
                 <FileUp size={21} aria-hidden="true" />
               </span>
               <span className="text-detail font-semibold text-ink">Drag PDFs here or <span className="text-accent underline underline-offset-2">browse files</span></span>
-              <span className="text-caption text-muted">PDF only · Up to 20 MB per file</span>
+              <span className="text-caption text-muted">PDF only · Maximum 20 MB per PDF</span>
               <input className="sr-only" type="file" multiple accept=".pdf,application/pdf" aria-label="Browse PDF files"
                 onChange={event => { if (event.target.files) add(event.target.files); event.target.value = ""; }} />
             </label>}

@@ -2,15 +2,16 @@ import { createHash } from "node:crypto";
 import { requireVendor } from "@/lib/supabase/auth";
 import { fail, ok, parseRouteError } from "@/lib/api";
 import { checked } from "@/lib/catalogue/service";
-import { readUpload } from "@/lib/catalogue/read-upload";
-import { hintsSchema, maxPdfBytes, pdfError } from "@/lib/catalogue/model.mjs";
+import { readPdfUpload } from "@/lib/catalogue/read-upload";
+import { hintsSchema, pdfError } from "@/lib/catalogue/model.mjs";
 import { version } from "@/lib/catalogue/client/version";
 
 export async function POST(request: Request) {
   try {
     if (process.env.NEXT_PUBLIC_CATALOGUE_BROWSER !== "1") return fail("Browser imports are disabled.", 404);
-    const { client, vendor } = await requireVendor();
-    const form = await readUpload(request, maxPdfBytes);
+    const context = await requireVendor();
+    const { client, vendor } = context;
+    const form = await readPdfUpload(request, context);
     const file = form.get("file");
     if (!(file instanceof File) || pdfError(file) || (await file.slice(0, 5).text()) !== "%PDF-")
       return fail("Choose a valid PDF up to 20 MB.", 422);

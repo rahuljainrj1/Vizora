@@ -1,4 +1,6 @@
-import { VendorAccessError } from "@/lib/supabase/auth";
+import { z } from "zod";
+import { maxPdfBytes } from "./model.mjs";
+import { VendorAccessError, type VendorContext } from "@/lib/supabase/auth";
 
 async function readBounded(request: Request, maximum: number) {
   if (Number(request.headers.get("content-length")) > maximum) {
@@ -39,4 +41,22 @@ export async function readUpload(request: Request, limit: number) {
   } catch {
     throw new VendorAccessError("The upload is incomplete or invalid.", 422);
   }
+}
+
+export async function readPdfUpload(request: Request, context: VendorContext) {
+  const form = await readUpload(request, maxPdfBytes);
+  const id = form.get("sourceId");
+  if (id === null) return form;
+  const name = form.get("sourceName");
+  if (!z.string().uuid().safeParse(id).success || typeof name !== "string" || form.has("file"))
+    throw new VendorAccessError("Invalid PDF upload reference.", 422);
+  const bucket = context.client.storage.from("catalogue-sources");
+  const path = context.vendor.id + "/incoming/" + id + ".pdf";
+  const { data, error } = await bucket.download(path);
+  if (error || !data) throw new VendorAccessError("Could not retrieve the uploaded PDF. Select it again.", 422);
+  await bucket.remove([path]);
+  form.delete("sourceId");
+  form.delete("sourceName");
+  form.set("file", data, name);
+  return form;
 }

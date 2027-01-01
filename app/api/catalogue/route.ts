@@ -1,5 +1,5 @@
 import { railGroups } from "@/lib/catalogue/railing.mjs";
-import { readUpload } from "@/lib/catalogue/read-upload";
+import { readUpload, readPdfUpload } from "@/lib/catalogue/read-upload";
 import { z } from "zod";
 import { fail, ok, parseRouteError } from "@/lib/api";
 import { requireVendor, type VendorContext } from "@/lib/supabase/auth";
@@ -7,7 +7,7 @@ import { signStorageObjects } from "@/lib/supabase/server";
 import { catalogueProducts, checked, pageSize } from "@/lib/catalogue/service";
 import { canonicalCategory } from "@/lib/catalogue/identification.mjs";
 import { productOverview } from "@/lib/catalogue/overview";
-import { fieldsSchema, hintsSchema, maxPdfBytes, pdfError } from "@/lib/catalogue/model.mjs";
+import { fieldsSchema, hintsSchema, pdfError } from "@/lib/catalogue/model.mjs";
 
 const uuid = z.string().uuid();
 const offset = z.coerce.number().int().min(0).max(1_000_000).default(0);
@@ -143,7 +143,7 @@ export async function GET(request: Request) {
 
 async function upload(context: VendorContext, request: Request) {
   const { client, vendor } = context;
-  const form = await readUpload(request, maxPdfBytes);
+  const form = await readPdfUpload(request, context);
   const file = form.get("file");
   if (!(file instanceof File)) return fail("Choose a PDF file.", 422);
   const error = pdfError(file);
@@ -193,6 +193,12 @@ export async function POST(request: Request) {
   try {
     const context = await requireVendor();
     const { client, vendor } = context;
+    if (new URL(request.url).searchParams.get("upload") === "source") {
+      const id = crypto.randomUUID();
+      const signed = checked(await client.storage.from("catalogue-sources")
+        .createSignedUploadUrl(vendor.id + "/incoming/" + id + ".pdf"));
+      return ok({ id, signedUrl: signed!.signedUrl });
+    }
     if (request.headers.get("content-type")?.includes("multipart/form-data")) {
       return await (new URL(request.url).searchParams.get("upload") === "image" ? replaceImage(context, request) : upload(context, request));
     }

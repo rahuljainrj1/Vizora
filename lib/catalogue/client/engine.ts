@@ -1,3 +1,4 @@
+import { prepareUpload } from "./prepare-upload";
 import { checkpoints, version } from "./checkpoint-store";
 import type { PageResult } from "./types";
 
@@ -64,7 +65,7 @@ export async function importCatalogue(
     throw Error("This browser does not support local extraction. Choose the server worker.");
   const file = form.get("file") as File;
   progress(0, "Saving source PDF");
-  const { id, hash, jobId } = await post<{ id: string; hash: string; jobId?: string }>("", form, signal);
+  const { id, hash, jobId } = await post<{ id: string; hash: string; jobId?: string }>("", await prepareUpload(form, signal), signal);
   if (jobId) return jobId;
   const buffer = await file.arrayBuffer();
   signal.throwIfAborted();
