@@ -9,7 +9,15 @@ import { confidenceThresholds, extractPdf } from "./catalogue-extractor.mjs";
 import { extractVision } from "../lib/catalogue/vision/engine.mjs";
 import { ollama } from "../lib/catalogue/vision/runtime.mjs";
 
-const engine = process.env.CATALOGUE_ENGINE ?? "vision";
+let engine = process.env.CATALOGUE_ENGINE ?? "vision";
+if (!process.env.CATALOGUE_ENGINE) {
+  try {
+    await ollama().check();
+  } catch (error) {
+    console.warn(error.message, "Using PDF text and local OCR instead.");
+    engine = "geometry";
+  }
+}
 if (!["vision", "geometry"].includes(engine)) throw new Error("Unknown catalogue engine.");
 const runtime = engine === "vision" ? ollama() : null;
 const extract = runtime ? extractVision : extractPdf;

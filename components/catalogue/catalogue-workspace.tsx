@@ -576,6 +576,21 @@ function jobName(job: CatalogueJob) {
 function DocumentDetails({ job, busy, approveBrowser, retry, openReview, openSource, requestDelete }: {
   job: CatalogueJob; busy: boolean; approveBrowser: () => void; retry: () => void; openReview: () => void; openSource: () => void; requestDelete?: (button: HTMLButtonElement) => void;
 }) {
+  const [processingHere, setProcessingHere] = useState(false);
+  const [message, setMessage] = useState("");
+  async function recover() {
+    setProcessingHere(true);
+    try {
+      const { importCatalogue } = await import("@/lib/catalogue/client/engine");
+      await importCatalogue({ resume: job.id }, new AbortController().signal,
+        (percent, label) => setMessage(label + " · " + percent + "% · Keep this tab open."));
+      setMessage("Checking the document status…");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not process the saved PDF.");
+    } finally {
+      setProcessingHere(false);
+    }
+  }
   const document = job.catalog_documents;
   const found = document.catalogue_candidates?.[0]?.count;
   const emptyImport = job.status === "completed" && found === 0;
@@ -585,7 +600,7 @@ function DocumentDetails({ job, busy, approveBrowser, retry, openReview, openSou
     ? `${(document.file_size / 1024 ** 2).toFixed(1)} MB`
     : `${Math.max(1, Math.round(document.file_size / 1024))} KB`;
   const status = {
-    queued: { label: "Queued", className: tone.neutral, detail: null },
+    queued: { label: processingHere ? "Processing in browser" : "Queued", className: tone.neutral, detail: message || "Your PDF is saved and waiting for a server worker." },
     processing: { label: "Processing", className: tone.info, detail: null },
     review_required: { label: "Ready for review", className: tone.warn, detail: job.error_message },
     completed: { label: emptyImport ? "No products found" : "Completed", className: emptyImport ? tone.warn : tone.won, detail: job.error_message },
@@ -605,6 +620,8 @@ function DocumentDetails({ job, busy, approveBrowser, retry, openReview, openSou
     </div>
     <div className="flex flex-wrap items-center gap-2 @2xl:justify-end">
       <Badge size="compact" className={cn("border-transparent", state.className)}>{state.label}</Badge>
+      {process.env.NEXT_PUBLIC_CATALOGUE_BROWSER === "1" && job.status === "queued" &&
+        <button type="button" className={btnChip} disabled={busy || processingHere} onClick={() => void recover()}>Process in this browser</button>}
       {!working && found !== undefined && <span className="text-caption tabular-nums text-[var(--ink-muted)]">{found} {found === 1 ? "product" : "products"} found</span>}
       {(job.status === "failed" || emptyImport) && <button type="button" className={btnChip} disabled={busy} onClick={retry}>Retry</button>}
       {!working && !!document.page_count && <button type="button" className={btnChip} onClick={openSource}>Browse source</button>}

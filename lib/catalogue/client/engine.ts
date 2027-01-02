@@ -57,17 +57,25 @@ async function savePage(id: string, result: PageResult, signal: AbortSignal) {
 }
 
 export async function importCatalogue(
-  form: FormData,
+  form: FormData | { resume: string },
   signal: AbortSignal,
   progress: (percent: number, label: string) => void,
 ) {
   if (!("OffscreenCanvas" in window) || !window.Worker)
     throw Error("This browser does not support local extraction. Choose the server worker.");
-  const file = form.get("file") as File;
-  progress(0, "Saving source PDF");
-  const { id, hash, jobId } = await post<{ id: string; hash: string; jobId?: string }>("", await prepareUpload(form, signal), signal);
+  progress(0, form instanceof FormData ? "Saving source PDF" : "Opening saved PDF");
+  const { id, hash, jobId, url } = await post<{ id: string; hash: string; jobId?: string; url?: string }>(
+    "", form instanceof FormData ? await prepareUpload(form, signal) : form, signal);
   if (jobId) return jobId;
-  const buffer = await file.arrayBuffer();
+  let buffer: ArrayBuffer;
+  if (form instanceof FormData) {
+    buffer = await (form.get("file") as File).arrayBuffer();
+  } else {
+    if (!url) throw Error("The saved PDF is unavailable.");
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw Error("Could not download the saved PDF.");
+    buffer = await response.arrayBuffer();
+  }
   signal.throwIfAborted();
   const worker = new Worker("/catalogue-engine/extract.js?r=6&v=" + version, { type: "module" });
   const cache = checkpoints(hash);

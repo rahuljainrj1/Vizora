@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { signStorageObjects } from "@/lib/supabase/server";
+import { z } from "zod";
 import { requireVendor } from "@/lib/supabase/auth";
 import { fail, ok, parseRouteError } from "@/lib/api";
 import { checked } from "@/lib/catalogue/service";
@@ -11,6 +13,21 @@ export async function POST(request: Request) {
     if (process.env.NEXT_PUBLIC_CATALOGUE_BROWSER !== "1") return fail("Browser imports are disabled.", 404);
     const context = await requireVendor();
     const { client, vendor } = context;
+    if (request.headers.get("content-type")?.includes("application/json")) {
+      const { resume } = z.object({ resume: z.uuid() }).parse(await request.json());
+      const job = checked(await client.from("ingestion_jobs").select("document_id")
+        .eq("vendor_id", vendor.id).eq("id", resume).eq("status", "queued").maybeSingle());
+      if (!job) return fail("This PDF is no longer queued. Refresh the document list.", 409);
+      const id = job.document_id;
+      const hash = createHash("sha256").update(version + vendor.id + id).digest("hex");
+      const source = checked(await client.from("catalog_documents").update({ browser_key: hash })
+        .eq("vendor_id", vendor.id).eq("id", id).is("page_count", null).select("file_path").maybeSingle());
+      if (!source) return fail("The document is no longer available for processing.", 409);
+      const urls = await signStorageObjects(client, "catalogue-sources", vendor.id, [source.file_path]);
+      const url = urls.get(source.file_path);
+      if (!url) return fail("Could not open the saved PDF.", 503);
+      return ok({ id, hash, url });
+    }
     const form = await readPdfUpload(request, context);
     const file = form.get("file");
     if (!(file instanceof File) || pdfError(file) || (await file.slice(0, 5).text()) !== "%PDF-")

@@ -34,4 +34,27 @@ begin
  raise exception 'Expected one eligible unchanged product, got %',result; end if;
  if (public.catalogue_browser_approve(tenant,doc)->>'approved')::int<>0 then raise exception 'Duplicate approval'; end if;
 end $$;
+-- Browser recovery must respect a worker lease and keep the original queue ID.
+do $$
+declare
+ tenant uuid:=gen_random_uuid();
+ doc uuid:=gen_random_uuid();
+ queued_id uuid:=gen_random_uuid();
+begin
+ insert into public.vendors(id,business_name) values(tenant,'Queue recovery');
+ insert into public.catalog_documents(id,vendor_id,name,file_path,file_size,browser_key)
+ values(doc,tenant,'queued.pdf',tenant::text||'/original.pdf',120,'recovery');
+ insert into public.ingestion_jobs(id,vendor_id,document_id,status,lease,lease_until)
+ values(queued_id,tenant,doc,'processing',gen_random_uuid(),now()+interval '5 minutes');
+ insert into public.catalogue_browser_pages(vendor_id,document_id,page,entries,issues,assets)
+ values(tenant,doc,1,'[]','[]','[]');
+ begin
+  perform public.catalogue_browser_finish(tenant,doc,1,0);
+  raise exception 'Overwrote active worker';
+ exception when others then if sqlerrm<>'The server has started processing this PDF' then raise; end if; end;
+ update public.ingestion_jobs set status='queued',lease=null,lease_until=null where id=queued_id;
+ if public.catalogue_browser_finish(tenant,doc,1,0) is distinct from queued_id then raise exception 'Changed job ID'; end if;
+ if not exists(select 1 from public.ingestion_jobs where id=queued_id and status='completed' and progress=100)
+ then raise exception 'Job still waiting'; end if;
+end $$;
 rollback;
